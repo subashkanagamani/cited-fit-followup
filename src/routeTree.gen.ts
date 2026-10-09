@@ -29,6 +29,7 @@ import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedContactsIdRouteImport } from './routes/_authenticated/contacts.$id'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
+import { Route as ApiPublicUnipileEventsRouteImport } from './routes/api/public/unipile/events'
 import { Route as ApiPublicUnipileNotifyRouteImport } from './routes/api/public/unipile/notify'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
@@ -137,6 +138,11 @@ const ApiPublicLinkedinCallbackRoute =
     path: '/api/public/linkedin/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicUnipileEventsRoute = ApiPublicUnipileEventsRouteImport.update({
+  id: '/api/public/unipile/events',
+  path: '/api/public/unipile/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicUnipileNotifyRoute = ApiPublicUnipileNotifyRouteImport.update({
   id: '/api/public/unipile/notify',
   path: '/api/public/unipile/notify',
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -217,6 +225,7 @@ export interface FileRoutesById {
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
@@ -242,6 +251,7 @@ export interface FileRouteTypes {
     | '/contacts/'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/contacts'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
   id:
@@ -289,6 +300,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contacts/'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
   fileRoutesById: FileRoutesById
@@ -299,6 +311,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
+  ApiPublicUnipileEventsRoute: typeof ApiPublicUnipileEventsRoute
   ApiPublicUnipileNotifyRoute: typeof ApiPublicUnipileNotifyRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
 }
@@ -445,6 +458,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLinkedinCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/unipile/events': {
+      id: '/api/public/unipile/events'
+      path: '/api/public/unipile/events'
+      fullPath: '/api/public/unipile/events'
+      preLoaderRoute: typeof ApiPublicUnipileEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/unipile/notify': {
       id: '/api/public/unipile/notify'
       path: '/api/public/unipile/notify'
@@ -507,6 +527,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,
+  ApiPublicUnipileEventsRoute: ApiPublicUnipileEventsRoute,
   ApiPublicUnipileNotifyRoute: ApiPublicUnipileNotifyRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
 }

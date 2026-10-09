@@ -182,7 +182,7 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
   if (ev["event"] === "new_relation") {
     const contacts = await contactsFor(db, ev["user_provider_id"] as string, ev["user_public_identifier"] as string);
     for (const c of contacts) {
-      if (c.linkedin_status !== "replied") await db.from("contacts").update({ linkedin_status: "connected", linkedin_provider_id: String(ev["user_provider_id"] ?? "") || undefined }).eq("id", c.id);
+      if (c.linkedin_status !== "replied") await db.from("contacts").update({ linkedin_status: "connected", ...(ev["user_provider_id"] ? { linkedin_provider_id: String(ev["user_provider_id"]) } : {}) }).eq("id", c.id);
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_connected", summary: "Accepted your LinkedIn connection request", owner_id: acct.user_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id, status").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("connected_at", null);
       for (const e of enrs ?? []) {
