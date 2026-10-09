@@ -1,11 +1,15 @@
 # Full outreach expansion
-- [ ] Lead operations: exclusions, scoring, duplicate merge, consent, export/deletion tracking, saved searches and enrichment.
-- [ ] Campaign operations: branches, templates, active enrollment, experiments, approvals and outcomes.
-- [ ] Inbox operations: participant identity, labels, assignment, reminders, reviewed AI suggestions and classification.
-- [ ] Sending reliability: shared budgets, vacation/ramp controls, alerts and deliberate failure review.
-- [ ] Reporting: daily charts, comparisons, outcomes and revenue attribution.
-- [ ] Provider-dependent operations: engagement actions, attachments, multichannel and external CRM/calendar setup.
-- [ ] Verify new authenticated flows and automated tests; document unresolved provider/configuration requirements.
+- [x] Add lead-operation screens for exclusions, scoring, duplicate review/merge, privacy requests, saved searches and profile enrichment.
+- [x] Add campaign branches, reusable templates, active enrollment, experiments, approvals and outcomes.
+- [x] Add inbox participant identity, labels, assignment, reminders, reviewed AI suggestions and classification.
+- [x] Add shared budgets, vacation/ramp controls, private account activity visibility, revoked-grant checks and interrupted-send review guards.
+- [x] Add daily reports, comparisons, outcomes, CSV export and deal campaign attribution.
+- [x] Add invitation management, engagement and attachment controls, plus consent-checked email/approved WhatsApp template steps.
+- [x] Verify authenticated new screens, real inbox history and AI classification; save/reopen/delete a campaign draft; seven focused tests pass and latest preview build is OK.
+- [ ] Live delivery, branching execution, acceptance/reply events, engagement, attachments and multichannel delivery: require an explicitly approved test recipient and configured eligible provider accounts; no outreach was sent during verification.
+- [ ] External CRM synchronization and meeting-event tracking: require chosen services, authorized connections and real field/event mappings.
+- [ ] Recurring imports and scheduled email reports: require discovery budget, frequency, delivery schedule and configured verified sender; settings alone do not activate these jobs.
+- [ ] Complete privacy erasure/export automation: requires retention and identity-verification rules; current export is contact-record only, not a complete legal-compliance workflow.
 
 ## Previous upgrade
 - [x] Modernize the shared CRM appearance and navigation without changing existing contact/list workflows.

@@ -32,7 +32,7 @@ export const saveConversation = createServerFn({method:'POST'}).middleware([requ
  if(data.assigneeId){const {data:profile}=await context.supabase.from('profiles').select('id').eq('id',data.assigneeId).maybeSingle();if(!profile)throw new Error('Assignee not found');}
  const {data:previous}=await db.from('outreach_conversations').select('remind_at').eq('account_id',account.id).eq('chat_id',data.chatId).maybeSingle();
  const {error}=await db.from('outreach_conversations').upsert({account_id:account.id,chat_id:data.chatId,owner_id:account.user_id,labels:data.labels,classification:data.classification,assignee_id:data.assigneeId,remind_at:data.remindAt,contact_id:data.contactId},{onConflict:'account_id,chat_id'});if(error)throw error;
- if(data.remindAt&&data.remindAt!==previous?.remind_at){const {error:taskError}=await context.supabase.from('tasks').insert({title:`LinkedIn follow-up: ${data.classification}`,due_at:data.remindAt,contact_id:data.contactId,assignee_id:data.assigneeId??context.userId,owner_id:context.userId});if(taskError)throw taskError;}
+ if(data.remindAt&&(!previous?.remind_at||Date.parse(data.remindAt)!==Date.parse(previous.remind_at))){const {error:taskError}=await context.supabase.from('tasks').insert({title:`LinkedIn follow-up: ${data.classification}`,due_at:data.remindAt,contact_id:data.contactId,assignee_id:data.assigneeId??context.userId,owner_id:context.userId});if(taskError)throw taskError;}
  return {ok:true};
 });
 export const assistOutreachReply = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({text:z.string().min(1).max(16000),mode:z.enum(['reply','classify'])}).parse(v)).handler(async({data,context})=>{
