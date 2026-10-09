@@ -22,7 +22,7 @@ import { enrollOutreachContacts, outreachAccounts } from "@/lib/outreach.functio
 import { Badge } from "@/components/ui/badge";
 
 type Action = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation";
-export type Step = { a: Action; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied"; yes?: number; no?: number; b?: string };
+export type Step = { a: Action; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied"; yes?: number | undefined; no?: number | undefined; b?: string | undefined };
 
 const ACTIONS: Record<Action, { label: string; icon: typeof Eye; hasMsg: boolean }> = {
   view_profile: { label: "View profile", icon: Eye, hasMsg: false },
@@ -63,7 +63,7 @@ const TEMPLATES: { name: string; tag: string; steps: Step[] }[] = [
 ];
 
 export function parseSteps(raw: string[] | null, gap = 2): Step[] {
-  return (raw ?? []).flatMap((s, i) => {
+  return (raw ?? []).flatMap<Step>((s, i) => {
     try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "", condition: j.condition ?? "always", yes:j.yes, no:j.no, b:j.b }]; } catch { /* legacy */ }
     return ACTIONS[s as Action] ? [{ a: s as Action, d: i === 0 ? 0 : gap, m: "", condition: "always" }] : [];
   });
@@ -357,7 +357,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
 
   return (
     <div className="space-y-4">
-      {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Template name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id});if(error)toast.error(error.message);else{toast.success("Template saved");qc.invalidateQueries();}}}>Save template</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a template</Button></div>}
+      {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Template name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id??null});if(error)toast.error(error.message);else{toast.success("Template saved");qc.invalidateQueries();}}}>Save template</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a template</Button></div>}
       <div className="rounded-xl border bg-muted/40 p-6 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
         <div className="mx-auto flex max-w-md flex-col items-center">
           {steps.map((s, i) => { const A = ACTIONS[s.a]; const I = A.icon; return (
