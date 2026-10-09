@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { outreachAccounts, saveConversation, assistOutreachReply } from "@/lib/outreach.functions";
+import { useRows } from "@/lib/crm-data";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 const chatName = (chat: Record<string, unknown>) => String(chat["name"] || chat["subject"] || chat["attendee_name"] || "LinkedIn conversation");
@@ -17,12 +20,15 @@ const chatName = (chat: Record<string, unknown>) => String(chat["name"] || chat[
 export function LinkedinInbox() {
   const { user } = useSession();
   const qc = useQueryClient();
-  const list = useServerFn(listUnipileAccounts);
+  const list = useServerFn(outreachAccounts);
   const getInbox = useServerFn(linkedinInbox);
   const getMessages = useServerFn(linkedinMessages);
   const reply = useServerFn(replyLinkedinMessage);
-  const { data: accounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => list() });
-  const mine = accounts.filter((account) => account.user_id === user?.id);
+  const { data: accounts = [] } = useQuery({ queryKey: ["outreach-accounts"], queryFn: () => list() });
+  const mine = accounts;
+  const saveMeta=useServerFn(saveConversation);const assist=useServerFn(assistOutreachReply);
+  const {data:profiles=[]}=useRows("profiles");const {data:contacts=[]}=useRows("contacts");
+  const [unread,setUnread]=useState(false);const [labels,setLabels]=useState("");const [classification,setClassification]=useState("unclassified");const [assignee,setAssignee]=useState("");const [reminder,setReminder]=useState("");const [contactId,setContactId]=useState("");const [assisting,setAssisting]=useState(false);
   const [accountId, setAccountId] = useState("");
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [search, setSearch] = useState("");
@@ -51,8 +57,8 @@ export function LinkedinInbox() {
     <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border bg-card md:grid-cols-[300px_1fr]">
       <div className="border-b md:border-b-0 md:border-r">
         <div className="relative m-3"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search conversations" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <div className="max-h-[440px] overflow-y-auto">
-          {allChats.filter((chat) => chatName(chat).toLowerCase().includes(search.toLowerCase())).map((chat) => <Button key={String(chat["id"])} variant="ghost" className={cn("h-auto w-full justify-start whitespace-normal rounded-none border-t p-4 text-left", selected?.["id"] === chat["id"] && "bg-accent")} onClick={() => { setSelected(chat); setText(""); }}>
+        <label className="m-3 flex items-center justify-between text-xs">Unread only<Switch checked={unread} onCheckedChange={setUnread}/></label><div className="max-h-[440px] overflow-y-auto">
+          {allChats.filter((chat) => (!unread||Number(chat.unread_count)>0)&&`${chatName(chat)} ${chat.labels.join(" ")}`.toLowerCase().includes(search.toLowerCase())).map((chat) => <Button key={String(chat["id"])} variant="ghost" className={cn("h-auto w-full justify-start whitespace-normal rounded-none border-t p-4 text-left", selected?.["id"] === chat["id"] && "bg-accent")} onClick={() => { setSelected(chat); setText("");setLabels(chat.labels.join(", "));setClassification(chat.classification);setAssignee(chat.assignee_id??"");setContactId(chat.contact_id??"");setReminder(chat.remind_at?new Date(chat.remind_at).toISOString().slice(0,16):""); }}>
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-primary"><MessageSquare className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{chatName(chat)}</span><span className="mt-1 block text-xs text-muted-foreground">{Number(chat["unread_count"] ?? 0) > 0 ? `${chat["unread_count"]} unread` : "Conversation"}</span></span>
           </Button>)}
           {chats.isFetching && <p className="p-4 text-sm text-muted-foreground">Loading conversations…</p>}
@@ -62,14 +68,15 @@ export function LinkedinInbox() {
       </div>
       <div className="flex min-w-0 flex-col">
         {selected ? <>
-          <h3 className="border-b p-4 text-sm font-semibold">{chatName(selected)}</h3>
+          <h3 className="border-b p-4 text-sm font-semibold">{messages.data?.pages[0]?.name || chatName(selected)}</h3>
+          <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-3"><label className="text-xs">Labels<Input value={labels} onChange={e=>setLabels(e.target.value)} placeholder="Comma-separated labels"/></label><label className="text-xs">Outcome<Select value={classification} onValueChange={setClassification}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["unclassified","interested","not_interested","later","referral","out_of_office","booked"].map(v=><SelectItem key={v} value={v}>{v.replaceAll('_',' ')}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Assigned to<Select value={assignee||"none"} onValueChange={v=>setAssignee(v==='none'?'':v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{profiles.map(p=><SelectItem key={p.id} value={p.id}>{p.full_name||p.email||'Teammate'}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Contact<Select value={contactId||"none"} onValueChange={v=>setContactId(v==='none'?'':v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Not linked</SelectItem>{contacts.map(c=><SelectItem key={c.id} value={c.id}>{[c.first_name,c.last_name].filter(Boolean).join(' ')}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Follow-up reminder<Input type="datetime-local" value={reminder} onChange={e=>setReminder(e.target.value)}/></label><Button variant="outline" onClick={async()=>{try{await saveMeta({data:{accountId,chatId,labels:labels.split(',').map(v=>v.trim()).filter(Boolean),classification:classification as 'unclassified',assigneeId:assignee||null,contactId:contactId||null,remindAt:reminder?new Date(reminder).toISOString():null}});toast.success('Conversation saved');qc.invalidateQueries({queryKey:['li-inbox']});}catch(e){toast.error((e as Error).message);}}}>Save conversation</Button></div>
           <div className="flex max-h-[440px] min-h-[300px] flex-1 flex-col gap-3 overflow-y-auto p-5">
             {messages.error && <p role="alert" className="text-sm text-destructive">{messages.error.message}</p>}
             {messages.hasNextPage && <Button variant="ghost" disabled={messages.isFetchingNextPage} onClick={() => messages.fetchNextPage()}>Older messages</Button>}
             {messages.isLoading && <p className="text-sm text-muted-foreground">Loading messages…</p>}
             {allMessages.map((message) => <div key={String(message["id"])} className={cn("max-w-[85%] break-words rounded-lg p-3 text-sm", message["is_sender"] ? "ml-auto bg-accent" : "mr-auto bg-muted")}><p className="whitespace-pre-wrap">{String(message["text"] || "Attachment")}</p><time className="mt-1 block text-[10px] text-muted-foreground">{message["timestamp"] ? new Date(String(message["timestamp"])).toLocaleString() : ""}</time></div>)}
           </div>
-          <div className="flex items-end gap-3 border-t p-4"><Textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={2} placeholder="Write a reply…" /><Button size="icon" aria-label="Send reply" title="Send reply" disabled={!text.trim() || sending} onClick={send}><Send /></Button></div>
+          <div className="flex flex-wrap gap-2 border-t px-4 pt-3">{(['reply','classify'] as const).map(mode=><Button key={mode} variant="ghost" size="sm" disabled={assisting||!allMessages.length} onClick={async()=>{setAssisting(true);try{const r=await assist({data:{mode,text:allMessages.map(m=>`${m.is_sender?'Me':'Lead'}: ${m.text}`).join('\n').slice(-16000)}});setClassification(r.classification);if(mode==='reply')setText(r.suggested_reply);toast.success(mode==='reply'?'Draft ready for review':'Classification ready for review');}catch(e){toast.error((e as Error).message);}finally{setAssisting(false);}}}>{mode==='reply'?'Suggest reply':'Classify conversation'}</Button>)}</div><div className="flex items-end gap-3 p-4"><Textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={2} placeholder="Write a reply…" /><Button size="icon" aria-label="Send reply" title="Send reply" disabled={!text.trim() || sending || !accounts.find(a=>a.id===accountId)?.can_send} onClick={send}><Send /></Button></div>
         </> : <div className="flex flex-1 flex-col items-center justify-center gap-3 p-10 text-muted-foreground"><MessageSquare className="size-10 text-primary" /><p className="text-sm">{mine.length ? "Select a conversation" : "Connect your LinkedIn account to see your inbox"}</p></div>}
       </div>
     </div>

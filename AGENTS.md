@@ -17,5 +17,9 @@
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
 - Automated LinkedIn sequence steps run through Unipile from a scheduled server route that processes a few due tasks per run with per-account daily limits, so actions stay spaced out and survive the browser being closed.
 - LinkedIn runner executions share a database lease and use persisted campaign schedules, predecessor completion, acceptance delays, and account spacing; this prevents overlapping runs and premature follow-ups.
-- LinkedIn inbox calls verify account ownership and chat association server-side before reading or sending, so one teammate cannot access another teammate's conversations.
+- LinkedIn inbox calls verify account ownership or explicit account-owner grants and chat association server-side, so sharing never grants implicit access.
 - Sequence edits update pending tasks through the database RPC, while launched actions and step counts stay fixed; this keeps saved campaign settings aligned with execution.
+
+- Outreach action reservations atomically enforce per-account budgets across manual replies and campaigns; uncertain sends consume budget and require deliberate review.
+- Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
+- Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.

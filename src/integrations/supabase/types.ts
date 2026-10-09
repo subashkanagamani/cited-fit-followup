@@ -222,11 +222,15 @@ export type Database = {
         Row: {
           city: string | null
           company_id: string | null
+          consent_at: string | null
+          consent_source: string | null
           country: string | null
           created_at: string
           custom_fields: Json
+          do_not_contact: boolean
           email: string | null
           email_opt_in: boolean
+          exclusion_reason: string | null
           first_name: string
           headline: string | null
           id: string
@@ -241,6 +245,8 @@ export type Database = {
           mobile: string | null
           owner_id: string | null
           phone: string | null
+          profile_picture: string | null
+          retention_until: string | null
           source: string
           state: string | null
           status: string
@@ -252,11 +258,15 @@ export type Database = {
         Insert: {
           city?: string | null
           company_id?: string | null
+          consent_at?: string | null
+          consent_source?: string | null
           country?: string | null
           created_at?: string
           custom_fields?: Json
+          do_not_contact?: boolean
           email?: string | null
           email_opt_in?: boolean
+          exclusion_reason?: string | null
           first_name: string
           headline?: string | null
           id?: string
@@ -271,6 +281,8 @@ export type Database = {
           mobile?: string | null
           owner_id?: string | null
           phone?: string | null
+          profile_picture?: string | null
+          retention_until?: string | null
           source?: string
           state?: string | null
           status?: string
@@ -282,11 +294,15 @@ export type Database = {
         Update: {
           city?: string | null
           company_id?: string | null
+          consent_at?: string | null
+          consent_source?: string | null
           country?: string | null
           created_at?: string
           custom_fields?: Json
+          do_not_contact?: boolean
           email?: string | null
           email_opt_in?: boolean
+          exclusion_reason?: string | null
           first_name?: string
           headline?: string | null
           id?: string
@@ -301,6 +317,8 @@ export type Database = {
           mobile?: string | null
           owner_id?: string | null
           phone?: string | null
+          profile_picture?: string | null
+          retention_until?: string | null
           source?: string
           state?: string | null
           status?: string
@@ -367,6 +385,7 @@ export type Database = {
           name: string
           owner_id: string | null
           probability: number
+          source_campaign_id: string | null
           stage: string
           status: string
           updated_at: string
@@ -382,6 +401,7 @@ export type Database = {
           name: string
           owner_id?: string | null
           probability?: number
+          source_campaign_id?: string | null
           stage?: string
           status?: string
           updated_at?: string
@@ -397,6 +417,7 @@ export type Database = {
           name?: string
           owner_id?: string | null
           probability?: number
+          source_campaign_id?: string | null
           stage?: string
           status?: string
           updated_at?: string
@@ -414,6 +435,13 @@ export type Database = {
             columns: ["contact_id"]
             isOneToOne: false
             referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deals_source_campaign_id_fkey"
+            columns: ["source_campaign_id"]
+            isOneToOne: false
+            referencedRelation: "linkedin_campaigns"
             referencedColumns: ["id"]
           },
         ]
@@ -587,10 +615,14 @@ export type Database = {
       }
       linkedin_campaigns: {
         Row: {
+          approval_status: string
+          approved_by: string | null
           automated: boolean
           connected: number
           created_at: string
           end_hour: number
+          experiment_enabled: boolean
+          goal: string
           id: string
           list_id: string | null
           message: string
@@ -598,6 +630,7 @@ export type Database = {
           owner_id: string | null
           replies: number
           requests_sent: number
+          requires_approval: boolean
           scheduled_start: string | null
           sender_account_id: string | null
           skip_duplicates: boolean
@@ -611,10 +644,14 @@ export type Database = {
           work_days: number[]
         }
         Insert: {
+          approval_status?: string
+          approved_by?: string | null
           automated?: boolean
           connected?: number
           created_at?: string
           end_hour?: number
+          experiment_enabled?: boolean
+          goal?: string
           id?: string
           list_id?: string | null
           message?: string
@@ -622,6 +659,7 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          requires_approval?: boolean
           scheduled_start?: string | null
           sender_account_id?: string | null
           skip_duplicates?: boolean
@@ -635,10 +673,14 @@ export type Database = {
           work_days?: number[]
         }
         Update: {
+          approval_status?: string
+          approved_by?: string | null
           automated?: boolean
           connected?: number
           created_at?: string
           end_hour?: number
+          experiment_enabled?: boolean
+          goal?: string
           id?: string
           list_id?: string | null
           message?: string
@@ -646,6 +688,7 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          requires_approval?: boolean
           scheduled_start?: string | null
           sender_account_id?: string | null
           skip_duplicates?: boolean
@@ -675,11 +718,13 @@ export type Database = {
           contact_id: string
           created_at: string
           id: string
+          outcome: string
           owner_id: string | null
           replied_at: string | null
           sender_account_id: string | null
           status: string
           updated_at: string
+          variant: string
         }
         Insert: {
           campaign_id: string
@@ -687,11 +732,13 @@ export type Database = {
           contact_id: string
           created_at?: string
           id?: string
+          outcome?: string
           owner_id?: string | null
           replied_at?: string | null
           sender_account_id?: string | null
           status?: string
           updated_at?: string
+          variant?: string
         }
         Update: {
           campaign_id?: string
@@ -699,11 +746,13 @@ export type Database = {
           contact_id?: string
           created_at?: string
           id?: string
+          outcome?: string
           owner_id?: string | null
           replied_at?: string | null
           sender_account_id?: string | null
           status?: string
           updated_at?: string
+          variant?: string
         }
         Relationships: [
           {
@@ -782,8 +831,11 @@ export type Database = {
       linkedin_tasks: {
         Row: {
           action: string
+          alternate_message: string
           attempts: number
           automated: boolean
+          branch_false: number | null
+          branch_true: number | null
           campaign_id: string
           condition: string
           contact_id: string | null
@@ -796,15 +848,20 @@ export type Database = {
           message: string
           owner_id: string | null
           profile_viewed_at: string | null
+          provider_result_id: string | null
           sender_account_id: string | null
           status: string
           step_order: number
           updated_at: string
+          variant: string
         }
         Insert: {
           action: string
+          alternate_message?: string
           attempts?: number
           automated?: boolean
+          branch_false?: number | null
+          branch_true?: number | null
           campaign_id: string
           condition?: string
           contact_id?: string | null
@@ -817,15 +874,20 @@ export type Database = {
           message?: string
           owner_id?: string | null
           profile_viewed_at?: string | null
+          provider_result_id?: string | null
           sender_account_id?: string | null
           status?: string
           step_order: number
           updated_at?: string
+          variant?: string
         }
         Update: {
           action?: string
+          alternate_message?: string
           attempts?: number
           automated?: boolean
+          branch_false?: number | null
+          branch_true?: number | null
           campaign_id?: string
           condition?: string
           contact_id?: string | null
@@ -838,10 +900,12 @@ export type Database = {
           message?: string
           owner_id?: string | null
           profile_viewed_at?: string | null
+          provider_result_id?: string | null
           sender_account_id?: string | null
           status?: string
           step_order?: number
           updated_at?: string
+          variant?: string
         }
         Relationships: [
           {
@@ -908,6 +972,458 @@ export type Database = {
           return_to?: string | null
           state?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      outreach_account_access: {
+        Row: {
+          account_id: string
+          can_campaign: boolean
+          can_send: boolean
+          created_at: string
+          id: string
+          owner_id: string
+          user_id: string
+        }
+        Insert: {
+          account_id: string
+          can_campaign?: boolean
+          can_send?: boolean
+          created_at?: string
+          id?: string
+          owner_id: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string
+          can_campaign?: boolean
+          can_send?: boolean
+          created_at?: string
+          id?: string
+          owner_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_account_access_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "unipile_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_action_events: {
+        Row: {
+          account_id: string | null
+          campaign_id: string | null
+          contact_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          owner_id: string | null
+          provider_id: string | null
+          status: string
+          task_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id?: string | null
+          campaign_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          owner_id?: string | null
+          provider_id?: string | null
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string | null
+          campaign_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          owner_id?: string | null
+          provider_id?: string | null
+          status?: string
+          task_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_action_events_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "unipile_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_action_events_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "linkedin_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_action_events_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_action_events_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "linkedin_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_alerts: {
+        Row: {
+          account_id: string | null
+          acknowledged: boolean
+          campaign_id: string | null
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          owner_id: string | null
+          title: string
+        }
+        Insert: {
+          account_id?: string | null
+          acknowledged?: boolean
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message: string
+          owner_id?: string | null
+          title: string
+        }
+        Update: {
+          account_id?: string | null
+          acknowledged?: boolean
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          owner_id?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
+      outreach_conversations: {
+        Row: {
+          account_id: string
+          assignee_id: string | null
+          booking_url: string | null
+          chat_id: string
+          classification: string
+          contact_id: string | null
+          created_at: string
+          id: string
+          labels: string[]
+          name: string
+          owner_id: string
+          picture: string | null
+          remind_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          assignee_id?: string | null
+          booking_url?: string | null
+          chat_id: string
+          classification?: string
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          labels?: string[]
+          name?: string
+          owner_id: string
+          picture?: string | null
+          remind_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          assignee_id?: string | null
+          booking_url?: string | null
+          chat_id?: string
+          classification?: string
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          labels?: string[]
+          name?: string
+          owner_id?: string
+          picture?: string | null
+          remind_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_conversations_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "unipile_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "outreach_conversations_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_exclusions: {
+        Row: {
+          created_at: string
+          id: string
+          match_field: string
+          match_value: string
+          name: string
+          owner_id: string | null
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          match_field?: string
+          match_value: string
+          name: string
+          owner_id?: string | null
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          match_field?: string
+          match_value?: string
+          name?: string
+          owner_id?: string | null
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      outreach_privacy_requests: {
+        Row: {
+          completed_at: string | null
+          contact_id: string | null
+          created_at: string
+          id: string
+          name: string
+          notes: string | null
+          owner_id: string | null
+          request_type: string
+          status: string
+          updated_at: string
+          verified_at: string | null
+        }
+        Insert: {
+          completed_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          name: string
+          notes?: string | null
+          owner_id?: string | null
+          request_type?: string
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Update: {
+          completed_at?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+          notes?: string | null
+          owner_id?: string | null
+          request_type?: string
+          status?: string
+          updated_at?: string
+          verified_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_privacy_requests_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_score_rules: {
+        Row: {
+          contains_value: string
+          created_at: string
+          field: string
+          id: string
+          name: string
+          owner_id: string | null
+          points: number
+          updated_at: string
+        }
+        Insert: {
+          contains_value: string
+          created_at?: string
+          field?: string
+          id?: string
+          name: string
+          owner_id?: string | null
+          points?: number
+          updated_at?: string
+        }
+        Update: {
+          contains_value?: string
+          created_at?: string
+          field?: string
+          id?: string
+          name?: string
+          owner_id?: string | null
+          points?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      outreach_searches: {
+        Row: {
+          company: string | null
+          connection_degree: string
+          created_at: string
+          id: string
+          job_title: string | null
+          keywords: string | null
+          list_id: string | null
+          location: string | null
+          max_results: number
+          name: string
+          owner_id: string | null
+          search_url: string
+          updated_at: string
+        }
+        Insert: {
+          company?: string | null
+          connection_degree?: string
+          created_at?: string
+          id?: string
+          job_title?: string | null
+          keywords?: string | null
+          list_id?: string | null
+          location?: string | null
+          max_results?: number
+          name: string
+          owner_id?: string | null
+          search_url: string
+          updated_at?: string
+        }
+        Update: {
+          company?: string | null
+          connection_degree?: string
+          created_at?: string
+          id?: string
+          job_title?: string | null
+          keywords?: string | null
+          list_id?: string | null
+          location?: string | null
+          max_results?: number
+          name?: string
+          owner_id?: string | null
+          search_url?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_searches_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_settings: {
+        Row: {
+          ai_paused_reason: string | null
+          booking_url: string
+          id: string
+          offer: string
+          report_email: string
+          retention_days: number
+          tone: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          ai_paused_reason?: string | null
+          booking_url?: string
+          id?: string
+          offer?: string
+          report_email?: string
+          retention_days?: number
+          tone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          ai_paused_reason?: string | null
+          booking_url?: string
+          id?: string
+          offer?: string
+          report_email?: string
+          retention_days?: number
+          tone?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      outreach_templates: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          owner_id: string | null
+          steps: string[]
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          owner_id?: string | null
+          steps?: string[]
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          owner_id?: string | null
+          steps?: string[]
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1047,10 +1563,14 @@ export type Database = {
           name: string | null
           next_action_at: string | null
           paused: boolean
+          ramp_days: number
+          ramp_started_at: string | null
           status: string
           unipile_account_id: string
           updated_at: string
           user_id: string
+          vacation_end: string | null
+          vacation_start: string | null
         }
         Insert: {
           created_at?: string
@@ -1064,10 +1584,14 @@ export type Database = {
           name?: string | null
           next_action_at?: string | null
           paused?: boolean
+          ramp_days?: number
+          ramp_started_at?: string | null
           status?: string
           unipile_account_id: string
           updated_at?: string
           user_id: string
+          vacation_end?: string | null
+          vacation_start?: string | null
         }
         Update: {
           created_at?: string
@@ -1081,10 +1605,14 @@ export type Database = {
           name?: string | null
           next_action_at?: string | null
           paused?: boolean
+          ramp_days?: number
+          ramp_started_at?: string | null
           status?: string
           unipile_account_id?: string
           updated_at?: string
           user_id?: string
+          vacation_end?: string | null
+          vacation_start?: string | null
         }
         Relationships: []
       }
@@ -1180,6 +1708,10 @@ export type Database = {
     }
     Functions: {
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      can_read_outreach_account: {
+        Args: { _account: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1192,6 +1724,31 @@ export type Database = {
         Args: { _campaign: string; _sender?: string }
         Returns: number
       }
+      merge_outreach_contacts: {
+        Args: { _keep: string; _remove: string }
+        Returns: undefined
+      }
+      outreach_contact_allowed: { Args: { _contact: string }; Returns: boolean }
+      outreach_enroll: {
+        Args: {
+          _campaign: string
+          _contacts: string[]
+          _reenroll?: boolean
+          _sender?: string
+        }
+        Returns: number
+      }
+      outreach_reserve_action: {
+        Args: {
+          _account: string
+          _campaign?: string
+          _contact?: string
+          _kind: string
+          _task?: string
+        }
+        Returns: string
+      }
+      recalculate_outreach_scores: { Args: never; Returns: number }
       run_automations: {
         Args: {
           _contact_id: string

@@ -22,6 +22,9 @@ import { Input } from "@/components/ui/input";
 import { LinkedinCampaigns } from "@/components/crm/LinkedinCampaigns";
 import { LinkedinInbox } from "@/components/crm/LinkedinInbox";
 import { refreshLinkedinAccount, saveLinkedinAccountControls } from "@/lib/linkedin.functions";
+import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
+import { OutreachLeads, OutreachReports, OutreachControls, OutreachSettings } from "@/components/crm/OutreachOperations";
+import { reviewFailedTask } from "@/lib/outreach.functions";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
@@ -193,6 +196,7 @@ function Posts() {
 }
 
 function ActionTasks() {
+  const review = useServerFn(reviewFailedTask);
   const qc = useQueryClient();
   const { data: contacts = [] } = useRows("contacts");
   const [filter, setFilter] = useState("pending");
@@ -231,6 +235,7 @@ function ActionTasks() {
             {c?.linkedin_url ? <Button size="sm" variant="outline" asChild><a href={c.linkedin_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />Open profile</a></Button>
               : <Badge variant="outline">No LinkedIn URL</Badge>}
             {t.message && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(fill(t.message, c)); toast.success("Message copied"); }}><Copy className="size-3.5" />Copy</Button>}
+            {t.status === "failed" && <Button variant="outline" size="sm" onClick={async()=>{const retry=confirm("Retry only if you checked LinkedIn and confirmed this action was NOT sent. OK = confirmed, Cancel = leave unchanged.");if(!retry)return;try{await review({data:{id:t.id,resolution:"retry",confirmedNotSent:true}});qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}}}>Review & retry</Button>}
             {t.status === "pending" && !t.automated && <>
               <Button size="sm" onClick={() => finish(t, "done")}><Check className="size-3.5" />Done</Button>
               <Button size="sm" variant="ghost" onClick={() => finish(t, "skipped")}><SkipForward className="size-3.5" />Skip</Button>
@@ -253,10 +258,11 @@ function LinkedinPage() {
     <div className="space-y-6">
       <PageHeader title="LinkedIn" description="Connected accounts, posts, outreach sequences and the daily task queue." />
       <Tabs defaultValue={search.li_connected || search.li_error ? "accounts" : "campaigns"} className="space-y-6">
-        <TabsList>
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="campaigns">Campaigns</TabsTrigger><TabsTrigger value="inbox">Inbox</TabsTrigger><TabsTrigger value="tasks">Activity queue</TabsTrigger>
-          <TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="engagement">Engagement</TabsTrigger><TabsTrigger value="leads">Lead operations</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="settings">Preferences</TabsTrigger><TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
         </TabsList>
+        <TabsContent value="engagement"><OutreachEngagement /></TabsContent><TabsContent value="leads"><OutreachLeads /></TabsContent><TabsContent value="reports"><OutreachReports /></TabsContent><TabsContent value="controls"><OutreachControls /></TabsContent><TabsContent value="settings"><OutreachSettings /></TabsContent>
         <TabsContent value="inbox"><LinkedinInbox /></TabsContent>
         <TabsContent value="tasks"><ActionTasks /></TabsContent>
         <TabsContent value="campaigns"><LinkedinCampaigns /></TabsContent>
