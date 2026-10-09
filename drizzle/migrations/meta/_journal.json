@@ -78,6 +78,13 @@
       "when": 1791574994292,
       "tag": "0010_outreach_compound_action_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791575338292,
+      "tag": "0011_outreach_launch_and_merge_safety",
+      "breakpoints": true
     }
   ]
 }
