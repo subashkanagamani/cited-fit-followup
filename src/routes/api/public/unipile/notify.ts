@@ -1,0 +1,30 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+const Body = z.object({ status: z.string().max(50), account_id: z.string().min(1).max(200), name: z.string().min(10).max(100) });
+
+export const Route = createFileRoute("/api/public/unipile/notify")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const parsed = Body.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return new Response("Bad request", { status: 400 });
+        const { status, account_id, name } = parsed.data;
+        if (!/SUCCESS|RECONNECTED/i.test(status)) return new Response("ignored");
+        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+        // One-time state proves a signed-in teammate started this connection.
+        const { data: st } = await db.from("oauth_states").delete().eq("state", name).eq("return_to", "unipile").select().maybeSingle();
+        if (!st || Date.now() - new Date(st.created_at).getTime() > 60 * 60 * 1000) return new Response("Unknown link", { status: 403 });
+        const u = await import("@/lib/unipile.server");
+        const up = await u.loadUnipile();
+        if (!up) return new Response("Not configured", { status: 500 });
+        // Confirm the account really exists in our Unipile workspace.
+        const acct = await up.call(`/accounts/${encodeURIComponent(account_id)}`);
+        await db.from("unipile_accounts").upsert({
+          user_id: st.user_id, unipile_account_id: account_id, name: String(acct["name"] ?? "LinkedIn account"), status: "ok", updated_at: new Date().toISOString(),
+        }, { onConflict: "unipile_account_id" });
+        return new Response("ok");
+      },
+    },
+  },
+});
