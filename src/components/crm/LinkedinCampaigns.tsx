@@ -64,7 +64,7 @@ const TEMPLATES: { name: string; tag: string; steps: Step[] }[] = [
 export function parseSteps(raw: string[] | null, gap = 2): Step[] {
   return (raw ?? []).flatMap((s, i) => {
     try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "", condition: j.condition ?? "always" }]; } catch { /* legacy */ }
-    return ACTIONS[s as Action] ? [{ a: s as Action, d: i === 0 ? 0 : gap, m: "" }] : [];
+    return ACTIONS[s as Action] ? [{ a: s as Action, d: i === 0 ? 0 : gap, m: "", condition: "always" }] : [];
   });
 }
 

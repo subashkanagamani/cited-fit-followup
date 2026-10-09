@@ -1,6 +1,7 @@
 // Unipile LinkedIn automation (server only).
 import { loadIntegration } from "./providers.server";
 import { conditionMatches, DAY_MS, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "./linkedin-rules";
+import type { Database } from "@/integrations/supabase/types";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -57,7 +58,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     for (const t of tasks ?? []) {
       if (processed >= max) break;
       const now = new Date();
-      const update = async (values: Record<string, unknown>) => {
+      const update = async (values: Database["public"]["Tables"]["linkedin_tasks"]["Update"]) => {
         const { error } = await db.from("linkedin_tasks").update(values).eq("id", t.id);
         if (error) throw new Error(error.message);
       };

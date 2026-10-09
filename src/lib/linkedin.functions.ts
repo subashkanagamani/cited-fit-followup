@@ -15,7 +15,7 @@ export const linkedinInbox = createServerFn({ method: "GET" })
     const up = await loadUnipile();
     if (!up) throw new Error("Unipile is not connected");
     const result = await up.call(`/chats?account_id=${encodeURIComponent(account.unipile_account_id)}&limit=30${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
-    return { items: (result["items"] ?? []) as Record<string, unknown>[], cursor: (result["cursor"] ?? null) as string | null };
+    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => ({ id: String(chat["id"] ?? ""), name: String(chat["name"] ?? chat["subject"] ?? ""), unread_count: Number(chat["unread_count"] ?? 0) })), cursor: (result["cursor"] ?? null) as string | null };
   });
 
 const ChatInput = AccountInput.extend({ chatId: z.string().min(1).max(500) });
@@ -32,7 +32,7 @@ export const linkedinMessages = createServerFn({ method: "GET" })
     const chat = await up.call(`/chats/${encodeURIComponent(data.chatId)}`);
     if (chat["account_id"] !== account.unipile_account_id) throw new Error("This conversation belongs to another account");
     const result = await up.call(`/chats/${encodeURIComponent(data.chatId)}/messages?limit=50${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
-    return { items: (result["items"] ?? []) as Record<string, unknown>[], cursor: (result["cursor"] ?? null) as string | null };
+    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((message) => ({ id: String(message["id"] ?? ""), text: String(message["text"] ?? ""), timestamp: String(message["timestamp"] ?? ""), is_sender: !!message["is_sender"] })), cursor: (result["cursor"] ?? null) as string | null };
   });
 
 export const replyLinkedinMessage = createServerFn({ method: "POST" })
@@ -98,7 +98,7 @@ export const launchLinkedinCampaign = createServerFn({ method: "POST" })
       const { data: account } = await db.from("unipile_accounts").select("id, paused, status").eq("id", data.senderId ?? "").eq("user_id", context.userId).maybeSingle();
       if (!account || account.paused || account.status !== "ok") throw new Error("Choose your own active LinkedIn account");
     }
-    const { data: added, error: launchError } = await context.supabase.rpc("launch_linkedin_campaign", { _campaign: data.id, _sender: data.senderId ?? undefined });
+    const { data: added, error: launchError } = await context.supabase.rpc("launch_linkedin_campaign", { _campaign: data.id, ...(data.senderId ? { _sender: data.senderId } : {}) });
     if (launchError) throw new Error(launchError.message);
     return { added: added ?? 0 };
   });
