@@ -150,7 +150,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
       </div>
 
       <EntityForm
-        open={open} onOpenChange={setOpen} fields={cfg.fields} initial={editing} extraFields={extraFields}
+        open={open} onOpenChange={setOpen} fields={cfg.fields} initial={editing} extraFields={extraFields} listPicker={table === "contacts"}
         title={editing ? `Edit ${cfg.singular}` : `New ${cfg.singular}`} saving={save.isPending}
         onSubmit={(v) => save.mutate(v, { onSuccess: () => setOpen(false) })}
       />

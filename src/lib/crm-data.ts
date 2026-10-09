@@ -24,21 +24,39 @@ export async function logActivity(entity_type: string, entity_id: string, kind: 
   await db("activities").insert({ entity_type, entity_id, kind, summary });
 }
 
+// Adds/removes a contact from lists so its membership matches `listIds`.
+async function syncContactLists(contactId: string, listIds: string[]) {
+  const { data: lists, error } = await db("contact_lists").select("id, contact_ids");
+  if (error) throw error;
+  for (const l of (lists ?? []) as { id: string; contact_ids: string[] }[]) {
+    const has = (l.contact_ids ?? []).includes(contactId);
+    const want = listIds.includes(l.id);
+    if (has === want) continue;
+    const next = want ? [...(l.contact_ids ?? []), contactId] : l.contact_ids.filter((c) => c !== contactId);
+    const r = await db("contact_lists").update({ contact_ids: next }).eq("id", l.id);
+    if (r.error) throw new Error(`Saved, but couldn't update a list: ${r.error.message}`);
+  }
+}
+
 export function useSave(table: TableName | "notes", logAs?: string, nameKey = "name") {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (values: Row | Omit<Row, "id">) => {
-      const { id, created_at, updated_at, owner_id, ...rest } = values as Row;
+      const { id, created_at, updated_at, owner_id, _list_ids, ...rest } = values as Row;
       void created_at; void updated_at; void owner_id;
+      let data: Row;
       if (id) {
-        const { data, error } = await db(table).update(rest).eq("id", id).select().single();
-        if (error) throw error;
+        const r = await db(table).update(rest).eq("id", id).select().single();
+        if (r.error) throw r.error;
+        data = r.data;
         if (logAs) await logActivity(logAs, id, `${logAs}_updated`, `Updated ${logAs} ${data[nameKey] ?? ""}`);
-        return data as Row;
+      } else {
+        const r = await db(table).insert(rest).select().single();
+        if (r.error) throw r.error;
+        data = r.data;
+        if (logAs) await logActivity(logAs, data.id, `${logAs}_created`, `Created ${logAs} ${data[nameKey] ?? ""}`);
       }
-      const { data, error } = await db(table).insert(rest).select().single();
-      if (error) throw error;
-      if (logAs) await logActivity(logAs, data.id, `${logAs}_created`, `Created ${logAs} ${data[nameKey] ?? ""}`);
+      if (table === "contacts" && Array.isArray(_list_ids)) await syncContactLists(data.id, _list_ids as string[]);
       return data as Row;
     },
     onSuccess: () => {
