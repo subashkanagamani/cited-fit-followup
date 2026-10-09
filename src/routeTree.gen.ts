@@ -15,7 +15,13 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCompaniesRouteImport } from './routes/_authenticated/companies'
 import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authenticated/custom-fields'
+import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
+import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticated/linkedin'
+import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
+import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
+import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
+import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authenticated/contacts.index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,11 +54,42 @@ const AuthenticatedCustomFieldsRoute =
     path: '/custom-fields',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
+  id: '/email',
+  path: '/email',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLinkedinRoute = AuthenticatedLinkedinRouteImport.update({
+  id: '/linkedin',
+  path: '/linkedin',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedListsRoute = AuthenticatedListsRouteImport.update({
+  id: '/lists',
+  path: '/lists',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSegmentsRoute = AuthenticatedSegmentsRouteImport.update({
+  id: '/segments',
+  path: '/segments',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTasksRoute = AuthenticatedTasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
+  id: '/whatsapp',
+  path: '/whatsapp',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedContactsIndexRoute =
+  AuthenticatedContactsIndexRouteImport.update({
+    id: '/contacts/',
+    path: '/contacts/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -60,7 +97,13 @@ export interface FileRoutesByFullPath {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
+  '/email': typeof AuthenticatedEmailRoute
+  '/linkedin': typeof AuthenticatedLinkedinRoute
+  '/lists': typeof AuthenticatedListsRoute
+  '/segments': typeof AuthenticatedSegmentsRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/contacts/': typeof AuthenticatedContactsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -68,7 +111,13 @@ export interface FileRoutesByTo {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
+  '/email': typeof AuthenticatedEmailRoute
+  '/linkedin': typeof AuthenticatedLinkedinRoute
+  '/lists': typeof AuthenticatedListsRoute
+  '/segments': typeof AuthenticatedSegmentsRoute
   '/tasks': typeof AuthenticatedTasksRoute
+  '/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/contacts': typeof AuthenticatedContactsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -78,15 +127,43 @@ export interface FileRoutesById {
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/companies': typeof AuthenticatedCompaniesRoute
   '/_authenticated/custom-fields': typeof AuthenticatedCustomFieldsRoute
+  '/_authenticated/email': typeof AuthenticatedEmailRoute
+  '/_authenticated/linkedin': typeof AuthenticatedLinkedinRoute
+  '/_authenticated/lists': typeof AuthenticatedListsRoute
+  '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
+  '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/automations' | '/companies' | '/custom-fields' | '/tasks'
+    | '/'
+    | '/auth'
+    | '/automations'
+    | '/companies'
+    | '/custom-fields'
+    | '/email'
+    | '/linkedin'
+    | '/lists'
+    | '/segments'
+    | '/tasks'
+    | '/whatsapp'
+    | '/contacts/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/auth' | '/automations' | '/companies' | '/custom-fields' | '/tasks'
+    | '/'
+    | '/auth'
+    | '/automations'
+    | '/companies'
+    | '/custom-fields'
+    | '/email'
+    | '/linkedin'
+    | '/lists'
+    | '/segments'
+    | '/tasks'
+    | '/whatsapp'
+    | '/contacts'
   id:
     | '__root__'
     | '/'
@@ -95,7 +172,13 @@ export interface FileRouteTypes {
     | '/_authenticated/automations'
     | '/_authenticated/companies'
     | '/_authenticated/custom-fields'
+    | '/_authenticated/email'
+    | '/_authenticated/linkedin'
+    | '/_authenticated/lists'
+    | '/_authenticated/segments'
     | '/_authenticated/tasks'
+    | '/_authenticated/whatsapp'
+    | '/_authenticated/contacts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -148,11 +231,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCustomFieldsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/email': {
+      id: '/_authenticated/email'
+      path: '/email'
+      fullPath: '/email'
+      preLoaderRoute: typeof AuthenticatedEmailRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/linkedin': {
+      id: '/_authenticated/linkedin'
+      path: '/linkedin'
+      fullPath: '/linkedin'
+      preLoaderRoute: typeof AuthenticatedLinkedinRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lists': {
+      id: '/_authenticated/lists'
+      path: '/lists'
+      fullPath: '/lists'
+      preLoaderRoute: typeof AuthenticatedListsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/segments': {
+      id: '/_authenticated/segments'
+      path: '/segments'
+      fullPath: '/segments'
+      preLoaderRoute: typeof AuthenticatedSegmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/tasks': {
       id: '/_authenticated/tasks'
       path: '/tasks'
       fullPath: '/tasks'
       preLoaderRoute: typeof AuthenticatedTasksRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp': {
+      id: '/_authenticated/whatsapp'
+      path: '/whatsapp'
+      fullPath: '/whatsapp'
+      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/contacts/': {
+      id: '/_authenticated/contacts/'
+      path: '/contacts'
+      fullPath: '/contacts/'
+      preLoaderRoute: typeof AuthenticatedContactsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
@@ -162,14 +287,26 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
   AuthenticatedCompaniesRoute: typeof AuthenticatedCompaniesRoute
   AuthenticatedCustomFieldsRoute: typeof AuthenticatedCustomFieldsRoute
+  AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
+  AuthenticatedLinkedinRoute: typeof AuthenticatedLinkedinRoute
+  AuthenticatedListsRoute: typeof AuthenticatedListsRoute
+  AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
+  AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
+  AuthenticatedContactsIndexRoute: typeof AuthenticatedContactsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
   AuthenticatedCompaniesRoute: AuthenticatedCompaniesRoute,
   AuthenticatedCustomFieldsRoute: AuthenticatedCustomFieldsRoute,
+  AuthenticatedEmailRoute: AuthenticatedEmailRoute,
+  AuthenticatedLinkedinRoute: AuthenticatedLinkedinRoute,
+  AuthenticatedListsRoute: AuthenticatedListsRoute,
+  AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
+  AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
+  AuthenticatedContactsIndexRoute: AuthenticatedContactsIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
