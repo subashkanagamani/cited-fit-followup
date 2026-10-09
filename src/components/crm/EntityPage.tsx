@@ -10,7 +10,8 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ENTITIES, labelOf, type FieldDef, type TableName } from "@/lib/crm-config";
-import { money, refLabel, useBulkInsert, useRemove, useRows, useSave, type Row } from "@/lib/crm-data";
+import { Checkbox } from "@/components/ui/checkbox";
+import { money, refLabel, useBulkInsert, useBulkRemove, useRemove, useRows, useSave, type Row } from "@/lib/crm-data";
 import { download, parseCsv, toCsv } from "@/lib/csv";
 import { EntityForm } from "./EntityForm";
 import { PageHeader } from "./PageHeader";
@@ -50,6 +51,9 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   const [editing, setEditing] = useState<Row | null>(null);
   const [open, setOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Row | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const bulkRemove = useBulkRemove(table);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const maps = {
@@ -60,6 +64,12 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   const rows = data
     .filter((r) => (filter ? filter(r) : true))
     .filter((r) => !q || cfg.searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(q.toLowerCase())));
+
+  const visibleIds = rows.map((r) => r.id as string);
+  const selIds = visibleIds.filter((id) => selected.has(id));
+  const allSel = visibleIds.length > 0 && selIds.length === visibleIds.length;
+  const toggleAll = () => setSelected(allSel ? new Set() : new Set(visibleIds));
+  const toggleOne = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const onImport = async (file: File) => {
     const parsed = parseCsv(await file.text());
@@ -100,23 +110,33 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
+      {selIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5">
+          <span className="text-sm font-medium">{selIds.length} selected</span>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+          <Button size="sm" variant="destructive" className="ml-auto" disabled={bulkRemove.isPending} onClick={() => setBulkOpen(true)}><Trash2 className="size-4" />Delete selected</Button>
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10"><Checkbox checked={allSel ? true : selIds.length ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TableHead>
               {cols.map((c) => <TableHead key={c.key}>{c.label}</TableHead>)}
-              <TableHead className="w-0 text-right">Actions</TableHead>
+              <TableHead className="sticky right-0 w-0 bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && <TableRow><TableCell colSpan={cols.length + 1} className="py-10 text-center text-muted-foreground">Loading…</TableCell></TableRow>}
+            {isLoading && <TableRow><TableCell colSpan={cols.length + 2} className="py-10 text-center text-muted-foreground">Loading…</TableCell></TableRow>}
             {!isLoading && rows.length === 0 && (
-              <TableRow><TableCell colSpan={cols.length + 1} className="py-12 text-center text-muted-foreground">No {cfg.title.toLowerCase()} yet. Create your first {cfg.singular}.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={cols.length + 2} className="py-12 text-center text-muted-foreground">No {cfg.title.toLowerCase()} yet. Create your first {cfg.singular}.</TableCell></TableRow>
             )}
             {rows.map((r) => (
               <TableRow key={r.id} className={onRowClick ? "cursor-pointer" : ""} onClick={() => onRowClick?.(r)}>
+                <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /></TableCell>
                 {cols.map((c) => <TableCell key={c.key}><Cell f={c} row={r} maps={maps} /></TableCell>)}
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="sticky right-0 bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
                     {rowActions?.(r)}
                     <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil className="size-4" /></Button>
@@ -134,6 +154,19 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         title={editing ? `Edit ${cfg.singular}` : `New ${cfg.singular}`} saving={save.isPending}
         onSubmit={(v) => save.mutate(v, { onSuccess: () => setOpen(false) })}
       />
+
+      <AlertDialog open={bulkOpen} onOpenChange={setBulkOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selIds.length} {selIds.length === 1 ? cfg.singular : cfg.title.toLowerCase()}?</AlertDialogTitle>
+            <AlertDialogDescription>This can't be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => bulkRemove.mutate(selIds, { onSuccess: () => setSelected(new Set()) })}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
         <AlertDialogContent>
