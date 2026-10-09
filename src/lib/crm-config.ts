@@ -1,7 +1,7 @@
 export type TableName =
   | "contacts" | "companies" | "deals" | "tasks" | "contact_lists" | "segments"
   | "email_templates" | "email_campaigns" | "whatsapp_campaigns" | "linkedin_campaigns"
-  | "automations" | "custom_fields";
+  | "automations" | "custom_fields" | "outreach_templates" | "outreach_searches" | "outreach_exclusions" | "outreach_score_rules" | "outreach_privacy_requests";
 
 export type FieldType =
   | "text" | "textarea" | "number" | "select" | "date" | "datetime" | "email" | "url" | "bool" | "ref" | "tags";
@@ -59,6 +59,11 @@ export const labelOf = (list: { value: string; label: string }[], v: unknown) =>
   list.find((o) => o.value === v)?.label ?? String(v ?? "");
 
 export const ENTITIES: Record<TableName, { title: string; singular: string; fields: FieldDef[]; searchKeys: string[]; logAs?: string }> = {
+  outreach_templates: { title: "Saved templates", singular: "template", searchKeys: ["name"], fields: [{key:"name",label:"Name",type:"text",required:true,list:true},{key:"description",label:"Description",type:"textarea",list:true},{key:"steps",label:"Sequence steps",type:"tags",default:[],readOnly:true}] },
+  outreach_searches: { title: "Saved searches", singular: "search", searchKeys: ["name","keywords","job_title","location"], fields: [{key:"name",label:"Name",type:"text",required:true,list:true},{key:"search_url",label:"LinkedIn search URL",type:"url",required:true},{key:"keywords",label:"Keywords",type:"text",list:true},{key:"job_title",label:"Title",type:"text",list:true},{key:"location",label:"Location",type:"text",list:true},{key:"company",label:"Company",type:"text"},{key:"connection_degree",label:"Connection degree",type:"select",options:opts("any","first","second","third"),default:"any"},{key:"list_id",label:"Destination list",type:"ref",ref:"contact_lists",list:true},{key:"max_results",label:"Import limit",type:"number",default:25}] },
+  outreach_exclusions: { title: "Exclusions", singular: "exclusion", searchKeys: ["name","match_value","reason"], fields: [{key:"name",label:"Name",type:"text",required:true,list:true},{key:"match_field",label:"Match",type:"select",options:opts("email","domain","linkedin_url","company_id","tag"),default:"email",list:true},{key:"match_value",label:"Value",type:"text",required:true,list:true},{key:"reason",label:"Reason",type:"textarea",list:true}] },
+  outreach_score_rules: { title: "Scoring rules", singular: "scoring rule", searchKeys: ["name","contains_value"], fields: [{key:"name",label:"Name",type:"text",required:true,list:true},{key:"field",label:"Field",type:"select",options:opts("job_title","country","city","headline","source","tags"),default:"job_title",list:true},{key:"contains_value",label:"Contains",type:"text",required:true,list:true},{key:"points",label:"Points",type:"number",default:10,list:true}] },
+  outreach_privacy_requests: { title: "Privacy requests", singular: "request", searchKeys: ["name","notes"], fields: [{key:"name",label:"Request reference",type:"text",required:true,list:true},{key:"contact_id",label:"Contact",type:"ref",ref:"contacts",list:true},{key:"request_type",label:"Request",type:"select",options:opts("export","delete","consent_update"),default:"export",list:true},{key:"status",label:"Status",type:"select",options:opts("pending_verification","verified","completed","rejected"),default:"pending_verification",list:true},{key:"verified_at",label:"Identity verified",type:"datetime"},{key:"completed_at",label:"Completed",type:"datetime"},{key:"notes",label:"Notes",type:"textarea"}] },
   contacts: {
     title: "Contacts", singular: "contact", logAs: "contact",
     searchKeys: ["first_name", "last_name", "email", "mobile", "job_title", "headline"],
@@ -84,6 +89,11 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
       { key: "tags", label: "Tags", type: "tags", default: [] },
       { key: "email_opt_in", label: "Email opt-in", type: "bool", default: true },
       { key: "whatsapp_opt_in", label: "WhatsApp opt-in", type: "bool", default: true },
+      { key: "do_not_contact", label: "Do not contact", type: "bool", default: false, list: true },
+      { key: "exclusion_reason", label: "Suppression reason", type: "text" },
+      { key: "consent_source", label: "Consent source", type: "text" },
+      { key: "consent_at", label: "Consent recorded", type: "datetime" },
+      { key: "retention_until", label: "Retention review date", type: "date" },
     ],
   },
   companies: {
