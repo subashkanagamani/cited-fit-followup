@@ -100,7 +100,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card shadow-soft">
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
         <Table>
           <TableHeader>
             <TableRow>
