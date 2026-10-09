@@ -1720,7 +1720,31 @@ export type Database = {
         Args: { _campaign: string; _sender?: string }
         Returns: number
       }
+      merge_outreach_contacts: {
+        Args: { _keep: string; _remove: string }
+        Returns: undefined
+      }
       outreach_contact_allowed: { Args: { _contact: string }; Returns: boolean }
+      outreach_enroll: {
+        Args: {
+          _campaign: string
+          _contacts: string[]
+          _reenroll?: boolean
+          _sender?: string
+        }
+        Returns: number
+      }
+      outreach_reserve_action: {
+        Args: {
+          _account: string
+          _campaign?: string
+          _contact?: string
+          _kind: string
+          _task?: string
+        }
+        Returns: string
+      }
+      recalculate_outreach_scores: { Args: never; Returns: number }
       run_automations: {
         Args: {
           _contact_id: string
