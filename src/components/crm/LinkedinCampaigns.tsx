@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { addDays, format } from "date-fns";
-import { ArrowDown, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag } from "lucide-react";
+import { format } from "date-fns";
+import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useAuth";
@@ -16,9 +16,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { launchLinkedinCampaign } from "@/lib/linkedin.functions";
+import { download, toCsv } from "@/lib/csv";
+import { Badge } from "@/components/ui/badge";
 
 type Action = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation";
-export type Step = { a: Action; d: number; m: string };
+export type Step = { a: Action; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" };
 
 const ACTIONS: Record<Action, { label: string; icon: typeof Eye; hasMsg: boolean }> = {
   view_profile: { label: "View profile", icon: Eye, hasMsg: false },
@@ -60,7 +63,7 @@ const TEMPLATES: { name: string; tag: string; steps: Step[] }[] = [
 
 export function parseSteps(raw: string[] | null, gap = 2): Step[] {
   return (raw ?? []).flatMap((s, i) => {
-    try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "" }]; } catch { /* legacy */ }
+    try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "", condition: j.condition ?? "always" }]; } catch { /* legacy */ }
     return ACTIONS[s as Action] ? [{ a: s as Action, d: i === 0 ? 0 : gap, m: "" }] : [];
   });
 }
@@ -69,8 +72,8 @@ const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1).replace
 
 function useCampaignData() {
   const campaigns = useQuery({ queryKey: ["li-campaigns"], queryFn: async () => (await supabase.from("linkedin_campaigns").select("*").order("created_at", { ascending: false })).data ?? [] });
-  const enrollments = useQuery({ queryKey: ["li-enrollments"], queryFn: async () => (await supabase.from("linkedin_enrollments").select("campaign_id, contact_id, status, connected_at, replied_at")).data ?? [] });
-  const tasks = useQuery({ queryKey: ["linkedin_tasks", "campaign-stats"], queryFn: async () => (await supabase.from("linkedin_tasks").select("campaign_id, contact_id, status")).data ?? [] });
+  const enrollments = useQuery({ queryKey: ["li-enrollments"], queryFn: async () => (await supabase.from("linkedin_enrollments").select("*")).data ?? [] });
+  const tasks = useQuery({ queryKey: ["linkedin_tasks", "campaign-stats"], queryFn: async () => (await supabase.from("linkedin_tasks").select("*")).data ?? [] });
   const lists = useQuery({ queryKey: ["contact_lists"], queryFn: async () => (await supabase.from("contact_lists").select("*").order("created_at", { ascending: false })).data ?? [] });
   return { campaigns: campaigns.data ?? [], enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
 }
@@ -80,11 +83,12 @@ export function LinkedinCampaigns() {
   const { campaigns, enrollments, tasks, lists } = useCampaignData();
   const [q, setQ] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
+  const [detail, setDetail] = useState<string | null>(null);
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
 
   const stats = useMemo(() => {
     const m = new Map<string, { leads: number; contacted: Set<string>; accepted: number; replied: number; done: number; pending: number; failed: number }>();
-    const get = (id: string) => { if (!m.has(id)) m.set(id, { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 }); return m.get(id)!; };
+    const get = (id: string) => { if (!m.has(id)) m.set(id, { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 }); return m.get(id) ?? { leads: 0, contacted: new Set<string>(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 }; };
     for (const e of enrollments) { const s = get(e.campaign_id); s.leads++; if (e.connected_at) s.accepted++; if (e.replied_at) s.replied++; }
     for (const t of tasks) { const s = get(t.campaign_id); if (t.status === "done") { s.done++; if (t.contact_id) s.contacted.add(t.contact_id); } else if (t.status === "pending" || t.status === "paused") s.pending++; else if (t.status === "failed") s.failed++; }
     return m;
@@ -95,10 +99,15 @@ export function LinkedinCampaigns() {
 
   const toggle = async (c: any, on: boolean) => {
     if (c.status === "draft") return void setEditing(c);
-    await supabase.from("linkedin_tasks").update({ status: on ? "pending" : "paused" }).eq("campaign_id", c.id).eq("status", on ? "paused" : "pending");
-    await supabase.from("linkedin_campaigns").update({ status: on ? "sent" : "paused" }).eq("id", c.id);
-    toast.success(on ? "Campaign resumed" : "Campaign paused");
+    const { error } = await supabase.from("linkedin_campaigns").update({ status: on ? "sent" : "paused" }).eq("id", c.id);
+    if (error) return void toast.error(error.message);
+    const { error: taskError } = await supabase.from("linkedin_tasks").update({ status: on ? "pending" : "paused" }).eq("campaign_id", c.id).eq("status", on ? "paused" : "pending");
+    if (taskError) toast.error(taskError.message); else toast.success(on ? "Campaign resumed" : "Campaign paused");
     refresh();
+  };
+  const duplicate = async (c: any) => {
+    const { data, error } = await supabase.from("linkedin_campaigns").insert({ name: `${c.name} (copy)`, list_id: c.list_id, steps: c.steps, message: c.message, automated: c.automated, timezone: c.timezone, work_days: c.work_days, start_hour: c.start_hour, end_hour: c.end_hour, stop_on_reply: c.stop_on_reply, skip_duplicates: c.skip_duplicates, status: "draft" }).select().single();
+    if (error) toast.error(error.message); else { setEditing(data); refresh(); }
   };
   const remove = async (c: any) => {
     if (!confirm(`Delete campaign "${c.name}"? Its pending steps are cancelled.`)) return;
@@ -109,7 +118,8 @@ export function LinkedinCampaigns() {
   };
 
   return (
-    <div className="rounded-xl border bg-card p-4 sm:p-6">
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Total leads", enrollments.length, Users], ["Requests sent", campaigns.reduce((n, c) => n + c.requests_sent, 0), UserPlus], ["Connections", enrollments.filter((e) => e.connected_at).length, ShieldCheck], ["Replies", enrollments.filter((e) => e.replied_at).length, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p></div>; })}</div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="relative min-w-[200px] flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -120,9 +130,9 @@ export function LinkedinCampaigns() {
       </div>
 
       <div className="mt-6 hidden grid-cols-[2fr_1.2fr_1.2fr_auto] gap-6 border-b pb-3 text-sm text-muted-foreground md:grid">
-        <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-32">Status</span>
+        <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-44">Status</span>
       </div>
-      {!shown.length && <p className="py-16 text-center text-sm text-muted-foreground">No campaigns yet. Click "New campaign" to create one.</p>}
+      {!shown.length && <p className="py-16 text-center text-sm text-muted-foreground">No campaigns found.</p>}
       {shown.map((c) => {
         const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 };
         const total = s.done + s.pending + s.failed || 1;
@@ -130,9 +140,9 @@ export function LinkedinCampaigns() {
         return (
           <div key={c.id} className="grid gap-4 border-b py-5 md:grid-cols-[2fr_1.2fr_1.2fr_auto] md:gap-6">
             <div className="min-w-0">
-              <button className="flex max-w-full items-center gap-2 text-left font-medium hover:text-primary" onClick={() => setEditing(c)}>
-                <span className="truncate">{c.name}</span><Pencil className="size-3.5 shrink-0 text-muted-foreground" />
-              </button>
+              <Button variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground" onClick={() => setDetail(c.id)}>
+                <span className="truncate">{c.name}</span>
+              </Button><div className="mt-1"><Badge variant="secondary">{c.status === "sent" ? "Active" : c.status}</Badge></div>
               <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="bg-success" style={{ width: `${(s.done / total) * 100}%` }} />
                 <div className="bg-destructive" style={{ width: `${(s.failed / total) * 100}%` }} />
@@ -146,9 +156,11 @@ export function LinkedinCampaigns() {
             </div>
             <Stat rows={[["All leads", String(s.leads)], ["Contacted", String(contacted)]]} />
             <Stat rows={[["Accepted", pct(s.accepted, contacted), s.accepted], ["Replied", pct(s.replied, contacted), s.replied]]} />
-            <div className="flex w-32 flex-col gap-2">
+            <div className="flex w-44 flex-col gap-2">
               <div className="flex items-center gap-3">
                 <Switch checked={c.status === "sent"} onCheckedChange={(v) => toggle(c, v)} aria-label="Campaign active" />
+                <Button size="icon" variant="ghost" title="Edit campaign" aria-label="Edit campaign" onClick={() => setEditing(c)}><Pencil /></Button>
+                <Button size="icon" variant="ghost" title="Duplicate campaign" aria-label="Duplicate campaign" onClick={() => duplicate(c)}><Copy /></Button>
                 <Button size="icon" variant="ghost" onClick={() => remove(c)} aria-label="Delete campaign"><Trash2 className="size-4" /></Button>
               </div>
               <span className="text-xs text-muted-foreground">{format(new Date(c.created_at), "MMM d, yyyy")}</span>
@@ -156,6 +168,7 @@ export function LinkedinCampaigns() {
           </div>
         );
       })}
+      {detail && <CampaignDetail campaign={campaigns.find((c) => c.id === detail)} enrollments={enrollments.filter((e) => e.campaign_id === detail)} tasks={tasks.filter((t) => t.campaign_id === detail)} onClose={() => { setDetail(null); refresh(); }} />}
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
     </div>
   );
@@ -177,12 +190,19 @@ function Stat({ rows }: { rows: [string, string, number?][] }) {
 function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void }) {
   const { user } = useSession();
   const listU = useServerFn(listUnipileAccounts);
-  const runNow = useServerFn(runLinkedinNow);
+  const launchCampaign = useServerFn(launchLinkedinCampaign);
   const { data: uAccounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => listU() });
   const launched = campaign && campaign.status !== "draft";
   const [tab, setTab] = useState(0);
   const [listId, setListId] = useState<string>(campaign?.list_id ?? "");
-  const [skipDupes, setSkipDupes] = useState(true);
+  const [skipDupes, setSkipDupes] = useState(campaign?.skip_duplicates ?? true);
+  const [senderId, setSenderId] = useState(campaign?.sender_account_id ?? "");
+  const [timezone, setTimezone] = useState(campaign?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [days, setDays] = useState<number[]>(campaign?.work_days ?? [1, 2, 3, 4, 5]);
+  const [startHour, setStartHour] = useState(campaign?.start_hour ?? 9);
+  const [endHour, setEndHour] = useState(campaign?.end_hour ?? 17);
+  const [stopReply, setStopReply] = useState(campaign?.stop_on_reply ?? true);
+  const [scheduled, setScheduled] = useState(campaign?.scheduled_start ? new Date(campaign.scheduled_start).toISOString().slice(0,16) : "");
   const [steps, setSteps] = useState<Step[]>(campaign ? parseSteps(campaign.steps, campaign.step_gap_days) : []);
   const [name, setName] = useState(campaign?.name ?? "");
   const [automated, setAutomated] = useState(campaign?.automated ?? true);
@@ -193,37 +213,33 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
   const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !skipDupes || !inOther.has(id));
 
   const save = async (launch: boolean) => {
+    if (!user) return void toast.error("Sign in again to save this campaign");
     if (!name.trim()) { setTab(2); return void toast.error("Give the campaign a name."); }
     if (!listId) { setTab(0); return void toast.error("Select a list of leads."); }
-    if (!steps.length) { setTab(1); return void toast.error("Add at least one step to the sequence."); }
-    const sender = uAccounts.find((a: any) => a.user_id === user?.id);
-    if (launch && automated && !sender) return void toast.error("Connect your LinkedIn for automation on the Accounts tab first.");
-    if (launch && !leadIds.length) return void toast.error("No leads to add — the list is empty or all leads are already in other campaigns.");
+    if (!steps.length) { setTab(1); return void toast.error("Add at least one step."); }
+    if (!days.length || startHour >= endHour) return void toast.error("Choose working days and a valid sending window.");
+    try { new Intl.DateTimeFormat("en", { timeZone: timezone }).format(); } catch { return void toast.error("Choose a valid timezone."); }
+    if (steps.some((s) => ACTIONS[s.a].hasMsg && !s.m.trim())) { setTab(1); return void toast.error("Add text to every message step."); }
+    const sender = uAccounts.find((a) => a.id === senderId && a.user_id === user.id) ?? uAccounts.find((a) => a.user_id === user.id);
+    if (launch && automated && (!sender || sender.paused || sender.status !== "ok")) return void toast.error("Choose your own active LinkedIn account.");
     setBusy(true);
     try {
-      const payload = { name: name.trim(), list_id: listId, steps: steps.map((s) => JSON.stringify(s)), automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "" };
+      const payload = { name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
       let id = campaign?.id;
-      if (id) { const { error } = await supabase.from("linkedin_campaigns").update(payload).eq("id", id); if (error) throw error; }
-      else { const { data, error } = await supabase.from("linkedin_campaigns").insert({ ...payload, owner_id: user!.id, status: "draft" }).select("id").single(); if (error) throw error; id = data.id; }
+      if (id) {
+        const { error } = await supabase.rpc("update_linkedin_sequence", { _campaign: id, _steps: steps.map((s) => JSON.stringify(s)) });
+        if (error) throw error;
+        const { error: settingsError } = await supabase.from("linkedin_campaigns").update(payload).eq("id", id); if (settingsError) throw settingsError;
+      } else {
+        const { data, error } = await supabase.from("linkedin_campaigns").insert({ ...payload, steps: steps.map((s) => JSON.stringify(s)), owner_id: user.id, status: "draft" }).select("id").single();
+        if (error) throw error; id = data.id;
+      }
       if (launch) {
-        let due = new Date();
-        const offsets = steps.map((s) => (due = addDays(due, s.d)).toISOString());
-        const rows = leadIds.flatMap((cid) => steps.map((s, i) => ({
-          campaign_id: id, contact_id: cid, step_order: i + 1, action: s.a, message: ACTIONS[s.a].hasMsg ? s.m : "",
-          due_at: offsets[i]!, automated, sender_account_id: automated ? sender!.id : null, owner_id: user!.id,
-        })));
-        const { error: e1 } = await supabase.from("linkedin_enrollments").upsert(
-          leadIds.map((cid) => ({ campaign_id: id, contact_id: cid, sender_account_id: automated ? sender!.id : null, owner_id: user!.id })),
-          { onConflict: "campaign_id,contact_id", ignoreDuplicates: true });
-        if (e1) throw e1;
-        const { error: e2 } = await supabase.from("linkedin_tasks").insert(rows);
-        if (e2) throw e2;
-        await supabase.from("linkedin_campaigns").update({ status: "sent" }).eq("id", id);
-        toast.success(`Campaign launched for ${leadIds.length} leads`);
-        if (automated) { try { await runNow({ data: { campaignId: id } }); } catch (e) { toast.error((e as Error).message); } }
-      } else toast.success(launched ? "Campaign saved" : "Saved as draft");
+        const result = await launchCampaign({ data: { id, senderId: automated && sender ? sender.id : null } });
+        toast.success(`Campaign launched for ${result.added} leads`);
+      } else toast.success(launched ? "Campaign updated; pending steps use the new settings" : "Saved as draft");
       onClose();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   };
 
   const tabs = ["Add leads", "Create a sequence", "Settings"];
@@ -233,11 +249,11 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
         <DialogTitle className="sr-only">{campaign ? "Edit campaign" : "New campaign"}</DialogTitle>
         <div className="grid grid-cols-3 border-b pr-10">
           {tabs.map((t, i) => (
-            <button key={t} onClick={() => setTab(i)} className={cn("border-b-2 px-6 py-4 text-left text-sm transition-colors", tab === i ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</button>
+            <Button variant="ghost" key={t} onClick={() => setTab(i)} className={cn("h-auto rounded-none border-b-2 px-2 py-4 text-left text-xs sm:px-6 sm:text-sm transition-colors", tab === i ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</Button>
           ))}
         </div>
         <div className="flex-1 overflow-y-auto p-6">
-          {launched && <p className="mb-4 rounded-md bg-muted p-3 text-sm text-muted-foreground">This campaign is already running. You can rename it here; changes to leads or steps only apply to new campaigns.</p>}
+          {launched && <p className="mb-4 rounded-md bg-muted p-3 text-sm text-muted-foreground">Active campaign · Pending messages, conditions, delays, and sending settings can be updated.</p>}
           {tab === 0 && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -253,10 +269,10 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
                   {lists.map((l) => (
-                    <button key={l.id} disabled={!!launched} onClick={() => setListId(l.id)} className={cn("rounded-lg border p-4 text-left transition-colors disabled:opacity-60", listId === l.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
+                    <Button variant="outline" key={l.id} disabled={!!launched} onClick={() => setListId(l.id)} className={cn("h-auto flex-col items-stretch whitespace-normal rounded-lg border p-4 text-left transition-colors disabled:opacity-60", listId === l.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
                       <div className="flex items-center justify-between gap-3"><span className="font-medium">{l.name}</span><span className="text-xs text-muted-foreground">{format(new Date(l.created_at), "MMM d, yyyy")}</span></div>
                       <div className="mt-3 text-sm text-muted-foreground">Leads in list: <span className="font-medium text-foreground">{l.contact_ids?.length ?? 0}</span></div>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -274,17 +290,26 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
             <div className="max-w-xl space-y-6">
               <h3 className="text-lg font-semibold">Settings</h3>
               <div className="space-y-2"><label className="text-sm text-muted-foreground">Campaign name *</label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Q4 founders outreach" /></div>
-              <div className="flex items-center justify-between rounded-lg border p-4">
-                <div><p className="font-medium">Run automatically</p><p className="text-sm text-muted-foreground">Steps run on their own from your connected LinkedIn account. Off: they appear as manual tasks in the Task queue.</p></div>
+              <div className="flex items-center justify-between gap-4 border-b py-4">
+                <div><p className="font-medium">Run automatically</p></div>
                 <Switch checked={automated} disabled={!!launched} onCheckedChange={setAutomated} />
               </div>
+              {automated && <div className="space-y-2"><label className="text-sm">Sender account</label><Select value={senderId || uAccounts.find((a) => a.user_id === user?.id)?.id || ""} disabled={!!launched} onValueChange={setSenderId}><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger><SelectContent>{uAccounts.filter((a) => a.user_id === user?.id).map((a) => <SelectItem key={a.id} value={a.id}>{a.name || "LinkedIn account"}</SelectItem>)}</SelectContent></Select></div>}
+              <div className="space-y-3 border-t pt-5"><h4 className="flex items-center gap-2 font-medium"><Clock className="size-4 text-primary" />Sending schedule</h4>
+                <label className="block text-sm">Timezone<Input className="mt-2" list="li-timezones" value={timezone} onChange={(e) => setTimezone(e.target.value)} /></label><datalist id="li-timezones">{["UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Stockholm", "Asia/Singapore", "Australia/Sydney"].map((tz) => <option key={tz} value={tz} />)}</datalist>
+                <div className="flex flex-wrap gap-2">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => <Button key={day} size="sm" variant={days.includes(index) ? "default" : "outline"} onClick={() => setDays(days.includes(index) ? days.filter((d) => d !== index) : [...days,index])}>{day}</Button>)}</div>
+                <div className="grid grid-cols-2 gap-3"><label className="text-sm">Start hour<Input type="number" min={0} max={23} value={startHour} onChange={(e) => setStartHour(Math.max(0, Math.min(23, Number(e.target.value))))} /></label><label className="text-sm">End hour<Input type="number" min={1} max={24} value={endHour} onChange={(e) => setEndHour(Math.max(1, Math.min(24, Number(e.target.value))))} /></label></div>
+                {!launched && <label className="block text-sm">Start date (optional)<Input type="datetime-local" value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>}
+              </div>
+              <label className="flex items-center justify-between gap-3 border-t py-4 text-sm"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-success" />Stop sequence on reply</span><Switch checked={stopReply} onCheckedChange={setStopReply} /></label>
+
             </div>
           )}
         </div>
         <div className="flex items-center justify-end gap-3 border-t p-4">
           {tab > 0 && <Button variant="outline" onClick={() => setTab(tab - 1)}>Back</Button>}
           {tab < 2 ? <Button onClick={() => setTab(tab + 1)}>Next</Button> : launched ? (
-            <Button disabled={busy} onClick={async () => { setBusy(true); await supabase.from("linkedin_campaigns").update({ name: name.trim() }).eq("id", campaign.id); setBusy(false); onClose(); }}>Save</Button>
+            <Button disabled={busy} onClick={() => save(false)}>Save changes</Button>
           ) : (<>
             <Button variant="outline" disabled={busy} onClick={() => save(false)}>Save as draft</Button>
             <Button disabled={busy} onClick={() => save(true)}>Save & Launch</Button>
@@ -308,7 +333,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {TEMPLATES.map((t) => (
-          <button key={t.name} onClick={() => { setSteps(t.steps); setPicking(false); }} className="rounded-xl border p-4 text-left transition-colors hover:border-primary">
+          <Button variant="outline" key={t.name} onClick={() => { setSteps(t.steps); setPicking(false); }} className="h-auto flex-col items-stretch whitespace-normal rounded-lg border p-4 text-left transition-colors hover:border-primary">
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{t.tag}</span>
             <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">
               {t.steps.map((s, i) => { const I = ACTIONS[s.a].icon; return (
@@ -316,7 +341,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
               ); })}
             </div>
             <p className="mt-3 font-medium">{t.name}</p>
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -332,7 +357,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
               {i > 0 && <div className="h-4 w-px bg-border" />}
               <div className="flex items-center gap-1.5 rounded-full border border-primary/30 bg-card px-3 py-1 text-xs text-primary">
                 <Clock className="size-3" />
-                {readOnly ? (s.d ? `${s.d} day${s.d > 1 ? "s" : ""}` : "No delay") : (
+                {false ? (s.d ? `${s.d} day${s.d > 1 ? "s" : ""}` : "No delay") : (
                   <><input type="number" min={0} max={60} value={s.d} onChange={(e) => upd(i, { d: Math.max(0, Number(e.target.value) || 0) })} className="w-10 bg-transparent text-center outline-none" aria-label="Delay in days" />{s.d === 1 ? "day" : "days"}</>
                 )}
               </div>
@@ -348,8 +373,11 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
                   )}
                   {!readOnly && <Button size="icon" variant="ghost" className="size-7" onClick={() => setSteps(steps.filter((_, j) => j !== i))} aria-label="Remove step"><X className="size-3.5" /></Button>}
                 </div>
-                {A.hasMsg && <Textarea className="mt-2 text-sm" rows={3} value={s.m} readOnly={readOnly} maxLength={s.a === "send_invitation" ? 300 : 2000} onChange={(e) => upd(i, { m: e.target.value })} placeholder="Use {{first_name}} to personalise" />}
-                {s.a === "send_message" && <p className="mt-1 text-xs text-muted-foreground">Sent once the lead has accepted your invite.</p>}
+                {A.hasMsg && <Textarea className="mt-2 text-sm" rows={3} value={s.m} maxLength={s.a === "send_invitation" ? 300 : 2000} onChange={(e) => upd(i, { m: e.target.value })} placeholder="Use {{first_name}} to personalise" />}
+                {s.a === "send_message" && <p className="mt-1 text-xs text-muted-foreground">Await connection acceptance</p>}
+                <div className="mt-3 flex items-center gap-2 border-t pt-3"><GitBranch className="size-4 shrink-0 text-primary" /><Select value={s.condition ?? "always"} onValueChange={(v) => upd(i, { condition: v as Step["condition"] })}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="always">Always run</SelectItem><SelectItem value="connected">If connected</SelectItem><SelectItem value="not_connected">If not connected</SelectItem><SelectItem value="no_reply">If no reply</SelectItem></SelectContent></Select></div>
+                {A.hasMsg && <div className="mt-2 flex flex-wrap items-center gap-1">{["first_name", "last_name", "job_title", "city"].map((key) => <Button key={key} size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => upd(i, { m: s.m + `{{${key}}}` })}>{`{{${key}}}`}</Button>)}<span className="ml-auto text-[10px] text-muted-foreground">{s.m.length}/{s.a === "send_invitation" ? 300 : 2000}</span></div>}
+                {!readOnly && <div className="mt-2 flex justify-end gap-1"><Button size="icon" className="size-6" variant="ghost" aria-label="Move step up" title="Move step up" disabled={i===0} onClick={() => { const next=[...steps]; const prev=next[i-1]; if(!prev) return; next[i-1]=s; next[i]=prev; setSteps(next); }}><ArrowUp /></Button><Button size="icon" className="size-6" variant="ghost" aria-label="Move step down" title="Move step down" disabled={i===steps.length-1} onClick={() => { const next=[...steps]; const following=next[i+1]; if(!following) return; next[i+1]=s; next[i]=following; setSteps(next); }}><ArrowDown /></Button></div>}
               </div>
             </div>
           ); })}
@@ -365,7 +393,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
           {steps.length > 0 && (<><div className="h-4 w-px bg-border" /><div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground"><Flag className="size-4" />End of sequence</div></>)}
         </div>
       </div>
-      <p className="text-sm text-muted-foreground">Leads who reply to an invite or message are taken out of the campaign automatically.</p>
+      
     </div>
   );
 }
