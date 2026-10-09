@@ -165,7 +165,7 @@ function ActionTasks() {
     const counts = { send_invitation: "requests_sent" } as Record<string, string>;
     if (status === "done" && counts[t.action]) {
       const { count } = await supabase.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("action", t.action).eq("status", "done");
-      await supabase.from("linkedin_campaigns").update({ [counts[t.action]!]: count ?? 0 }).eq("id", t.campaign_id);
+      await supabase.from("linkedin_campaigns").update({ requests_sent: count ?? 0 }).eq("id", t.campaign_id);
     }
     qc.invalidateQueries();
   };
