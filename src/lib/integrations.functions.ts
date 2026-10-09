@@ -16,7 +16,7 @@ async function admin() {
 }
 
 // Stable published address; providers must reach the live app for callbacks.
-const PUBLISHED = "https://project--1d326e39-c09d-40ae-b855-30eaefa0737b.lovable.app";
+const PUBLISHED = "https://logicbloom-builder.lovable.app";
 
 function origin() {
   const req = getRequest();
@@ -319,7 +319,7 @@ export const listUnipileAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => {
     const db = await admin();
-    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at").order("created_at");
+    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at").order("created_at");
     return data ?? [];
   });
 
