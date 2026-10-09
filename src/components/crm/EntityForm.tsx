@@ -125,6 +125,7 @@ export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmi
               <FieldInput field={f} value={values.custom_fields?.[f.key]} onChange={(v) => setCustom(f.key, v)} />
             </div>
           ))}
+          {listPicker && <ListPicker value={values._list_ids ?? []} onChange={(v) => set("_list_ids", v)} />}
           <DialogFooter className="sm:col-span-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving || fields.some((f) => f.required && !values[f.key])}>
