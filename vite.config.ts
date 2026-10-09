@@ -12,4 +12,13 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    optimizeDeps: {
+      // Pre-bundle the Radix packages the CRM forms pull in lazily. Without this Vite
+      // re-optimizes them the first time a dialog opens, which can leave an already-loaded
+      // tab holding two dependency passes at once and crash with a null React internals
+      // object ("Cannot read properties of null (reading 'useMemo')").
+      include: ["@radix-ui/react-popover", "@radix-ui/react-scroll-area"],
+    },
+  },
 });
