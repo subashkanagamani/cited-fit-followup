@@ -101,7 +101,13 @@ export const saveIntegration = createServerFn({ method: "POST" })
     } else if (data.provider === "unipile") {
       const u = await import("./unipile.server");
       const dsn = u.normalizeDsn(data.dsn);
-      await u.unipileCall(dsn, data.api_key, "/accounts?limit=1");
+      data.api_key = data.api_key.trim().replace(/^X-API-KEY:\s*/i, "");
+      try {
+        await u.unipileCall(dsn, data.api_key, "/accounts?limit=1");
+      } catch (e) {
+        if (/401/.test((e as Error).message)) throw new Error("Unipile didn't accept this API key. In your Unipile dashboard open API Keys (Access Tokens), create a new key, and paste the whole value.");
+        throw e;
+      }
       const { data: existing } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
       const oldIds = ((existing?.config as Record<string, unknown> | undefined)?.["webhook_ids"] as string[] | undefined) ?? [];
       const token = randomToken(24);
