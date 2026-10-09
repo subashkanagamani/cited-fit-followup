@@ -58,16 +58,42 @@ export function FieldInput({ field, value, onChange }: { field: FieldDef; value:
   }
 }
 
-export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmit, saving, extraFields }: {
+function ListPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { data: lists = [] } = useRows("contact_lists");
+  return (
+    <div className="space-y-1.5 sm:col-span-2">
+      <Label>Add to lists</Label>
+      {lists.length === 0 ? <p className="text-xs text-muted-foreground">No lists yet — create one on the Lists page.</p> : (
+        <div className="flex flex-wrap gap-2">
+          {lists.map((l: Row) => {
+            const on = value.includes(l.id);
+            return (
+              <Button key={l.id} type="button" size="sm" variant={on ? "default" : "outline"}
+                onClick={() => onChange(on ? value.filter((x) => x !== l.id) : [...value, l.id])}>
+                {l.name}
+              </Button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmit, saving, extraFields, listPicker }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; fields: FieldDef[];
   initial?: Row | null | undefined; onSubmit: (v: Row) => void; saving?: boolean | undefined; extraFields?: FieldDef[] | undefined;
+  listPicker?: boolean | undefined;
 }) {
   const [values, setValues] = useState<Row>({} as Row);
+  const { data: allLists = [] } = useRows("contact_lists");
   useEffect(() => {
     if (!open) return;
     const base: Row = { ...(initial ?? {}) } as Row;
     for (const f of fields) if (base[f.key] === undefined && f.default !== undefined) base[f.key] = f.default;
+    if (listPicker) base._list_ids = initial?.id ? allLists.filter((l: Row) => (l.contact_ids ?? []).includes(initial.id)).map((l: Row) => l.id) : [];
     setValues(base);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initial, fields]);
 
   const set = (k: string, v: unknown) => setValues((s: Row) => ({ ...s, [k]: v }));
