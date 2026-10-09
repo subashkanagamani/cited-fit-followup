@@ -228,7 +228,7 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
     if (launch && automated && (!sender || sender.paused || sender.status !== "ok")) return void toast.error("Choose your own active LinkedIn account.");
     setBusy(true);
     try {
-      const payload = { name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, requires_approval:approval,experiment_enabled:experiment,goal,scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
+      const payload = { name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, sender_account_id:automated&&sender?sender.id:null,requires_approval:approval,experiment_enabled:experiment,goal,scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
       let id = campaign?.id;
       if (id) {
         const { error } = await supabase.rpc("update_linkedin_sequence", { _campaign: id, _steps: steps.map((s) => JSON.stringify(s)) });
