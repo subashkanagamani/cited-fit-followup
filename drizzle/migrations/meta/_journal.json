@@ -92,6 +92,13 @@
       "when": 1791575525350,
       "tag": "0012_outreach_account_activity_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791575544866,
+      "tag": "0013_outreach_account_visibility_helper",
+      "breakpoints": true
     }
   ]
 }

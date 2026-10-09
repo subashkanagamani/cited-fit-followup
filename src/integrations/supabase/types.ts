@@ -1708,6 +1708,10 @@ export type Database = {
     }
     Functions: {
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      can_read_outreach_account: {
+        Args: { _account: string }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
