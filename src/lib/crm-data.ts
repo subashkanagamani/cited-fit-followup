@@ -119,6 +119,15 @@ export function useBulkRemove(table: TableName) {
         if (error) throw error;
         deleted += count ?? 0;
       }
+      if (table === "contacts" && deleted) {
+        const alive = new Set<string>();
+        for (let i = 0; i < ids.length; i += 200) {
+          const r = await db(table).select("id").in("id", ids.slice(i, i + 200));
+          if (r.error) throw r.error;
+          for (const row of (r.data ?? []) as { id: string }[]) alive.add(row.id);
+        }
+        await dropFromLists(ids.filter((id) => !alive.has(id)));
+      }
       return { deleted, skipped: ids.length - deleted };
     },
     onSuccess: ({ deleted, skipped }) => {
