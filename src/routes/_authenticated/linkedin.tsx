@@ -19,6 +19,7 @@ import { useSession } from "@/hooks/useAuth";
 import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
 import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
 import { Input } from "@/components/ui/input";
+import { LinkedinCampaigns } from "@/components/crm/LinkedinCampaigns";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
   validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional() }),
@@ -282,13 +283,13 @@ function LinkedinPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="LinkedIn" description="Connected accounts, posts, outreach sequences and the daily task queue." />
-      <Tabs defaultValue={search.li_connected || search.li_error ? "accounts" : "tasks"} className="space-y-6">
+      <Tabs defaultValue={search.li_connected || search.li_error ? "accounts" : "campaigns"} className="space-y-6">
         <TabsList>
-          <TabsTrigger value="tasks">Task queue</TabsTrigger><TabsTrigger value="sequences">Sequences</TabsTrigger>
+          <TabsTrigger value="campaigns">Campaigns</TabsTrigger><TabsTrigger value="tasks">Task queue</TabsTrigger>
           <TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
         </TabsList>
         <TabsContent value="tasks"><ActionTasks /></TabsContent>
-        <TabsContent value="sequences"><Sequences /></TabsContent>
+        <TabsContent value="campaigns"><LinkedinCampaigns /></TabsContent>
         <TabsContent value="posts"><Posts /></TabsContent>
         <TabsContent value="accounts" className="space-y-10"><AutomationAccounts /><Accounts /></TabsContent>
       </Tabs>
