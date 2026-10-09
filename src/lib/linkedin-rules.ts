@@ -1,5 +1,5 @@
 export const DAY_MS = 86_400_000;
-export type SequenceCondition = "always" | "connected" | "not_connected" | "no_reply";
+export type SequenceCondition = "always" | "connected" | "not_connected" | "no_reply" | "replied";
 export type SendingSchedule = { timezone: string; work_days: number[]; start_hour: number; end_hour: number; scheduled_start?: string | null };
 
 export function isSendingWindow(schedule: SendingSchedule, now = new Date()) {
@@ -17,6 +17,7 @@ export function conditionMatches(condition: string, connected: boolean, replied:
   if (condition === "connected") return connected;
   if (condition === "not_connected") return !connected;
   if (condition === "no_reply") return !replied;
+  if (condition === "replied") return replied;
   return condition === "always";
 }
 
@@ -35,4 +36,8 @@ export function profileSlug(url: string) {
     const match = /^\/in\/([^/?#]+)/i.exec(parsed.pathname);
     return match?.[1] ? decodeURIComponent(match[1]) : null;
   } catch { return null; }
+}
+export function branchTarget(matched:boolean,step:number,total:number,yes?:number|null,no?:number|null){
+ const target=matched?yes:no;
+ return target&&target>step&&target<=total+1?target:step+1;
 }
