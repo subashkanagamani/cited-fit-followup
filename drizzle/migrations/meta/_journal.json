@@ -43,6 +43,13 @@
       "when": 1791573702407,
       "tag": "0005_linkedin_outreach_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791574124632,
+      "tag": "0006_linkedin_sender_ownership",
+      "breakpoints": true
     }
   ]
 }
