@@ -60,7 +60,7 @@ export function FieldInput({ field, value, onChange }: { field: FieldDef; value:
 
 export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmit, saving, extraFields }: {
   open: boolean; onOpenChange: (o: boolean) => void; title: string; fields: FieldDef[];
-  initial?: Row | null; onSubmit: (v: Row) => void; saving?: boolean; extraFields?: FieldDef[];
+  initial?: Row | null | undefined; onSubmit: (v: Row) => void; saving?: boolean | undefined; extraFields?: FieldDef[] | undefined;
 }) {
   const [values, setValues] = useState<Row>({} as Row);
   useEffect(() => {

@@ -11,7 +11,7 @@ const CHANNEL: Record<string, { optIn: string; need: string; kind: string; count
 };
 
 export function CampaignPage({ table, description }: { table: TableName; description: string }) {
-  const ch = CHANNEL[table];
+  const ch = CHANNEL[table]!;
   const { data: contacts = [] } = useRows("contacts");
   const { data: lists = [] } = useRows("contact_lists");
   const save = useSave(table);

@@ -41,7 +41,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
 }) {
   const cfg = ENTITIES[table];
-  const nameKey = cfg.fields[0].key;
+  const nameKey = cfg.fields[0]!.key;
   const { data = [], isLoading } = useRows(table);
   const save = useSave(table, cfg.logAs, nameKey);
   const remove = useRemove(table);
