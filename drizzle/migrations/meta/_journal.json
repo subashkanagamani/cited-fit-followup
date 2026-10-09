@@ -71,6 +71,13 @@
       "when": 1791574926199,
       "tag": "0009_outreach_integrity_and_sequence_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791574994292,
+      "tag": "0010_outreach_compound_action_budget",
+      "breakpoints": true
     }
   ]
 }
