@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionMatches, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
+import { branchTarget, conditionMatches, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
 
 describe("LinkedIn outreach rules", () => {
   const schedule = { timezone: "Asia/Kolkata", work_days: [1, 2, 3, 4, 5], start_hour: 9, end_hour: 17 };
@@ -18,6 +18,7 @@ describe("LinkedIn outreach rules", () => {
     expect(conditionMatches("no_reply", true, true)).toBe(false);
     expect(conditionMatches("invalid", false, false)).toBe(false);
   });
+  it("routes only to forward branches or the end",()=>{expect(branchTarget(true,1,4,3,4)).toBe(3);expect(branchTarget(false,1,4,3,5)).toBe(5);expect(branchTarget(true,3,4,1)).toBe(4);expect(conditionMatches("replied",false,true)).toBe(true);});
   it("recognizes all supported first-degree relationship shapes", () => {
     expect(isConnectedProfile({ network_distance: "DISTANCE_1" })).toBe(true);
     expect(isConnectedProfile({ network_distance: "FIRST_DEGREE" })).toBe(true);
