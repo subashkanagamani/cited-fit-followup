@@ -590,6 +590,7 @@ export type Database = {
           automated: boolean
           connected: number
           created_at: string
+          end_hour: number
           id: string
           list_id: string | null
           message: string
@@ -597,16 +598,23 @@ export type Database = {
           owner_id: string | null
           replies: number
           requests_sent: number
+          scheduled_start: string | null
           sender_account_id: string | null
+          skip_duplicates: boolean
+          start_hour: number
           status: string
           step_gap_days: number
           steps: string[]
+          stop_on_reply: boolean
+          timezone: string
           updated_at: string
+          work_days: number[]
         }
         Insert: {
           automated?: boolean
           connected?: number
           created_at?: string
+          end_hour?: number
           id?: string
           list_id?: string | null
           message?: string
@@ -614,16 +622,23 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          scheduled_start?: string | null
           sender_account_id?: string | null
+          skip_duplicates?: boolean
+          start_hour?: number
           status?: string
           step_gap_days?: number
           steps?: string[]
+          stop_on_reply?: boolean
+          timezone?: string
           updated_at?: string
+          work_days?: number[]
         }
         Update: {
           automated?: boolean
           connected?: number
           created_at?: string
+          end_hour?: number
           id?: string
           list_id?: string | null
           message?: string
@@ -631,11 +646,17 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          scheduled_start?: string | null
           sender_account_id?: string | null
+          skip_duplicates?: boolean
+          start_hour?: number
           status?: string
           step_gap_days?: number
           steps?: string[]
+          stop_on_reply?: boolean
+          timezone?: string
           updated_at?: string
+          work_days?: number[]
         }
         Relationships: [
           {
@@ -740,20 +761,41 @@ export type Database = {
         }
         Relationships: []
       }
+      linkedin_runner_leases: {
+        Row: {
+          expires_at: string
+          name: string
+          token: string
+        }
+        Insert: {
+          expires_at: string
+          name: string
+          token: string
+        }
+        Update: {
+          expires_at?: string
+          name?: string
+          token?: string
+        }
+        Relationships: []
+      }
       linkedin_tasks: {
         Row: {
           action: string
           attempts: number
           automated: boolean
           campaign_id: string
+          condition: string
           contact_id: string | null
           created_at: string
+          delay_days: number
           done_at: string | null
           due_at: string
           error: string | null
           id: string
           message: string
           owner_id: string | null
+          profile_viewed_at: string | null
           sender_account_id: string | null
           status: string
           step_order: number
@@ -764,14 +806,17 @@ export type Database = {
           attempts?: number
           automated?: boolean
           campaign_id: string
+          condition?: string
           contact_id?: string | null
           created_at?: string
+          delay_days?: number
           done_at?: string | null
           due_at?: string
           error?: string | null
           id?: string
           message?: string
           owner_id?: string | null
+          profile_viewed_at?: string | null
           sender_account_id?: string | null
           status?: string
           step_order: number
@@ -782,14 +827,17 @@ export type Database = {
           attempts?: number
           automated?: boolean
           campaign_id?: string
+          condition?: string
           contact_id?: string | null
           created_at?: string
+          delay_days?: number
           done_at?: string | null
           due_at?: string
           error?: string | null
           id?: string
           message?: string
           owner_id?: string | null
+          profile_viewed_at?: string | null
           sender_account_id?: string | null
           status?: string
           step_order?: number
@@ -993,7 +1041,12 @@ export type Database = {
           daily_messages: number
           daily_views: number
           id: string
+          last_checked_at: string | null
+          last_error: string | null
+          min_interval_minutes: number
           name: string | null
+          next_action_at: string | null
+          paused: boolean
           status: string
           unipile_account_id: string
           updated_at: string
@@ -1005,7 +1058,12 @@ export type Database = {
           daily_messages?: number
           daily_views?: number
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          min_interval_minutes?: number
           name?: string | null
+          next_action_at?: string | null
+          paused?: boolean
           status?: string
           unipile_account_id: string
           updated_at?: string
@@ -1017,7 +1075,12 @@ export type Database = {
           daily_messages?: number
           daily_views?: number
           id?: string
+          last_checked_at?: string | null
+          last_error?: string | null
+          min_interval_minutes?: number
           name?: string | null
+          next_action_at?: string | null
+          paused?: boolean
           status?: string
           unipile_account_id?: string
           updated_at?: string
@@ -1116,6 +1179,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -1124,6 +1188,10 @@ export type Database = {
         Returns: boolean
       }
       is_manager: { Args: { _user_id: string }; Returns: boolean }
+      launch_linkedin_campaign: {
+        Args: { _campaign: string; _sender?: string }
+        Returns: number
+      }
       run_automations: {
         Args: {
           _contact_id: string
@@ -1131,6 +1199,10 @@ export type Database = {
           _owner: string
           _trigger: string
         }
+        Returns: undefined
+      }
+      update_linkedin_sequence: {
+        Args: { _campaign: string; _steps: string[] }
         Returns: undefined
       }
     }

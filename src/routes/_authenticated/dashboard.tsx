@@ -7,7 +7,7 @@ import { DEAL_STAGES } from "@/lib/crm-config";
 import { money, useRows } from "@/lib/crm-data";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — RevoLogic" }, { name: "description", content: "Sales pipeline, contacts, tasks, and recent activity." }, { property: "og:title", content: "Dashboard — RevoLogic" }, { property: "og:description", content: "Sales pipeline, contacts, tasks, and recent activity." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Dashboard,
 });
 

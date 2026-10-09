@@ -4,7 +4,7 @@ import { EntityPage } from "@/components/crm/EntityPage";
 import { matchSegment, useRows } from "@/lib/crm-data";
 
 export const Route = createFileRoute("/_authenticated/segments")({
-  head: () => ({ meta: [{ title: "Segments — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Segments — RevoLogic" }, { name: "description", content: "Manage rule-based audience segments." }, { property: "og:title", content: "Segments — RevoLogic" }, { property: "og:description", content: "Manage rule-based audience segments." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: SegmentsPage,
 });
 

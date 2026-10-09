@@ -6,7 +6,7 @@ import { CampaignPage } from "@/components/crm/CampaignPage";
 import { getIntegrationStatus, listWhatsappTemplates } from "@/lib/integrations.functions";
 
 export const Route = createFileRoute("/_authenticated/whatsapp")({
-  head: () => ({ meta: [{ title: "WhatsApp — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "WhatsApp — RevoLogic" }, { name: "description", content: "Manage WhatsApp campaigns and approved templates." }, { property: "og:title", content: "WhatsApp — RevoLogic" }, { property: "og:description", content: "Manage WhatsApp campaigns and approved templates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: WhatsappPage,
 });
 

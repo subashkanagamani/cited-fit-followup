@@ -16,7 +16,7 @@ import { ENTITIES, LIFECYCLE, DEAL_STAGES, labelOf } from "@/lib/crm-config";
 import { fullName, logActivity, money, useRemove, useRows, useSave } from "@/lib/crm-data";
 
 export const Route = createFileRoute("/_authenticated/contacts/$id")({
-  head: () => ({ meta: [{ title: "Contact — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Contact — RevoLogic" }, { name: "description", content: "Contact details, list membership, notes, and outreach history." }, { property: "og:title", content: "Contact — RevoLogic" }, { property: "og:description", content: "Contact details, list membership, notes, and outreach history." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: ContactDetail,
 });
 

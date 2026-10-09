@@ -4,7 +4,7 @@ import { CampaignPage } from "@/components/crm/CampaignPage";
 import { EntityPage } from "@/components/crm/EntityPage";
 
 export const Route = createFileRoute("/_authenticated/email")({
-  head: () => ({ meta: [{ title: "Email — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Email — RevoLogic" }, { name: "description", content: "Manage email campaigns and reusable message templates." }, { property: "og:title", content: "Email — RevoLogic" }, { property: "og:description", content: "Manage email campaigns and reusable message templates." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: () => (
     <Tabs defaultValue="campaigns" className="space-y-6">
       <TabsList><TabsTrigger value="campaigns">Campaigns</TabsTrigger><TabsTrigger value="templates">Templates</TabsTrigger></TabsList>

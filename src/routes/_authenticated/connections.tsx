@@ -14,7 +14,7 @@ import { useMyRole, useSession } from "@/hooks/useAuth";
 import { getIntegrationStatus, removeIntegration, saveIntegration } from "@/lib/integrations.functions";
 
 export const Route = createFileRoute("/_authenticated/connections")({
-  head: () => ({ meta: [{ title: "Connections — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Connections — RevoLogic" }, { name: "description", content: "Manage secure email, WhatsApp, and LinkedIn connections." }, { property: "og:title", content: "Connections — RevoLogic" }, { property: "og:description", content: "Manage secure email, WhatsApp, and LinkedIn connections." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: ConnectionsPage,
 });
 

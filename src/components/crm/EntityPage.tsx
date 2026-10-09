@@ -105,10 +105,10 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus className="size-4" />New {cfg.singular}</Button>
       </PageHeader>
 
-      <div className="relative max-w-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      </div><span className="text-sm text-muted-foreground">{rows.length} records</span></div>
 
       {selIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5">
@@ -118,7 +118,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
+      <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
