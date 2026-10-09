@@ -575,6 +575,7 @@ export type Database = {
       }
       linkedin_campaigns: {
         Row: {
+          automated: boolean
           connected: number
           created_at: string
           id: string
@@ -584,12 +585,14 @@ export type Database = {
           owner_id: string | null
           replies: number
           requests_sent: number
+          sender_account_id: string | null
           status: string
           step_gap_days: number
           steps: string[]
           updated_at: string
         }
         Insert: {
+          automated?: boolean
           connected?: number
           created_at?: string
           id?: string
@@ -599,12 +602,14 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          sender_account_id?: string | null
           status?: string
           step_gap_days?: number
           steps?: string[]
           updated_at?: string
         }
         Update: {
+          automated?: boolean
           connected?: number
           created_at?: string
           id?: string
@@ -614,6 +619,7 @@ export type Database = {
           owner_id?: string | null
           replies?: number
           requests_sent?: number
+          sender_account_id?: string | null
           status?: string
           step_gap_days?: number
           steps?: string[]
@@ -671,42 +677,54 @@ export type Database = {
       linkedin_tasks: {
         Row: {
           action: string
+          attempts: number
+          automated: boolean
           campaign_id: string
           contact_id: string | null
           created_at: string
           done_at: string | null
           due_at: string
+          error: string | null
           id: string
           message: string
           owner_id: string | null
+          sender_account_id: string | null
           status: string
           step_order: number
           updated_at: string
         }
         Insert: {
           action: string
+          attempts?: number
+          automated?: boolean
           campaign_id: string
           contact_id?: string | null
           created_at?: string
           done_at?: string | null
           due_at?: string
+          error?: string | null
           id?: string
           message?: string
           owner_id?: string | null
+          sender_account_id?: string | null
           status?: string
           step_order: number
           updated_at?: string
         }
         Update: {
           action?: string
+          attempts?: number
+          automated?: boolean
           campaign_id?: string
           contact_id?: string | null
           created_at?: string
           done_at?: string | null
           due_at?: string
+          error?: string | null
           id?: string
           message?: string
           owner_id?: string | null
+          sender_account_id?: string | null
           status?: string
           step_order?: number
           updated_at?: string
@@ -901,6 +919,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      unipile_accounts: {
+        Row: {
+          created_at: string
+          daily_invites: number
+          daily_messages: number
+          daily_views: number
+          id: string
+          name: string | null
+          status: string
+          unipile_account_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          daily_invites?: number
+          daily_messages?: number
+          daily_views?: number
+          id?: string
+          name?: string | null
+          status?: string
+          unipile_account_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          daily_invites?: number
+          daily_messages?: number
+          daily_views?: number
+          id?: string
+          name?: string | null
+          status?: string
+          unipile_account_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
