@@ -1,0 +1,91 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import type { TableName } from "./crm-config";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Row = any;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = (t: string) => supabase.from(t as any) as any;
+
+export function useRows(table: TableName | "activities" | "notes" | "profiles", order = "created_at") {
+  return useQuery({
+    queryKey: [table],
+    queryFn: async () => {
+      const { data, error } = await db(table).select("*").order(order, { ascending: false }).limit(2000);
+      if (error) throw error;
+      return (data ?? []) as Row[];
+    },
+  });
+}
+
+export async function logActivity(entity_type: string, entity_id: string, kind: string, summary: string) {
+  await db("activities").insert({ entity_type, entity_id, kind, summary });
+}
+
+export function useSave(table: TableName | "notes", logAs?: string, nameKey = "name") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: Row | Omit<Row, "id">) => {
+      const { id, created_at, updated_at, owner_id, ...rest } = values as Row;
+      void created_at; void updated_at; void owner_id;
+      if (id) {
+        const { data, error } = await db(table).update(rest).eq("id", id).select().single();
+        if (error) throw error;
+        if (logAs) await logActivity(logAs, id, `${logAs}_updated`, `Updated ${logAs} ${data[nameKey] ?? ""}`);
+        return data as Row;
+      }
+      const { data, error } = await db(table).insert(rest).select().single();
+      if (error) throw error;
+      if (logAs) await logActivity(logAs, data.id, `${logAs}_created`, `Created ${logAs} ${data[nameKey] ?? ""}`);
+      return data as Row;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries();
+      toast.success("Saved");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useBulkInsert(table: TableName) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (rows: Record<string, unknown>[]) => {
+      for (let i = 0; i < rows.length; i += 200) {
+        const { error } = await db(table).insert(rows.slice(i, i + 200));
+        if (error) throw error;
+      }
+      return rows.length;
+    },
+    onSuccess: (n) => { qc.invalidateQueries(); toast.success(`Imported ${n} rows`); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useRemove(table: TableName | "notes") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error, count } = await db(table).delete({ count: "exact" }).eq("id", id);
+      if (error) throw error;
+      if (count === 0) throw new Error("You don't have permission to delete this.");
+    },
+    onSuccess: () => { qc.invalidateQueries(); toast.success("Deleted"); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export const fullName = (c?: Row) => (c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : "");
+export const refLabel = (r?: Row) => (r ? r.name ?? fullName(r) ?? r.title : "");
+export const money = (n: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
+
+export function matchSegment(c: Row, field: string, op: string, value: string) {
+  const v = c[field];
+  if (field === "tags") return (v ?? []).some((t: string) => t.toLowerCase() === value.toLowerCase());
+  if (op === "gt") return Number(v) > Number(value);
+  if (op === "lt") return Number(v) < Number(value);
+  const s = String(v ?? "").toLowerCase();
+  return op === "contains" ? s.includes(value.toLowerCase()) : s === value.toLowerCase();
+}
