@@ -102,6 +102,7 @@ export function useRemove(table: TableName | "notes") {
       const { error, count } = await db(table).delete({ count: "exact" }).eq("id", id);
       if (error) throw error;
       if (count === 0) throw new Error("You don't have permission to delete this.");
+      if (table === "contacts") await dropFromLists([id]);
     },
     onSuccess: () => { qc.invalidateQueries(); toast.success("Deleted"); },
     onError: (e: Error) => toast.error(e.message),
