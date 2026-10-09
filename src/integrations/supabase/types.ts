@@ -98,6 +98,48 @@ export type Database = {
         }
         Relationships: []
       }
+      campaign_recipients: {
+        Row: {
+          address: string
+          campaign_id: string
+          channel: string
+          contact_id: string | null
+          created_at: string
+          error: string | null
+          id: string
+          provider_message_id: string | null
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          address: string
+          campaign_id: string
+          channel: string
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          campaign_id?: string
+          channel?: string
+          contact_id?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          provider_message_id?: string | null
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       companies: {
         Row: {
           city: string | null
@@ -370,6 +412,8 @@ export type Database = {
           body: string
           clicks: number
           created_at: string
+          failed: number
+          from_name: string
           id: string
           list_id: string | null
           name: string
@@ -387,6 +431,8 @@ export type Database = {
           body?: string
           clicks?: number
           created_at?: string
+          failed?: number
+          from_name?: string
           id?: string
           list_id?: string | null
           name: string
@@ -404,6 +450,8 @@ export type Database = {
           body?: string
           clicks?: number
           created_at?: string
+          failed?: number
+          from_name?: string
           id?: string
           list_id?: string | null
           name?: string
@@ -456,6 +504,75 @@ export type Database = {
         }
         Relationships: []
       }
+      integrations: {
+        Row: {
+          config: Json
+          provider: string
+          secret_ciphertext: string | null
+          status: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          config?: Json
+          provider: string
+          secret_ciphertext?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          config?: Json
+          provider?: string
+          secret_ciphertext?: string | null
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      linkedin_accounts: {
+        Row: {
+          created_at: string
+          email: string | null
+          expires_at: string | null
+          id: string
+          member_sub: string
+          name: string | null
+          picture: string | null
+          scopes: string | null
+          token_ciphertext: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email?: string | null
+          expires_at?: string | null
+          id?: string
+          member_sub: string
+          name?: string | null
+          picture?: string | null
+          scopes?: string | null
+          token_ciphertext: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string | null
+          expires_at?: string | null
+          id?: string
+          member_sub?: string
+          name?: string | null
+          picture?: string | null
+          scopes?: string | null
+          token_ciphertext?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       linkedin_campaigns: {
         Row: {
           connected: number
@@ -468,6 +585,8 @@ export type Database = {
           replies: number
           requests_sent: number
           status: string
+          step_gap_days: number
+          steps: string[]
           updated_at: string
         }
         Insert: {
@@ -481,6 +600,8 @@ export type Database = {
           replies?: number
           requests_sent?: number
           status?: string
+          step_gap_days?: number
+          steps?: string[]
           updated_at?: string
         }
         Update: {
@@ -494,6 +615,8 @@ export type Database = {
           replies?: number
           requests_sent?: number
           status?: string
+          step_gap_days?: number
+          steps?: string[]
           updated_at?: string
         }
         Relationships: [
@@ -502,6 +625,105 @@ export type Database = {
             columns: ["list_id"]
             isOneToOne: false
             referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      linkedin_posts: {
+        Row: {
+          account_id: string
+          body: string
+          created_at: string
+          error: string | null
+          id: string
+          owner_id: string | null
+          provider_post_id: string | null
+          published_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          body: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id?: string | null
+          provider_post_id?: string | null
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          body?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          owner_id?: string | null
+          provider_post_id?: string | null
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      linkedin_tasks: {
+        Row: {
+          action: string
+          campaign_id: string
+          contact_id: string | null
+          created_at: string
+          done_at: string | null
+          due_at: string
+          id: string
+          message: string
+          owner_id: string | null
+          status: string
+          step_order: number
+          updated_at: string
+        }
+        Insert: {
+          action: string
+          campaign_id: string
+          contact_id?: string | null
+          created_at?: string
+          done_at?: string | null
+          due_at?: string
+          id?: string
+          message?: string
+          owner_id?: string | null
+          status?: string
+          step_order: number
+          updated_at?: string
+        }
+        Update: {
+          action?: string
+          campaign_id?: string
+          contact_id?: string | null
+          created_at?: string
+          done_at?: string | null
+          due_at?: string
+          id?: string
+          message?: string
+          owner_id?: string | null
+          status?: string
+          step_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "linkedin_tasks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "linkedin_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "linkedin_tasks_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
         ]
@@ -533,6 +755,27 @@ export type Database = {
           id?: string
           owner_id?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      oauth_states: {
+        Row: {
+          created_at: string
+          return_to: string | null
+          state: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          return_to?: string | null
+          state: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          return_to?: string | null
+          state?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -682,6 +925,7 @@ export type Database = {
           audience_type: string
           created_at: string
           delivered: number
+          failed: number
           id: string
           list_id: string | null
           message: string
@@ -692,12 +936,15 @@ export type Database = {
           scheduled_at: string | null
           sent_at: string | null
           status: string
+          template_language: string
+          template_name: string
           updated_at: string
         }
         Insert: {
           audience_type?: string
           created_at?: string
           delivered?: number
+          failed?: number
           id?: string
           list_id?: string | null
           message?: string
@@ -708,12 +955,15 @@ export type Database = {
           scheduled_at?: string | null
           sent_at?: string | null
           status?: string
+          template_language?: string
+          template_name?: string
           updated_at?: string
         }
         Update: {
           audience_type?: string
           created_at?: string
           delivered?: number
+          failed?: number
           id?: string
           list_id?: string | null
           message?: string
@@ -724,6 +974,8 @@ export type Database = {
           scheduled_at?: string | null
           sent_at?: string | null
           status?: string
+          template_language?: string
+          template_name?: string
           updated_at?: string
         }
         Relationships: [
