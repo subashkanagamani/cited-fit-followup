@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EntityPage } from "@/components/crm/EntityPage";
 import { useCustomFieldDefs } from "@/components/crm/useCustomFieldDefs";
+import { LinkedinImportDialog } from "@/components/crm/LinkedinImportDialog";
 
 export const Route = createFileRoute("/_authenticated/contacts/")({
   head: () => ({ meta: [{ title: "Contacts — RevoLogic" }] }),
@@ -12,8 +13,8 @@ function ContactsPage() {
   const extra = useCustomFieldDefs();
   return (
     <EntityPage
-      table="contacts" importable extraFields={extra}
-      description="Everyone you're talking to. Import a CSV with columns like first_name, last_name, email, mobile."
+      table="contacts" importable extraFields={extra} headerExtra={<LinkedinImportDialog />}
+      description="Everyone you're talking to. Add people from LinkedIn profile links or a LinkedIn search, or import a CSV with columns like first_name, last_name, email, linkedin_url."
       onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
     />
   );

@@ -61,7 +61,7 @@ export const labelOf = (list: { value: string; label: string }[], v: unknown) =>
 export const ENTITIES: Record<TableName, { title: string; singular: string; fields: FieldDef[]; searchKeys: string[]; logAs?: string }> = {
   contacts: {
     title: "Contacts", singular: "contact", logAs: "contact",
-    searchKeys: ["first_name", "last_name", "email", "mobile", "job_title"],
+    searchKeys: ["first_name", "last_name", "email", "mobile", "job_title", "headline"],
     fields: [
       { key: "first_name", label: "First name", type: "text", required: true, list: true },
       { key: "last_name", label: "Last name", type: "text", list: true },
@@ -75,6 +75,8 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
       { key: "source", label: "Source", type: "select", options: SOURCES, default: "manual" },
       { key: "lead_score", label: "Lead score", type: "number", default: 0, list: true },
       { key: "linkedin_url", label: "LinkedIn URL", type: "url" },
+      { key: "headline", label: "LinkedIn headline", type: "text" },
+      { key: "linkedin_status", label: "LinkedIn", type: "select", options: opts("none", "invited", "connected", "messaged", "replied", "withdrawn"), default: "none", list: true, readOnly: true },
       { key: "city", label: "City", type: "text" },
       { key: "state", label: "State", type: "text" },
       { key: "country", label: "Country", type: "text" },
