@@ -1,7 +1,226 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CampaignPage } from "@/components/crm/CampaignPage";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { addDays, format } from "date-fns";
+import { Check, Copy, ExternalLink, Linkedin, ListPlus, SkipForward, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { PageHeader } from "@/components/crm/PageHeader";
+import { EntityPage } from "@/components/crm/EntityPage";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useSession } from "@/hooks/useAuth";
+import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
+import { disconnectLinkedin, getIntegrationStatus, linkedinStart, listLinkedinAccounts, publishLinkedinPost } from "@/lib/integrations.functions";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
+  validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional() }),
   head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }] }),
-  component: () => <CampaignPage table="linkedin_campaigns" description="Connection-request campaigns to contacts with a LinkedIn profile." />,
+  component: LinkedinPage,
 });
+
+const ACTION_LABEL: Record<string, string> = {
+  view_profile: "View profile", send_invitation: "Send connection request",
+  send_message: "Send message", withdraw_invitation: "Withdraw request",
+};
+
+function Accounts() {
+  const { user } = useSession();
+  const qc = useQueryClient();
+  const start = useServerFn(linkedinStart);
+  const list = useServerFn(listLinkedinAccounts);
+  const disconnect = useServerFn(disconnectLinkedin);
+  const status = useServerFn(getIntegrationStatus);
+  const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
+  const { data: accounts = [] } = useQuery({ queryKey: ["li-accounts"], queryFn: () => list() });
+  const connect = async () => {
+    try { window.location.href = (await start()).url; } catch (e) { toast.error((e as Error).message); }
+  };
+  return (
+    <div className="space-y-4">
+      {integ && !integ.linkedin && (
+        <div className="rounded-xl border border-warning bg-card p-4 text-sm">
+          The LinkedIn app isn't set up yet. <Link to="/connections" className="font-medium text-primary">Add it in Connections</Link>
+        </div>
+      )}
+      <Button onClick={connect} disabled={!integ?.linkedin}><Linkedin className="size-4" />Connect my LinkedIn account</Button>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {accounts.map((a) => (
+          <Card key={a.id}><CardContent className="flex items-center gap-3 p-4">
+            {a.picture ? <img src={a.picture} alt="" className="size-10 rounded-full" /> : <div className="size-10 rounded-full bg-muted" />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{a.name}{a.user_id === user?.id && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}</p>
+              <p className="text-xs text-muted-foreground">{a.expires_at && new Date(a.expires_at) < new Date() ? "Expired, reconnect" : `Valid until ${a.expires_at ? format(new Date(a.expires_at), "d MMM yyyy") : "—"}`}</p>
+            </div>
+            <Button size="icon" variant="ghost" aria-label="Disconnect" onClick={async () => { await disconnect({ data: { id: a.id } }); qc.invalidateQueries(); }}><Trash2 className="size-4 text-destructive" /></Button>
+          </CardContent></Card>
+        ))}
+        {accounts.length === 0 && <p className="text-sm text-muted-foreground">No LinkedIn accounts connected yet.</p>}
+      </div>
+    </div>
+  );
+}
+
+function Posts() {
+  const { user } = useSession();
+  const qc = useQueryClient();
+  const list = useServerFn(listLinkedinAccounts);
+  const publish = useServerFn(publishLinkedinPost);
+  const { data: accounts = [] } = useQuery({ queryKey: ["li-accounts"], queryFn: () => list() });
+  const { data: posts = [] } = useQuery({ queryKey: ["linkedin_posts"], queryFn: async () => (await supabase.from("linkedin_posts").select("*").order("created_at", { ascending: false })).data ?? [] });
+  const mine = accounts.filter((a) => a.user_id === user?.id);
+  const [account, setAccount] = useState("");
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { if (!account && mine[0]) setAccount(mine[0].id); }, [mine, account]);
+
+  const doPublish = async (id: string) => {
+    setBusy(id);
+    try { await publish({ data: { postId: id } }); toast.success("Published to LinkedIn"); } catch (e) { toast.error((e as Error).message); }
+    setBusy(null); qc.invalidateQueries();
+  };
+  const create = async (now: boolean) => {
+    const { data, error } = await supabase.from("linkedin_posts").insert({ account_id: account, body }).select().single();
+    if (error) return void toast.error(error.message);
+    setBody("");
+    qc.invalidateQueries();
+    if (now) await doPublish(data.id);
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card><CardContent className="space-y-3 p-4">
+        {mine.length === 0 ? <p className="text-sm text-muted-foreground">Connect your LinkedIn account on the Accounts tab to publish posts.</p> : (
+          <>
+            <Select value={account} onValueChange={setAccount}>
+              <SelectTrigger className="w-64"><SelectValue placeholder="Post as…" /></SelectTrigger>
+              <SelectContent>{mine.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}</SelectContent>
+            </Select>
+            <Textarea rows={5} maxLength={3000} placeholder="What do you want to share?" value={body} onChange={(e) => setBody(e.target.value)} />
+            <div className="flex gap-2">
+              <Button disabled={!body.trim() || !account || !!busy} onClick={() => create(true)}>Publish now</Button>
+              <Button variant="outline" disabled={!body.trim() || !account} onClick={() => create(false)}>Save draft</Button>
+            </div>
+          </>
+        )}
+      </CardContent></Card>
+      {posts.map((p) => (
+        <Card key={p.id}><CardContent className="space-y-2 p-4">
+          <div className="flex items-center justify-between">
+            <Badge variant={p.status === "failed" ? "destructive" : p.status === "published" ? "default" : "secondary"}>{p.status}</Badge>
+            <span className="text-xs text-muted-foreground">{format(new Date(p.published_at ?? p.created_at), "d MMM yyyy, HH:mm")}</span>
+          </div>
+          <p className="whitespace-pre-wrap text-sm">{p.body}</p>
+          {p.error && <p className="text-xs text-destructive">{p.error}</p>}
+          {p.status !== "published" && p.owner_id === user?.id && <Button size="sm" variant="outline" disabled={busy === p.id} onClick={() => doPublish(p.id)}>{busy === p.id ? "Publishing…" : "Publish"}</Button>}
+        </CardContent></Card>
+      ))}
+    </div>
+  );
+}
+
+function Sequences() {
+  const qc = useQueryClient();
+  const { data: lists = [] } = useRows("contact_lists");
+  const { data: tasks = [] } = useQuery({ queryKey: ["linkedin_tasks"], queryFn: async () => (await supabase.from("linkedin_tasks").select("campaign_id")).data ?? [] });
+  const generate = async (c: Row) => {
+    const ids: string[] = lists.find((l) => l.id === c.list_id)?.contact_ids ?? [];
+    if (!ids.length) return void toast.error("The sequence's list has no contacts.");
+    const steps: string[] = (c.steps ?? []).filter((s: string) => ACTION_LABEL[s]);
+    if (!steps.length) return void toast.error("Add at least one valid step.");
+    const existing = new Set(tasks.filter((t) => t.campaign_id === c.id).length ? [c.id] : []);
+    if (existing.size) return void toast.error("Tasks were already created for this sequence.");
+    const rows = ids.flatMap((cid) => steps.map((action, i) => ({
+      campaign_id: c.id, contact_id: cid, step_order: i + 1, action, message: action === "send_invitation" || action === "send_message" ? c.message : "",
+      due_at: addDays(new Date(), i * (c.step_gap_days ?? 2)).toISOString(),
+    })));
+    const { error } = await supabase.from("linkedin_tasks").insert(rows);
+    if (error) return void toast.error(error.message);
+    await supabase.from("linkedin_campaigns").update({ status: "sent" }).eq("id", c.id);
+    toast.success(`${rows.length} LinkedIn tasks created`);
+    qc.invalidateQueries();
+  };
+  return (
+    <EntityPage table="linkedin_campaigns" description="A sequence turns a list into step-by-step LinkedIn tasks for your team."
+      rowActions={(r) => r.status !== "sent" && <Button size="sm" variant="outline" onClick={() => generate(r)}><ListPlus className="size-3.5" />Start</Button>} />
+  );
+}
+
+function ActionTasks() {
+  const qc = useQueryClient();
+  const { data: contacts = [] } = useRows("contacts");
+  const [filter, setFilter] = useState("pending");
+  const { data: tasks = [] } = useQuery({ queryKey: ["linkedin_tasks", "all"], queryFn: async () => (await supabase.from("linkedin_tasks").select("*").order("due_at").limit(1000)).data ?? [] });
+  const shown = tasks.filter((t) => filter === "all" || t.status === filter);
+
+  const finish = async (t: Row, status: "done" | "skipped") => {
+    await supabase.from("linkedin_tasks").update({ status, done_at: new Date().toISOString() }).eq("id", t.id);
+    if (status === "done" && t.contact_id) await logActivity("contact", t.contact_id, `linkedin_${t.action}`, `LinkedIn: ${ACTION_LABEL[t.action]}`);
+    const counts = { send_invitation: "requests_sent" } as Record<string, string>;
+    if (status === "done" && counts[t.action]) {
+      const { count } = await supabase.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("action", t.action).eq("status", "done");
+      await supabase.from("linkedin_campaigns").update({ [counts[t.action]!]: count ?? 0 }).eq("id", t.campaign_id);
+    }
+    qc.invalidateQueries();
+  };
+  const fill = (s: string, c?: Row) => s.replace(/\{\{\s*first_name\s*\}\}/g, c?.first_name ?? "");
+
+  return (
+    <div className="space-y-4">
+      <Tabs value={filter} onValueChange={setFilter}><TabsList>
+        <TabsTrigger value="pending">To do</TabsTrigger><TabsTrigger value="done">Done</TabsTrigger><TabsTrigger value="skipped">Skipped</TabsTrigger><TabsTrigger value="all">All</TabsTrigger>
+      </TabsList></Tabs>
+      <p className="text-sm text-muted-foreground">LinkedIn doesn't let apps send connection requests or messages automatically. Open each profile, do the step, then mark it done.</p>
+      {shown.map((t) => {
+        const c = contacts.find((x) => x.id === t.contact_id);
+        const overdue = t.status === "pending" && new Date(t.due_at) < new Date();
+        return (
+          <Card key={t.id}><CardContent className="flex flex-wrap items-center gap-3 p-4">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{ACTION_LABEL[t.action]} · {fullName(c) || "Unknown contact"}</p>
+              <p className={overdue ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>Step {t.step_order} · due {format(new Date(t.due_at), "d MMM")}</p>
+              {t.message && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{fill(t.message, c)}</p>}
+            </div>
+            {c?.linkedin_url ? <Button size="sm" variant="outline" asChild><a href={c.linkedin_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />Open profile</a></Button>
+              : <Badge variant="outline">No LinkedIn URL</Badge>}
+            {t.message && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(fill(t.message, c)); toast.success("Message copied"); }}><Copy className="size-3.5" />Copy</Button>}
+            {t.status === "pending" && <>
+              <Button size="sm" onClick={() => finish(t, "done")}><Check className="size-3.5" />Done</Button>
+              <Button size="sm" variant="ghost" onClick={() => finish(t, "skipped")}><SkipForward className="size-3.5" />Skip</Button>
+            </>}
+          </CardContent></Card>
+        );
+      })}
+      {shown.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
+    </div>
+  );
+}
+
+function LinkedinPage() {
+  const search = Route.useSearch();
+  useEffect(() => {
+    if (search.li_connected) toast.success("LinkedIn account connected");
+    if (search.li_error) toast.error(search.li_error);
+  }, [search.li_connected, search.li_error]);
+  return (
+    <div className="space-y-6">
+      <PageHeader title="LinkedIn" description="Connected accounts, posts, outreach sequences and the daily task queue." />
+      <Tabs defaultValue={search.li_connected || search.li_error ? "accounts" : "tasks"} className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="tasks">Task queue</TabsTrigger><TabsTrigger value="sequences">Sequences</TabsTrigger>
+          <TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
+        </TabsList>
+        <TabsContent value="tasks"><ActionTasks /></TabsContent>
+        <TabsContent value="sequences"><Sequences /></TabsContent>
+        <TabsContent value="posts"><Posts /></TabsContent>
+        <TabsContent value="accounts"><Accounts /></TabsContent>
+      </Tabs>
+    </div>
+  );
+}

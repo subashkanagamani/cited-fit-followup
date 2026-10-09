@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, LogOut, Mail,
-  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu,
+  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +38,7 @@ const NAV = [
     { to: "/automations", label: "Automations", icon: Bot },
   ]},
   { group: "Settings", items: [
+    { to: "/connections", label: "Connections", icon: Plug },
     { to: "/custom-fields", label: "Custom fields", icon: SlidersHorizontal },
     { to: "/team", label: "Team", icon: UserCog },
   ]},
