@@ -26,7 +26,7 @@ import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
   validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional() }),
-  head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LinkedinPage,
 });
 

@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSave, type Row } from "@/lib/crm-data";
 
 export const Route = createFileRoute("/_authenticated/tasks")({
-  head: () => ({ meta: [{ title: "Tasks — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Tasks — RevoLogic" }, { name: "description", content: "Manage calls, meetings, and follow-up tasks." }, { property: "og:title", content: "Tasks — RevoLogic" }, { property: "og:description", content: "Manage calls, meetings, and follow-up tasks." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: TasksPage,
 });
 

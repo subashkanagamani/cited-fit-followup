@@ -9,7 +9,7 @@ import { DEAL_STAGES, ENTITIES } from "@/lib/crm-config";
 import { fullName, logActivity, money, useRows, useSave, type Row } from "@/lib/crm-data";
 
 export const Route = createFileRoute("/_authenticated/deals")({
-  head: () => ({ meta: [{ title: "Deals — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Deals — RevoLogic" }, { name: "description", content: "Manage opportunities and your sales pipeline." }, { property: "og:title", content: "Deals — RevoLogic" }, { property: "og:description", content: "Manage opportunities and your sales pipeline." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: DealsPage,
 });
 

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/team")({
-  head: () => ({ meta: [{ title: "Team — RevoLogic" }] }),
+  head: () => ({ meta: [{ title: "Team — RevoLogic" }, { name: "description", content: "Manage teammates and workspace roles." }, { property: "og:title", content: "Team — RevoLogic" }, { property: "og:description", content: "Manage teammates and workspace roles." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: TeamPage,
 });
 
