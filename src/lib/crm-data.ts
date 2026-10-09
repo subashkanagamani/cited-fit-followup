@@ -38,6 +38,19 @@ async function syncContactLists(contactId: string, listIds: string[]) {
   }
 }
 
+// Takes deleted contact ids out of every list so counts stay true.
+async function dropFromLists(ids: string[]) {
+  const { data: lists, error } = await db("contact_lists").select("id, contact_ids");
+  if (error) throw error;
+  for (const l of (lists ?? []) as { id: string; contact_ids: string[] }[]) {
+    const cur = l.contact_ids ?? [];
+    const next = cur.filter((c) => !ids.includes(c));
+    if (next.length === cur.length) continue;
+    const r = await db("contact_lists").update({ contact_ids: next }).eq("id", l.id);
+    if (r.error) throw new Error(`Deleted, but couldn't update a list: ${r.error.message}`);
+  }
+}
+
 export function useSave(table: TableName | "notes", logAs?: string, nameKey = "name") {
   const qc = useQueryClient();
   return useMutation({
