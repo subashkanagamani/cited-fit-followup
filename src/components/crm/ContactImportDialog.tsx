@@ -204,7 +204,7 @@ export function ContactImportDialog() {
                       <div key={i} className="grid items-center gap-3 rounded-lg border p-4 sm:grid-cols-[1fr_1.4fr_1.2fr] sm:gap-4">
                         <span className="truncate font-medium">{h}</span>
                         <div className="min-w-0 text-sm text-muted-foreground">{grid.rows.slice(0, 3).map((r, j) => <div key={j} className="truncate">{r[i] || "—"}</div>)}</div>
-                        <Select value={map[i]} onValueChange={(v) => setMap(map.map((m, j) => (j === i ? v : m === v && v !== NONE ? NONE : m)))}>
+                        <Select value={map[i] ?? NONE} onValueChange={(v) => setMap(map.map((m, j) => (j === i ? v : m === v && v !== NONE ? NONE : m)))}>
                           <SelectTrigger className={cn(map[i] !== NONE && "border-primary")}><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value={NONE}>Do not import</SelectItem>
