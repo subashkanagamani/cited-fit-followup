@@ -11,7 +11,7 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   options?: { value: string; label: string }[];
-  ref?: "contacts" | "companies" | "deals" | "contact_lists";
+  ref?: "contacts" | "companies" | "deals" | "contact_lists" | "linkedin_campaigns";
   required?: boolean;
   list?: boolean; // show in table
   default?: unknown;
