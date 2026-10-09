@@ -397,3 +397,32 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
     </div>
   );
 }
+
+function CampaignDetail({ campaign, enrollments, tasks, onClose }: { campaign: any; enrollments: any[]; tasks: any[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const { data: contacts = [] } = useQuery({ queryKey: ["contacts"], queryFn: async () => { const { data, error } = await supabase.from("contacts").select("*").limit(2000); if (error) throw error; return data ?? []; } });
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const leads = enrollments.map((enrollment) => ({ ...enrollment, contact: contacts.find((contact) => contact.id === enrollment.contact_id), steps: tasks.filter((task) => task.contact_id === enrollment.contact_id) }));
+  const shown = leads.filter((lead) => (filter === "all" || lead.status === filter) && `${lead.contact?.first_name ?? ""} ${lead.contact?.last_name ?? ""}`.toLowerCase().includes(query.toLowerCase()));
+  const changeLead = async (lead: any, status: string) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("linkedin_enrollments").update({ status }).eq("id", lead.id); if (error) throw error;
+      if (status === "stopped") {
+        const { error: taskError } = await supabase.from("linkedin_tasks").update({ status: "skipped", error: "Lead removed from sequence", done_at: new Date().toISOString() }).eq("campaign_id", campaign.id).eq("contact_id", lead.contact_id).in("status", ["pending", "paused"]);
+        if (taskError) throw taskError;
+      }
+      await qc.invalidateQueries(); toast.success(status === "paused" ? "Lead paused" : status === "stopped" ? "Lead stopped" : "Lead resumed");
+    } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
+  };
+  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto"><DialogTitle>{campaign?.name || "Campaign results"}</DialogTitle>
+    <div className="flex flex-wrap items-center justify-between gap-3"><Badge variant="secondary">{campaign?.status === "sent" ? "Active" : campaign?.status}</Badge><Button variant="outline" size="sm" onClick={() => download(`${campaign.name}-results.csv`, toCsv(leads.map((lead) => ({ first_name: lead.contact?.first_name, last_name: lead.contact?.last_name, linkedin_url: lead.contact?.linkedin_url, status: lead.status, connected_at: lead.connected_at, replied_at: lead.replied_at, completed_steps: lead.steps.filter((task: any) => task.status === "done").length })), ["first_name", "last_name", "linkedin_url", "status", "connected_at", "replied_at", "completed_steps"])))}><Download />Export results</Button></div>
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["Leads", leads.length], ["Connected", leads.filter((lead) => lead.connected_at).length], ["Replied", leads.filter((lead) => lead.replied_at).length], ["Failed steps", tasks.filter((task) => task.status === "failed").length]].map(([label, value]) => <div key={String(label)} className="border-b py-4"><p className="text-xs text-muted-foreground">{String(label)}</p><p className="mt-1 text-2xl font-semibold">{String(value)}</p></div>)}</div>
+    <h3 className="mt-3 flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary" />Step performance</h3>
+    <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Step</th><th className="p-2">Done</th><th className="p-2">Waiting</th><th className="p-2">Skipped</th><th className="p-2">Failed</th></tr></thead><tbody>{parseSteps(campaign?.steps).map((step, index) => <tr className="border-b" key={index}><td className="p-2">{index + 1}. {ACTIONS[step.a].label}</td>{["done", "pending", "skipped", "failed"].map((status) => <td key={status} className="p-2 tabular-nums">{tasks.filter((task) => task.step_order === index + 1 && (status === "pending" ? ["pending", "paused"].includes(task.status) : task.status === status)).length}</td>)}</tr>)}</tbody></table></div>
+    <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search campaign leads" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
+    <div className="divide-y">{shown.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
+  </DialogContent></Dialog>;
+}
