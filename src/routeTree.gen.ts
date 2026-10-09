@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCompaniesRouteImport } from './routes/_authenticated/companies'
+import { Route as AuthenticatedConnectionsRouteImport } from './routes/_authenticated/connections'
 import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authenticated/custom-fields'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
@@ -54,6 +55,12 @@ const AuthenticatedCompaniesRoute = AuthenticatedCompaniesRouteImport.update({
   path: '/companies',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedConnectionsRoute =
+  AuthenticatedConnectionsRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCustomFieldsRoute =
   AuthenticatedCustomFieldsRouteImport.update({
     id: '/custom-fields',
@@ -134,6 +141,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
+  '/connections': typeof AuthenticatedConnectionsRoute
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
@@ -154,6 +162,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
+  '/connections': typeof AuthenticatedConnectionsRoute
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
@@ -176,6 +185,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/companies': typeof AuthenticatedCompaniesRoute
+  '/_authenticated/connections': typeof AuthenticatedConnectionsRoute
   '/_authenticated/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/automations'
     | '/companies'
+    | '/connections'
     | '/custom-fields'
     | '/dashboard'
     | '/deals'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/automations'
     | '/companies'
+    | '/connections'
     | '/custom-fields'
     | '/dashboard'
     | '/deals'
@@ -239,6 +251,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/automations'
     | '/_authenticated/companies'
+    | '/_authenticated/connections'
     | '/_authenticated/custom-fields'
     | '/_authenticated/dashboard'
     | '/_authenticated/deals'
@@ -298,6 +311,13 @@ declare module '@tanstack/react-router' {
       path: '/companies'
       fullPath: '/companies'
       preLoaderRoute: typeof AuthenticatedCompaniesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/connections': {
+      id: '/_authenticated/connections'
+      path: '/connections'
+      fullPath: '/connections'
+      preLoaderRoute: typeof AuthenticatedConnectionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/custom-fields': {
@@ -404,6 +424,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
   AuthenticatedCompaniesRoute: typeof AuthenticatedCompaniesRoute
+  AuthenticatedConnectionsRoute: typeof AuthenticatedConnectionsRoute
   AuthenticatedCustomFieldsRoute: typeof AuthenticatedCustomFieldsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
@@ -421,6 +442,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
   AuthenticatedCompaniesRoute: AuthenticatedCompaniesRoute,
+  AuthenticatedConnectionsRoute: AuthenticatedConnectionsRoute,
   AuthenticatedCustomFieldsRoute: AuthenticatedCustomFieldsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,

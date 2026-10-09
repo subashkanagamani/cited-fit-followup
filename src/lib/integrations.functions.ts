@@ -98,7 +98,7 @@ export const saveIntegration = createServerFn({ method: "POST" })
       updated_by: (context as Ctx).userId, updated_at: new Date().toISOString(),
     });
     if (error) throw new Error(error.message);
-    return { ok: true, config };
+    return { ok: true };
   });
 
 export const removeIntegration = createServerFn({ method: "POST" })
@@ -133,8 +133,10 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     const sb = (context as unknown as { supabase: Awaited<ReturnType<typeof admin>> }).supabase;
     const table = data.channel === "email" ? "email_campaigns" : "whatsapp_campaigns";
     // Read the campaign as the signed-in user so normal access rules apply.
-    const { data: camp, error } = await sb.from(table).select("*").eq("id", data.campaignId).single();
-    if (error || !camp) throw new Error("Campaign not found");
+    const { data: campRow, error } = await sb.from(table).select("*").eq("id", data.campaignId).single();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const camp = campRow as any;
+    if (error || !campRow) throw new Error("Campaign not found");
     const p = await import("./providers.server");
     const db = await admin();
     const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp");
