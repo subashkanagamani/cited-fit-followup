@@ -16,3 +16,6 @@
 - Provider credentials (email, WhatsApp, LinkedIn) are entered in-app on the Connections page, encrypted server-side, and stored in tables only the server can read; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
 - Automated LinkedIn sequence steps run through Unipile from a scheduled server route that processes a few due tasks per run with per-account daily limits, so actions stay spaced out and survive the browser being closed.
+- LinkedIn runner executions share a database lease and use persisted campaign schedules, predecessor completion, acceptance delays, and account spacing; this prevents overlapping runs and premature follow-ups.
+- LinkedIn inbox calls verify account ownership and chat association server-side before reading or sending, so one teammate cannot access another teammate's conversations.
+- Sequence edits update pending tasks through the database RPC, while launched actions and step counts stay fixed; this keeps saved campaign settings aligned with execution.
