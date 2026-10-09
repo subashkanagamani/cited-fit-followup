@@ -21,5 +21,7 @@
 - Sequence edits update pending tasks through the database RPC, while launched actions and step counts stay fixed; this keeps saved campaign settings aligned with execution.
 
 - Outreach action reservations atomically enforce per-account budgets across manual replies and campaigns; uncertain sends consume budget and require deliberate review.
+- Provider dispatch reservations mark sequence sends for delivery review before network calls; interrupted executions cannot automatically resend, and revoked sender grants pause queued tasks.
+- Multichannel sequence steps use encrypted workspace senders and recheck contact consent before delivery; WhatsApp uses approved templates rather than unrestricted text.
 - Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.

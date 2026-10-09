@@ -72,6 +72,11 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if(allowError)throw allowError;if(!allowed){await skip("Contact suppressed");continue;}
         const { data: acct } = await db.from("unipile_accounts").select("*").eq("id", t.sender_account_id ?? "").maybeSingle();
         if (!acct) { await update({ status: "failed", error: "The sender account is no longer connected", done_at: now.toISOString() }); continue; }
+        if(t.owner_id!==acct.user_id){
+          const {data:grant,error:grantError}=await db.from('outreach_account_access').select('can_campaign').eq('account_id',acct.id).eq('user_id',t.owner_id??'').maybeSingle();
+          if(grantError)throw grantError;
+          if(!grant?.can_campaign){await update({status:'paused',error:'Sender permission revoked'});continue;}
+        }
         if (acct.paused || acct.status !== "ok" || (acct.next_action_at && new Date(acct.next_action_at) > now)) continue;
         const today=now.toISOString().slice(0,10);if(acct.vacation_start&&today>=acct.vacation_start&&today<=(acct.vacation_end??acct.vacation_start))continue;
         const { data: enr } = await db.from("linkedin_enrollments").select("*").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").maybeSingle();
