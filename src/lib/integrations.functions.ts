@@ -35,6 +35,7 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
       ses: byProvider["ses"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
+      unipile: byProvider["unipile"] ?? null,
       urls: {
         whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
         linkedinRedirect: `${base}/api/public/linkedin/callback`,
@@ -64,6 +65,11 @@ const SaveInput = z.discriminatedUnion("provider", [
     client_id: z.string().min(4).max(200),
     client_secret: z.string().min(4).max(500),
   }),
+  z.object({
+    provider: z.literal("unipile"),
+    dsn: z.string().min(5).max(200),
+    api_key: z.string().min(8).max(500),
+  }),
 ]);
 
 export const saveIntegration = createServerFn({ method: "POST" })
@@ -89,6 +95,12 @@ export const saveIntegration = createServerFn({ method: "POST" })
         display_phone: phone.display_phone_number, verified_name: phone.verified_name,
         verify_token: (existing?.config as Record<string, string> | undefined)?.["verify_token"] ?? randomToken(16),
       };
+    } else if (data.provider === "unipile") {
+      const u = await import("./unipile.server");
+      const dsn = u.normalizeDsn(data.dsn);
+      await u.unipileCall(dsn, data.api_key, "/accounts?limit=1");
+      secret = { api_key: data.api_key };
+      config = { dsn };
     } else {
       secret = { client_secret: data.client_secret };
       config = { client_id: data.client_id };
@@ -103,7 +115,7 @@ export const saveIntegration = createServerFn({ method: "POST" })
 
 export const removeIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ provider: z.enum(["ses", "whatsapp", "linkedin"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ provider: z.enum(["ses", "whatsapp", "linkedin", "unipile"]) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context as Ctx);
     const db = await admin();
@@ -258,4 +270,82 @@ export const publishLinkedinPost = createServerFn({ method: "POST" })
       await db.from("linkedin_posts").update({ status: "failed", error: (e as Error).message.slice(0, 500) }).eq("id", post.id);
       throw e;
     }
+  });
+
+// ---------------- LinkedIn automation (Unipile) ----------------
+function publicOrigin() {
+  // Preview hosts sit behind a login; Unipile must reach a public URL.
+  return origin().replace(/https:\/\/id-preview--([0-9a-f-]+)\.lovable\.app/, "https://project--$1-dev.lovable.app");
+}
+
+export const unipileConnectStart = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const u = await import("./unipile.server");
+    const { randomToken } = await import("./secure-box.server");
+    const up = await u.loadUnipile();
+    if (!up) throw new Error("An owner or admin needs to add the Unipile details in Settings → Connections first.");
+    const state = randomToken(24);
+    const db = await admin();
+    await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: "unipile" });
+    const back = origin();
+    const res = await up.call("/hosted/accounts/link", {
+      method: "POST",
+      body: JSON.stringify({
+        type: "create", providers: ["LINKEDIN"], api_url: `https://${up.dsn}`,
+        expiresOn: new Date(Date.now() + 30 * 60 * 1000).toISOString(), name: state,
+        notify_url: `${publicOrigin()}/api/public/unipile/notify`,
+        success_redirect_url: `${back}/linkedin?li_connected=1`,
+        failure_redirect_url: `${back}/linkedin?li_error=${encodeURIComponent("LinkedIn connection was not completed")}`,
+      }),
+    });
+    return { url: String(res["url"]) };
+  });
+
+export const listUnipileAccounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const db = await admin();
+    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at").order("created_at");
+    return data ?? [];
+  });
+
+export const updateUnipileLimits = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), daily_invites: z.number().int().min(0).max(100), daily_views: z.number().int().min(0).max(250), daily_messages: z.number().int().min(0).max(150) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const db = await admin();
+    const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
+    const { id, ...limits } = data;
+    let q = db.from("unipile_accounts").update(limits).eq("id", id);
+    if (!isMgr) q = q.eq("user_id", ctx.userId);
+    await q;
+    return { ok: true };
+  });
+
+export const disconnectUnipile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const db = await admin();
+    const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
+    let q = db.from("unipile_accounts").select("*").eq("id", data.id);
+    if (!isMgr) q = q.eq("user_id", ctx.userId);
+    const { data: acct } = await q.maybeSingle();
+    if (!acct) throw new Error("Account not found");
+    const u = await import("./unipile.server");
+    const up = await u.loadUnipile();
+    if (up) { try { await up.call(`/accounts/${encodeURIComponent(acct.unipile_account_id)}`, { method: "DELETE" }); } catch { /* already gone */ } }
+    await db.from("unipile_accounts").delete().eq("id", acct.id);
+    return { ok: true };
+  });
+
+export const runLinkedinNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ campaignId: z.string().uuid().optional() }).parse(d))
+  .handler(async ({ data }) => {
+    const u = await import("./unipile.server");
+    return u.runDueLinkedinTasks(5, data.campaignId);
   });
