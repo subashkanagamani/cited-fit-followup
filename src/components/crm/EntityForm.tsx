@@ -86,7 +86,7 @@ export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmi
             onSubmit(clean);
           }}
         >
-          {fields.map((f) => (
+          {fields.filter((f) => !f.readOnly).map((f) => (
             <div key={f.key} className={f.type === "textarea" ? "space-y-1.5 sm:col-span-2" : "space-y-1.5"}>
               <Label>{f.label}{f.required && " *"}</Label>
               <FieldInput field={f} value={values[f.key]} onChange={(v) => set(f.key, v)} />
