@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+## CRM architecture
+- Every CRM table is described once in `src/lib/crm-config.ts` and rendered by the shared table/form components in `src/components/crm/`; add a table there instead of building a one-off page, so screens stay consistent.
+- All signed-in teammates share the same workspace data; deletes are limited to the record creator or owner/admin roles, enforced in the database.
+- Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
