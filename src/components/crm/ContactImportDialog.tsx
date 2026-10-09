@@ -90,8 +90,8 @@ export function ContactImportDialog() {
     if (listMode === "new" && !newList.trim()) return void toast.error("Name the new list.");
     setBusy(true);
     try {
-      const recs = grid.rows.map((r) => {
-        const o: Record<string, any> = {};
+      const recs: any[] = grid.rows.map((r) => {
+        const o: any = {};
         map.forEach((k, i) => { const v = r[i]?.slice(0, 1000); if (k !== NONE && v) o[k] = k === "tags" ? v.split(/[;,]/).map((t) => t.trim()).filter(Boolean) : v; });
         if (o.email) o.email = String(o.email).toLowerCase();
         return o;
