@@ -29,15 +29,6 @@ function CopyLine({ label, value }: { label: string; value: string }) {
         <Button type="button" size="icon" variant="outline" aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard.writeText(value); toast.success("Copied"); }}><Copy className="size-4" /></Button>
       </div>
 
-      <ProviderCard
-        provider="unipile" title="LinkedIn automation — Unipile" canEdit={canEdit} connected={!!up}
-        description="Lets sequences send connection requests, view profiles, withdraw requests and send messages automatically. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
-        summary={up && <p className="text-sm">Connected to <b>{up["dsn"]}</b>. Teammates link their LinkedIn accounts on the LinkedIn page.</p>}
-        fields={[
-          { key: "dsn", label: "DSN", placeholder: "api8.unipile.com:13851", defaultValue: up?.["dsn"] ?? "" },
-          { key: "api_key", label: "API key", secret: true },
-        ]}
-      />
     </div>
   );
 }
@@ -155,6 +146,15 @@ function ConnectionsPage() {
         ]}
       />
 
+      <ProviderCard
+        provider="unipile" title="LinkedIn automation — Unipile" canEdit={canEdit} connected={!!up}
+        description="Lets sequences send connection requests, view profiles, withdraw requests and send messages automatically. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
+        summary={up && <p className="text-sm">Connected to <b>{up["dsn"]}</b>. Teammates link their LinkedIn accounts on the LinkedIn page.</p>}
+        fields={[
+          { key: "dsn", label: "DSN", placeholder: "api8.unipile.com:13851", defaultValue: up?.["dsn"] ?? "" },
+          { key: "api_key", label: "API key", secret: true },
+        ]}
+      />
       <ProviderCard
         provider="unipile" title="LinkedIn automation — Unipile" canEdit={canEdit} connected={!!up}
         description="Lets sequences send connection requests, view profiles, withdraw requests and send messages automatically. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
