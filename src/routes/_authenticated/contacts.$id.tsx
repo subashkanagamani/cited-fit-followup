@@ -55,7 +55,7 @@ function ContactDetail() {
   const addToList = async (listId: string) => {
     const l = lists.find((x) => x.id === listId)!;
     const { error } = await supabase.from("contact_lists").update({ contact_ids: [...new Set([...(l.contact_ids ?? []), id])] }).eq("id", listId);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await logActivity("contact", id, "list_contact_added", `Added to list ${l.name}`);
     qc.invalidateQueries();
   };

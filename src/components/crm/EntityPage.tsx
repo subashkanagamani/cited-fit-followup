@@ -74,7 +74,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
           o[key] = f.type === "number" ? Number(v) : f.type === "tags" ? v.split(";").map((s) => s.trim()) : f.type === "bool" ? /^(1|true|yes)$/i.test(v) : f.type === "ref" ? undefined : v;
         }
       }
-      if (table === "contacts") o.source = o.source ?? "import";
+      if (table === "contacts") o["source"] = o["source"] ?? "import";
       return o;
     }).filter((o) => o[nameKey]);
     if (!rowsIn.length) return;

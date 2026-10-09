@@ -70,8 +70,8 @@ export function EntityForm({ open, onOpenChange, title, fields, initial, onSubmi
     setValues(base);
   }, [open, initial, fields]);
 
-  const set = (k: string, v: unknown) => setValues((s) => ({ ...s, [k]: v }));
-  const setCustom = (k: string, v: unknown) => setValues((s) => ({ ...s, custom_fields: { ...(s.custom_fields ?? {}), [k]: v } }));
+  const set = (k: string, v: unknown) => setValues((s: Row) => ({ ...s, [k]: v }));
+  const setCustom = (k: string, v: unknown) => setValues((s: Row) => ({ ...s, custom_fields: { ...(s.custom_fields ?? {}), [k]: v } }));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
