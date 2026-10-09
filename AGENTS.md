@@ -13,3 +13,5 @@
 - Every CRM table is described once in `src/lib/crm-config.ts` and rendered by the shared table/form components in `src/components/crm/`; add a table there instead of building a one-off page, so screens stay consistent.
 - All signed-in teammates share the same workspace data; deletes are limited to the record creator or owner/admin roles, enforced in the database.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
+- Provider credentials (email, WhatsApp, LinkedIn) are entered in-app on the Connections page, encrypted server-side, and stored in tables only the server can read; never expose them to the browser.
+- Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
