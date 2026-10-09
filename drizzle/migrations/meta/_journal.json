@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791562533762,
+      "tag": "0000_crm_schema",
+      "breakpoints": true
+    }
+  ]
 }
