@@ -15,3 +15,4 @@
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials (email, WhatsApp, LinkedIn) are entered in-app on the Connections page, encrypted server-side, and stored in tables only the server can read; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
+- Automated LinkedIn sequence steps run through Unipile from a scheduled server route that processes a few due tasks per run with per-account daily limits, so actions stay spaced out and survive the browser being closed.
