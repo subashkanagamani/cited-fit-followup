@@ -15,6 +15,9 @@ async function admin() {
   return supabaseAdmin;
 }
 
+// Stable published address; providers must reach the live app for callbacks.
+const PUBLISHED = "https://project--1d326e39-c09d-40ae-b855-30eaefa0737b.lovable.app";
+
 function origin() {
   const req = getRequest();
   const url = new URL(req.url);
@@ -99,8 +102,12 @@ export const saveIntegration = createServerFn({ method: "POST" })
       const u = await import("./unipile.server");
       const dsn = u.normalizeDsn(data.dsn);
       await u.unipileCall(dsn, data.api_key, "/accounts?limit=1");
-      secret = { api_key: data.api_key };
-      config = { dsn };
+      const { data: existing } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
+      const oldIds = ((existing?.config as Record<string, unknown> | undefined)?.["webhook_ids"] as string[] | undefined) ?? [];
+      const token = randomToken(24);
+      const ids = await u.registerWebhooks(dsn, data.api_key, `${PUBLISHED}/api/public/unipile/events`, token, oldIds);
+      secret = { api_key: data.api_key, webhook_token: token };
+      config = { dsn, webhook_ids: ids };
     } else {
       secret = { client_secret: data.client_secret };
       config = { client_id: data.client_id };
@@ -348,4 +355,67 @@ export const runLinkedinNow = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const u = await import("./unipile.server");
     return u.runDueLinkedinTasks(5, data.campaignId);
+  });
+
+// ---------------- Add contacts from LinkedIn ----------------
+export const importLinkedinContacts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    urls: z.array(z.string().url().max(500)).max(10).default([]),
+    searchUrl: z.string().url().max(2000).regex(/linkedin\.com/i).optional(),
+    limit: z.number().int().min(1).max(50).default(25),
+    cursor: z.string().max(2000).optional(),
+    listId: z.string().uuid().optional(),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const sb = (context as unknown as { supabase: Awaited<ReturnType<typeof admin>> }).supabase;
+    const u = await import("./unipile.server");
+    const up = await u.loadUnipile();
+    if (!up) throw new Error("Unipile isn't connected yet. An owner or admin can add it in Settings → Connections.");
+    const db = await admin();
+    const { data: acct } = await db.from("unipile_accounts").select("unipile_account_id").eq("user_id", ctx.userId).limit(1).maybeSingle();
+    if (!acct) throw new Error("Connect your LinkedIn for automation on LinkedIn → Accounts first.");
+    const aid = encodeURIComponent(acct.unipile_account_id);
+
+    const profiles: Record<string, unknown>[] = [];
+    const errors: string[] = [];
+    let nextCursor: string | null = null;
+    for (const url of data.urls) {
+      const slug = u.slugFromUrl(url);
+      if (!slug) { errors.push(`Not a profile link: ${url}`); continue; }
+      try { profiles.push(await up.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`)); }
+      catch (e) { errors.push(`${slug}: ${(e as Error).message}`); }
+    }
+    if (data.searchUrl) {
+      const qs = `account_id=${aid}&limit=${data.limit}${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`;
+      const r = await up.call(`/linkedin/search?${qs}`, { method: "POST", body: JSON.stringify(data.cursor ? {} : { url: data.searchUrl }) });
+      profiles.push(...(((r["items"] as Record<string, unknown>[] | undefined) ?? []).filter((i) => !i["type"] || i["type"] === "PEOPLE")));
+      nextCursor = (r["cursor"] as string | null | undefined) ?? null;
+    }
+
+    const rows = profiles.map(u.profileToContact).filter((r) => r.linkedin_public_id || r.linkedin_url);
+    const pubs = rows.map((r) => r.linkedin_public_id).filter(Boolean) as string[];
+    const { data: existing } = pubs.length ? await sb.from("contacts").select("id, linkedin_public_id, linkedin_url").or(`linkedin_public_id.in.(${pubs.map((p) => `"${p.replace(/"/g, "")}"`).join(",")})`) : { data: [] };
+    const known = new Map((existing ?? []).map((e) => [e.linkedin_public_id, e.id]));
+    // Also match contacts that only have the URL stored.
+    for (const r of rows) {
+      if (r.linkedin_public_id && !known.has(r.linkedin_public_id)) {
+        const { data: m } = await sb.from("contacts").select("id").ilike("linkedin_url", `%/in/${r.linkedin_public_id}%`).limit(1).maybeSingle();
+        if (m) { known.set(r.linkedin_public_id, m.id); await sb.from("contacts").update({ linkedin_public_id: r.linkedin_public_id, linkedin_provider_id: r.linkedin_provider_id }).eq("id", m.id); }
+      }
+    }
+    const fresh = rows.filter((r) => !known.has(r.linkedin_public_id));
+    let ids: string[] = [...known.values()];
+    if (fresh.length) {
+      const { data: ins, error } = await sb.from("contacts").insert(fresh.map((r) => ({ ...r, owner_id: ctx.userId }))).select("id");
+      if (error) throw new Error(error.message);
+      ids = ids.concat((ins ?? []).map((x) => x.id));
+    }
+    if (data.listId && ids.length) {
+      const { data: list } = await sb.from("contact_lists").select("contact_ids").eq("id", data.listId).single();
+      const merged = Array.from(new Set([...(list?.contact_ids ?? []), ...ids]));
+      await sb.from("contact_lists").update({ contact_ids: merged }).eq("id", data.listId);
+    }
+    return { added: fresh.length, existing: rows.length - fresh.length, errors, nextCursor };
   });

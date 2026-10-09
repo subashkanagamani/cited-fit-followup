@@ -228,11 +228,15 @@ export type Database = {
           email: string | null
           email_opt_in: boolean
           first_name: string
+          headline: string | null
           id: string
           job_title: string | null
           last_name: string | null
           lead_score: number
           lifecycle_stage: string
+          linkedin_provider_id: string | null
+          linkedin_public_id: string | null
+          linkedin_status: string
           linkedin_url: string | null
           mobile: string | null
           owner_id: string | null
@@ -254,11 +258,15 @@ export type Database = {
           email?: string | null
           email_opt_in?: boolean
           first_name: string
+          headline?: string | null
           id?: string
           job_title?: string | null
           last_name?: string | null
           lead_score?: number
           lifecycle_stage?: string
+          linkedin_provider_id?: string | null
+          linkedin_public_id?: string | null
+          linkedin_status?: string
           linkedin_url?: string | null
           mobile?: string | null
           owner_id?: string | null
@@ -280,11 +288,15 @@ export type Database = {
           email?: string | null
           email_opt_in?: boolean
           first_name?: string
+          headline?: string | null
           id?: string
           job_title?: string | null
           last_name?: string | null
           lead_score?: number
           lifecycle_stage?: string
+          linkedin_provider_id?: string | null
+          linkedin_public_id?: string | null
+          linkedin_status?: string
           linkedin_url?: string | null
           mobile?: string | null
           owner_id?: string | null
@@ -631,6 +643,60 @@ export type Database = {
             columns: ["list_id"]
             isOneToOne: false
             referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      linkedin_enrollments: {
+        Row: {
+          campaign_id: string
+          connected_at: string | null
+          contact_id: string
+          created_at: string
+          id: string
+          owner_id: string | null
+          replied_at: string | null
+          sender_account_id: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          campaign_id: string
+          connected_at?: string | null
+          contact_id: string
+          created_at?: string
+          id?: string
+          owner_id?: string | null
+          replied_at?: string | null
+          sender_account_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          connected_at?: string | null
+          contact_id?: string
+          created_at?: string
+          id?: string
+          owner_id?: string | null
+          replied_at?: string | null
+          sender_account_id?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "linkedin_enrollments_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "linkedin_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "linkedin_enrollments_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
             referencedColumns: ["id"]
           },
         ]

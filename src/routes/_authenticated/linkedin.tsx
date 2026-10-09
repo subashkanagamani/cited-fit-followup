@@ -205,6 +205,10 @@ function Sequences() {
       due_at: addDays(new Date(), i * (c.step_gap_days ?? 2)).toISOString(),
       automated: !!c.automated, sender_account_id: c.automated ? sender!.id : null,
     })));
+    const { error: enrErr } = await supabase.from("linkedin_enrollments").upsert(
+      ids.map((cid) => ({ campaign_id: c.id, contact_id: cid, sender_account_id: c.automated ? sender!.id : null, owner_id: user!.id })),
+      { onConflict: "campaign_id,contact_id", ignoreDuplicates: true });
+    if (enrErr) return void toast.error(enrErr.message);
     const { error } = await supabase.from("linkedin_tasks").insert(rows);
     if (error) return void toast.error(error.message);
     await supabase.from("linkedin_campaigns").update({ status: "sent" }).eq("id", c.id);
