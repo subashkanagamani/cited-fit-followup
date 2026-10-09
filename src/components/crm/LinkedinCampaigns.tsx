@@ -21,10 +21,12 @@ import { download, toCsv } from "@/lib/csv";
 import { enrollOutreachContacts, outreachAccounts } from "@/lib/outreach.functions";
 import { Badge } from "@/components/ui/badge";
 
-type Action = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation";
+type Action = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation" | "send_email" | "send_whatsapp";
 export type Step = { a: Action; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied"; yes?: number | undefined; no?: number | undefined; b?: string | undefined };
 
 const ACTIONS: Record<Action, { label: string; icon: typeof Eye; hasMsg: boolean }> = {
+  send_email:{label:"Email",icon:MessageSquare,hasMsg:true},
+  send_whatsapp:{label:"WhatsApp template",icon:MessageSquare,hasMsg:true},
   view_profile: { label: "View profile", icon: Eye, hasMsg: false },
   send_invitation: { label: "Send invite with note", icon: UserPlus, hasMsg: true },
   send_invitation_plain: { label: "Send invite (no note)", icon: UserPlus, hasMsg: false },
@@ -381,7 +383,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
                   )}
                   {!readOnly && <Button size="icon" variant="ghost" className="size-7" onClick={() => setSteps(steps.filter((_, j) => j !== i).map(s=>({...s,yes:undefined,no:undefined})))} aria-label="Remove step"><X className="size-3.5" /></Button>}
                 </div>
-                {A.hasMsg && <Textarea className="mt-2 text-sm" rows={3} value={s.m} maxLength={s.a === "send_invitation" ? 300 : 2000} onChange={(e) => upd(i, { m: e.target.value })} placeholder="Use {{first_name}} to personalise" />}
+                {A.hasMsg && <Textarea className="mt-2 text-sm" rows={3} value={s.m} maxLength={s.a === "send_invitation" ? 300 : 2000} onChange={(e) => upd(i, { m: e.target.value })} placeholder={s.a==='send_email'?"Subject on first line, then email body":s.a==='send_whatsapp'?"template_name|en_US, then one parameter per line":"Use {{first_name}} to personalise"} />}
                 {s.a === "send_message" && <p className="mt-1 text-xs text-muted-foreground">Await connection acceptance</p>}
                 <div className="mt-3 flex items-center gap-2 border-t pt-3"><GitBranch className="size-4 shrink-0 text-primary" /><Select value={s.condition ?? "always"} onValueChange={(v) => upd(i, { condition: v as NonNullable<Step["condition"]> })}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="always">Always run</SelectItem><SelectItem value="connected">If connected</SelectItem><SelectItem value="not_connected">If not connected</SelectItem><SelectItem value="no_reply">If no reply</SelectItem><SelectItem value="replied">If replied</SelectItem></SelectContent></Select></div>
                 {s.condition&&s.condition!=="always"&&<div className="mt-3 grid grid-cols-2 gap-2">{([['yes','Condition met'],['no','Not met']] as const).map(([key,label])=><label key={key} className="text-xs">{label}<Select value={String(s[key]??i+2)} disabled={readOnly} onValueChange={v=>upd(i,{[key]:Number(v)})}><SelectTrigger className="mt-1 h-8"><SelectValue/></SelectTrigger><SelectContent>{Array.from({length:steps.length-i},(_,j)=>i+2+j).map(target=><SelectItem key={target} value={String(target)}>{target>steps.length?'End sequence':`Step ${target}`}</SelectItem>)}</SelectContent></Select></label>)}</div>}

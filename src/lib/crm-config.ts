@@ -119,6 +119,7 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
       { key: "amount", label: "Amount", type: "number", default: 0, list: true },
       { key: "stage", label: "Stage", type: "select", options: DEAL_STAGES, default: "lead", list: true },
       { key: "status", label: "Status", type: "select", options: DEAL_STATUS, default: "open", list: true },
+      { key:"source_campaign_id",label:"Source campaign",type:"ref",ref:"linkedin_campaigns" },
       { key: "probability", label: "Probability %", type: "number", default: 10 },
       { key: "expected_close_date", label: "Expected close", type: "date", list: true },
       { key: "contact_id", label: "Contact", type: "ref", ref: "contacts", list: true },

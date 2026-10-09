@@ -86,6 +86,17 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           const due = anchor + t.delay_days * DAY;
           if (due > now.getTime()) { await update({ due_at: new Date(due).toISOString() }); continue; }
         }
+        if(t.action==='send_email'||t.action==='send_whatsapp'){
+          const {data:contact}=await db.from('contacts').select('*').eq('id',t.contact_id??'').maybeSingle();if(!contact){await skip('Contact missing');continue;}
+          const matched=conditionMatches(t.condition,!!enr.connected_at,!!enr.replied_at);const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
+          if(target>t.step_order+1)await db.from('linkedin_tasks').update({status:'skipped',done_at:now.toISOString(),error:'Branch not selected'}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
+          if(!matched){await skip('Condition not met');continue;}
+          const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
+          const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact);
+          await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
+          await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id});
+          const {count:remaining}=await db.from('linkedin_tasks').select('id',{count:'exact',head:true}).eq('campaign_id',camp.id).eq('contact_id',contact.id).in('status',['pending','paused','failed']);if(!remaining)await db.from('linkedin_enrollments').update({status:enr.replied_at?'replied':'completed'}).eq('id',enr.id);continue;
+        }
         const lk = LIMIT_KEY[t.action];
         if (!lk) { await skip("Unsupported action"); continue; }
         const bucket = Object.entries(LIMIT_KEY).filter(([, value]) => value === lk).map(([key]) => key);
