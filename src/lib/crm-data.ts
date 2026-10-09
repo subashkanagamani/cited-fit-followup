@@ -38,6 +38,19 @@ async function syncContactLists(contactId: string, listIds: string[]) {
   }
 }
 
+// Takes deleted contact ids out of every list so counts stay true.
+async function dropFromLists(ids: string[]) {
+  const { data: lists, error } = await db("contact_lists").select("id, contact_ids");
+  if (error) throw error;
+  for (const l of (lists ?? []) as { id: string; contact_ids: string[] }[]) {
+    const cur = l.contact_ids ?? [];
+    const next = cur.filter((c) => !ids.includes(c));
+    if (next.length === cur.length) continue;
+    const r = await db("contact_lists").update({ contact_ids: next }).eq("id", l.id);
+    if (r.error) throw new Error(`Deleted, but couldn't update a list: ${r.error.message}`);
+  }
+}
+
 export function useSave(table: TableName | "notes", logAs?: string, nameKey = "name") {
   const qc = useQueryClient();
   return useMutation({
@@ -89,6 +102,7 @@ export function useRemove(table: TableName | "notes") {
       const { error, count } = await db(table).delete({ count: "exact" }).eq("id", id);
       if (error) throw error;
       if (count === 0) throw new Error("You don't have permission to delete this.");
+      if (table === "contacts") await dropFromLists([id]);
     },
     onSuccess: () => { qc.invalidateQueries(); toast.success("Deleted"); },
     onError: (e: Error) => toast.error(e.message),
@@ -104,6 +118,15 @@ export function useBulkRemove(table: TableName) {
         const { error, count } = await db(table).delete({ count: "exact" }).in("id", ids.slice(i, i + 200));
         if (error) throw error;
         deleted += count ?? 0;
+      }
+      if (table === "contacts" && deleted) {
+        const alive = new Set<string>();
+        for (let i = 0; i < ids.length; i += 200) {
+          const r = await db(table).select("id").in("id", ids.slice(i, i + 200));
+          if (r.error) throw r.error;
+          for (const row of (r.data ?? []) as { id: string }[]) alive.add(row.id);
+        }
+        await dropFromLists(ids.filter((id) => !alive.has(id)));
       }
       return { deleted, skipped: ids.length - deleted };
     },

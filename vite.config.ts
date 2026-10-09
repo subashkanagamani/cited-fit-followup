@@ -12,4 +12,22 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    optimizeDeps: {
+      // Pre-bundle everything the CRM screens pull in lazily. When Vite discovers a new
+      // dependency mid-session it re-optimizes and reloads, which can leave an already-open
+      // tab holding two dependency passes at once and crash with a null React internals
+      // object ("Cannot read properties of null (reading 'useMemo')") or a blank screen.
+      include: [
+        "@radix-ui/react-popover",
+        "@radix-ui/react-scroll-area",
+        "@tanstack/history",
+        "@tanstack/router-core",
+        "@tanstack/router-core/ssr/client",
+        "@tanstack/router-core/ssr/server",
+        "h3-v2",
+        "seroval",
+      ],
+    },
+  },
 });
