@@ -210,7 +210,7 @@ function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: a
         const offsets = steps.map((s) => (due = addDays(due, s.d)).toISOString());
         const rows = leadIds.flatMap((cid) => steps.map((s, i) => ({
           campaign_id: id, contact_id: cid, step_order: i + 1, action: s.a, message: ACTIONS[s.a].hasMsg ? s.m : "",
-          due_at: offsets[i], automated, sender_account_id: automated ? sender!.id : null, owner_id: user!.id,
+          due_at: offsets[i]!, automated, sender_account_id: automated ? sender!.id : null, owner_id: user!.id,
         })));
         const { error: e1 } = await supabase.from("linkedin_enrollments").upsert(
           leadIds.map((cid) => ({ campaign_id: id, contact_id: cid, sender_account_id: automated ? sender!.id : null, owner_id: user!.id })),
