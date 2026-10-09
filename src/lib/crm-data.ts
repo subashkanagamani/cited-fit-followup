@@ -77,6 +77,27 @@ export function useRemove(table: TableName | "notes") {
   });
 }
 
+export function useBulkRemove(table: TableName) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      let deleted = 0;
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error, count } = await db(table).delete({ count: "exact" }).in("id", ids.slice(i, i + 200));
+        if (error) throw error;
+        deleted += count ?? 0;
+      }
+      return { deleted, skipped: ids.length - deleted };
+    },
+    onSuccess: ({ deleted, skipped }) => {
+      qc.invalidateQueries();
+      toast.success(`Deleted ${deleted}`);
+      if (skipped) toast.error(`${skipped} couldn't be deleted — you can only delete records you created.`);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
 export const fullName = (c?: Row) => (c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : "");
 export const refLabel = (r?: Row) => (r ? r.name ?? fullName(r) ?? r.title : "");
 export const money = (n: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
