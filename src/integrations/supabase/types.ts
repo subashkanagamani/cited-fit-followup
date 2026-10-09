@@ -49,6 +49,8 @@ export type Database = {
       }
       automations: {
         Row: {
+          action_type: string
+          action_value: string
           actions: Json
           conditions: Json
           created_at: string
@@ -63,6 +65,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          action_type?: string
+          action_value?: string
           actions?: Json
           conditions?: Json
           created_at?: string
@@ -77,6 +81,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          action_type?: string
+          action_value?: string
           actions?: Json
           conditions?: Json
           created_at?: string
@@ -558,6 +564,9 @@ export type Database = {
           id: string
           name: string
           owner_id: string | null
+          rule_field: string
+          rule_op: string
+          rule_value: string
           rules: Json
           updated_at: string
         }
@@ -567,6 +576,9 @@ export type Database = {
           id?: string
           name: string
           owner_id?: string | null
+          rule_field?: string
+          rule_op?: string
+          rule_value?: string
           rules?: Json
           updated_at?: string
         }
@@ -576,6 +588,9 @@ export type Database = {
           id?: string
           name?: string
           owner_id?: string | null
+          rule_field?: string
+          rule_op?: string
+          rule_value?: string
           rules?: Json
           updated_at?: string
         }
@@ -734,6 +749,15 @@ export type Database = {
         Returns: boolean
       }
       is_manager: { Args: { _user_id: string }; Returns: boolean }
+      run_automations: {
+        Args: {
+          _contact_id: string
+          _deal_id: string
+          _owner: string
+          _trigger: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "owner" | "admin" | "employee"
