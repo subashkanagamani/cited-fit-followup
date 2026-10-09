@@ -1,0 +1,259 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown }> }; userId: string };
+
+async function assertManager(context: Ctx) {
+  const { data } = await context.supabase.rpc("is_manager", { _user_id: context.userId });
+  if (!data) throw new Error("Only the workspace owner or an admin can change connections.");
+}
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+function origin() {
+  const req = getRequest();
+  const url = new URL(req.url);
+  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host;
+  return `${proto}://${host}`;
+}
+
+// ---------------- Status ----------------
+export const getIntegrationStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const db = await admin();
+    const { data } = await db.from("integrations").select("provider, config, updated_at");
+    const base = origin();
+    const byProvider = Object.fromEntries((data ?? []).map((r) => [r.provider, { config: r.config as Record<string, string>, updated_at: r.updated_at }]));
+    return {
+      ses: byProvider["ses"] ?? null,
+      whatsapp: byProvider["whatsapp"] ?? null,
+      linkedin: byProvider["linkedin"] ?? null,
+      urls: {
+        whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
+        linkedinRedirect: `${base}/api/public/linkedin/callback`,
+      },
+    };
+  });
+
+// ---------------- Save / remove ----------------
+const SaveInput = z.discriminatedUnion("provider", [
+  z.object({
+    provider: z.literal("ses"),
+    region: z.string().min(3).max(30),
+    from_email: z.string().email(),
+    from_name: z.string().max(100).default(""),
+    access_key_id: z.string().min(10).max(200),
+    secret_access_key: z.string().min(10).max(200),
+  }),
+  z.object({
+    provider: z.literal("whatsapp"),
+    phone_number_id: z.string().regex(/^\d+$/),
+    business_account_id: z.string().regex(/^\d+$/),
+    access_token: z.string().min(20).max(2000),
+    app_secret: z.string().min(8).max(200),
+  }),
+  z.object({
+    provider: z.literal("linkedin"),
+    client_id: z.string().min(4).max(200),
+    client_secret: z.string().min(4).max(500),
+  }),
+]);
+
+export const saveIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => SaveInput.parse(d))
+  .handler(async ({ data, context }) => {
+    await assertManager(context as Ctx);
+    const { seal, randomToken } = await import("./secure-box.server");
+    const p = await import("./providers.server");
+    const db = await admin();
+    let config: Record<string, unknown>;
+    let secret: Record<string, string>;
+    if (data.provider === "ses") {
+      secret = { access_key_id: data.access_key_id, secret_access_key: data.secret_access_key };
+      const acct = await p.sesCheck(secret as never, data.region);
+      config = { region: data.region, from_email: data.from_email, from_name: data.from_name, production: acct.production, daily_quota: acct.dailyQuota };
+    } else if (data.provider === "whatsapp") {
+      const phone = await p.waCheck(data.access_token, data.phone_number_id);
+      const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").maybeSingle();
+      secret = { access_token: data.access_token, app_secret: data.app_secret };
+      config = {
+        phone_number_id: data.phone_number_id, business_account_id: data.business_account_id,
+        display_phone: phone.display_phone_number, verified_name: phone.verified_name,
+        verify_token: (existing?.config as Record<string, string> | undefined)?.["verify_token"] ?? randomToken(16),
+      };
+    } else {
+      secret = { client_secret: data.client_secret };
+      config = { client_id: data.client_id };
+    }
+    const { error } = await db.from("integrations").upsert({
+      provider: data.provider, config: config as never, secret_ciphertext: await seal(secret),
+      updated_by: (context as Ctx).userId, updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, config };
+  });
+
+export const removeIntegration = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ provider: z.enum(["ses", "whatsapp", "linkedin"]) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertManager(context as Ctx);
+    const db = await admin();
+    await db.from("integrations").delete().eq("provider", data.provider);
+    return { ok: true };
+  });
+
+// ---------------- WhatsApp templates ----------------
+export const listWhatsappTemplates = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const p = await import("./providers.server");
+    const wa = await p.loadIntegration<{ access_token: string }>("whatsapp");
+    if (!wa) return [];
+    return p.waTemplates(wa.secret.access_token, wa.config["business_account_id"]!);
+  });
+
+// ---------------- Campaign sending (batched) ----------------
+const BATCH = 20;
+const fill = (s: string, c: Record<string, string | null>) =>
+  s.replace(/\{\{\s*(first_name|last_name|email|job_title)\s*\}\}/g, (_m, k: string) => c[k] ?? "");
+
+export const sendCampaignBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ channel: z.enum(["email", "whatsapp"]), campaignId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const sb = (context as unknown as { supabase: Awaited<ReturnType<typeof admin>> }).supabase;
+    const table = data.channel === "email" ? "email_campaigns" : "whatsapp_campaigns";
+    // Read the campaign as the signed-in user so normal access rules apply.
+    const { data: camp, error } = await sb.from(table).select("*").eq("id", data.campaignId).single();
+    if (error || !camp) throw new Error("Campaign not found");
+    const p = await import("./providers.server");
+    const db = await admin();
+    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp");
+    if (!integ) throw new Error(data.channel === "email" ? "Connect Amazon SES in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
+    if (data.channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
+
+    // First call: build the recipient list.
+    const { count } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id);
+    if (!count) {
+      let q = sb.from("contacts").select("id, first_name, last_name, email, mobile, job_title, status, email_opt_in, whatsapp_opt_in").eq("status", "active");
+      if (camp.audience_type === "list" && camp.list_id) {
+        const { data: list } = await sb.from("contact_lists").select("contact_ids").eq("id", camp.list_id).single();
+        q = q.in("id", list?.contact_ids?.length ? list.contact_ids : ["00000000-0000-0000-0000-000000000000"]);
+      }
+      const { data: people } = await q.limit(5000);
+      const rows = (people ?? [])
+        .filter((c) => (data.channel === "email" ? c.email && c.email_opt_in : c.mobile && c.whatsapp_opt_in))
+        .map((c) => ({
+          channel: data.channel, campaign_id: camp.id, contact_id: c.id,
+          address: data.channel === "email" ? c.email!.trim() : c.mobile!.replace(/\D/g, ""),
+        }));
+      if (!rows.length) throw new Error("No opted-in contacts with " + (data.channel === "email" ? "an email address" : "a mobile number") + " in this audience.");
+      for (let i = 0; i < rows.length; i += 500) await db.from("campaign_recipients").insert(rows.slice(i, i + 500));
+      await db.from(table).update({ status: "sending", recipients: rows.length }).eq("id", camp.id);
+    }
+
+    const { data: batch } = await db.from("campaign_recipients").select("id, contact_id, address").eq("campaign_id", camp.id).eq("status", "queued").limit(BATCH);
+    const ids = (batch ?? []).map((b) => b.contact_id).filter(Boolean) as string[];
+    const { data: people } = await db.from("contacts").select("id, first_name, last_name, email, job_title").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const byId = new Map((people ?? []).map((c) => [c.id, c]));
+
+    let aws: ReturnType<typeof p.sesClient> | null = null;
+    if (data.channel === "email") aws = p.sesClient(integ.secret as never, integ.config["region"]!);
+    const from = data.channel === "email"
+      ? (camp.from_name || integ.config["from_name"] ? `"${camp.from_name || integ.config["from_name"]}" <${integ.config["from_email"]}>` : integ.config["from_email"]!)
+      : "";
+
+    for (const r of batch ?? []) {
+      const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
+      try {
+        const id = data.channel === "email"
+          ? await p.sesSend(aws!, integ.config["region"]!, from, r.address, fill(camp.subject, c), fill(camp.body, c).replace(/\n/g, "<br>"))
+          : await p.waSendTemplate(integ.secret["access_token"]!, integ.config["phone_number_id"]!, r.address, camp.template_name, camp.template_language,
+              /\{\{1\}\}/.test(camp.message || "") || camp.message === "" ? [c["first_name"] ?? "there"] : []);
+        await db.from("campaign_recipients").update({ status: "sent", provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);
+        if (r.contact_id) await db.from("activities").insert({ entity_type: "contact", entity_id: r.contact_id, kind: `${data.channel}_sent`, summary: `${data.channel === "email" ? "Email" : "WhatsApp"} sent: ${camp.name}`, owner_id: (context as Ctx).userId });
+      } catch (e) {
+        await db.from("campaign_recipients").update({ status: "failed", error: String((e as Error).message).slice(0, 500), updated_at: new Date().toISOString() }).eq("id", r.id);
+      }
+    }
+
+    const { count: remaining } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("status", "queued");
+    const { count: failed } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("status", "failed");
+    const { count: total } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id);
+    const done = !remaining;
+    await db.from(table).update({ failed: failed ?? 0, ...(done ? { status: "sent", sent_at: new Date().toISOString() } : {}) }).eq("id", camp.id);
+    const { data: lastErr } = await db.from("campaign_recipients").select("error").eq("campaign_id", camp.id).eq("status", "failed").limit(1).maybeSingle();
+    return { remaining: remaining ?? 0, failed: failed ?? 0, total: total ?? 0, lastError: lastErr?.error ?? null };
+  });
+
+// ---------------- LinkedIn ----------------
+export const linkedinStart = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const p = await import("./providers.server");
+    const { randomToken } = await import("./secure-box.server");
+    const li = await p.loadIntegration("linkedin");
+    if (!li) throw new Error("An owner or admin needs to add the LinkedIn app details in Settings → Connections first.");
+    const state = randomToken(24);
+    const redirect = `${origin()}/api/public/linkedin/callback`;
+    const db = await admin();
+    await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: redirect });
+    const url = new URL("https://www.linkedin.com/oauth/v2/authorization");
+    url.search = new URLSearchParams({ response_type: "code", client_id: li.config["client_id"]!, redirect_uri: redirect, state, scope: p.LI_SCOPES }).toString();
+    return { url: url.toString() };
+  });
+
+export const listLinkedinAccounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const db = await admin();
+    const { data } = await db.from("linkedin_accounts").select("id, user_id, name, email, picture, expires_at, created_at").order("created_at");
+    return data ?? [];
+  });
+
+export const disconnectLinkedin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await admin();
+    const { data: isMgr } = await (context as Ctx).supabase.rpc("is_manager", { _user_id: (context as Ctx).userId });
+    let q = db.from("linkedin_accounts").delete().eq("id", data.id);
+    if (!isMgr) q = q.eq("user_id", (context as Ctx).userId);
+    await q;
+    return { ok: true };
+  });
+
+export const publishLinkedinPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ postId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const sb = (context as unknown as { supabase: Awaited<ReturnType<typeof admin>> }).supabase;
+    const { data: post } = await sb.from("linkedin_posts").select("*").eq("id", data.postId).single();
+    if (!post) throw new Error("Post not found");
+    if (post.owner_id !== ctx.userId) throw new Error("Only the person who wrote this post can publish it.");
+    const db = await admin();
+    const { data: acct } = await db.from("linkedin_accounts").select("*").eq("id", post.account_id).eq("user_id", ctx.userId).maybeSingle();
+    if (!acct) throw new Error("Pick one of your own connected LinkedIn accounts.");
+    if (acct.expires_at && new Date(acct.expires_at).getTime() < Date.now()) throw new Error("This LinkedIn connection has expired. Reconnect the account.");
+    const { open } = await import("./secure-box.server");
+    const p = await import("./providers.server");
+    const { token } = await open<{ token: string }>(acct.token_ciphertext);
+    try {
+      const id = await p.liPublish(token, acct.member_sub, post.body);
+      await db.from("linkedin_posts").update({ status: "published", provider_post_id: id, error: null, published_at: new Date().toISOString() }).eq("id", post.id);
+      return { ok: true };
+    } catch (e) {
+      await db.from("linkedin_posts").update({ status: "failed", error: (e as Error).message.slice(0, 500) }).eq("id", post.id);
+      throw e;
+    }
+  });
