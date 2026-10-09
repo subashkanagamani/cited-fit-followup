@@ -177,7 +177,8 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
         q = q.in("id", list?.contact_ids?.length ? list.contact_ids : ["00000000-0000-0000-0000-000000000000"]);
       }
       const { data: people } = await q.limit(5000);
-      const rows = (people ?? [])
+      const eligible=[];for(const c of people??[]){const {data:allowed,error}=await db.rpc("outreach_contact_allowed",{_contact:c.id});if(error)throw error;if(allowed)eligible.push(c);}
+      const rows = eligible
         .filter((c) => (data.channel === "email" ? c.email && c.email_opt_in : c.mobile && c.whatsapp_opt_in))
         .map((c) => ({
           channel: data.channel, campaign_id: camp.id, contact_id: c.id,
@@ -190,7 +191,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
 
     const { data: batch } = await db.from("campaign_recipients").select("id, contact_id, address").eq("campaign_id", camp.id).eq("status", "queued").limit(BATCH);
     const ids = (batch ?? []).map((b) => b.contact_id).filter(Boolean) as string[];
-    const { data: people } = await db.from("contacts").select("id, first_name, last_name, email, job_title").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    const { data: people } = await db.from("contacts").select("id, first_name, last_name, email, job_title, email_opt_in, whatsapp_opt_in").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     const byId = new Map((people ?? []).map((c) => [c.id, c]));
 
     let aws: ReturnType<typeof p.sesClient> | null = null;
@@ -200,6 +201,8 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
       : "";
 
     for (const r of batch ?? []) {
+      const contact=r.contact_id?byId.get(r.contact_id):null;const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:r.contact_id??"00000000-0000-0000-0000-000000000000"});if(allowError)throw allowError;
+      if(!allowed||!contact||(data.channel==="email"?!contact.email_opt_in:!contact.whatsapp_opt_in)){await db.from("campaign_recipients").update({status:"skipped",error:"Contact suppressed or consent withdrawn"}).eq("id",r.id);continue;}
       const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
       try {
         const id = data.channel === "email"
