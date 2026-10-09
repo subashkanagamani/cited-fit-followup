@@ -1,42 +1,108 @@
-import { Send } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { Send, Users } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { EntityPage } from "./EntityPage";
 import { Button } from "@/components/ui/button";
-import { logActivity, useRows, useSave, type Row } from "@/lib/crm-data";
-import type { TableName } from "@/lib/crm-config";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getIntegrationStatus, sendCampaignBatch } from "@/lib/integrations.functions";
+import type { Row } from "@/lib/crm-data";
 
-const CHANNEL: Record<string, { optIn: string; need: string; kind: string; countKey: string }> = {
-  email_campaigns: { optIn: "email_opt_in", need: "email", kind: "email_sent", countKey: "recipients" },
-  whatsapp_campaigns: { optIn: "whatsapp_opt_in", need: "mobile", kind: "whatsapp_sent", countKey: "recipients" },
-  linkedin_campaigns: { optIn: "", need: "linkedin_url", kind: "linkedin_request_sent", countKey: "requests_sent" },
-};
+function Recipients({ campaignId, onClose }: { campaignId: string | null; onClose: () => void }) {
+  const { data = [] } = useQuery({
+    queryKey: ["recipients", campaignId],
+    enabled: !!campaignId,
+    queryFn: async () => (await supabase.from("campaign_recipients").select("*").eq("campaign_id", campaignId!).order("created_at").limit(1000)).data ?? [],
+  });
+  return (
+    <Dialog open={!!campaignId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle>Recipients</DialogTitle></DialogHeader>
+        {data.length === 0 ? <p className="text-sm text-muted-foreground">Not sent yet.</p> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>To</TableHead><TableHead>Status</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {data.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell>{r.address}</TableCell>
+                  <TableCell><Badge variant={r.status === "failed" ? "destructive" : "secondary"}>{r.status}</Badge></TableCell>
+                  <TableCell className="max-w-sm text-xs text-muted-foreground">{r.error}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
 
-export function CampaignPage({ table, description }: { table: TableName; description: string }) {
-  const ch = CHANNEL[table]!;
-  const { data: contacts = [] } = useRows("contacts");
-  const { data: lists = [] } = useRows("contact_lists");
-  const save = useSave(table);
+export function CampaignPage({ channel, description, banner }: { channel: "email" | "whatsapp"; description: string; banner?: ReactNode }) {
+  const table = channel === "email" ? "email_campaigns" : "whatsapp_campaigns";
+  const qc = useQueryClient();
+  const send = useServerFn(sendCampaignBatch);
+  const status = useServerFn(getIntegrationStatus);
+  const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
+  const connected = channel === "email" ? !!integ?.ses : !!integ?.whatsapp;
+  const [progress, setProgress] = useState<{ id: string; done: number; total: number } | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
 
-  const audience = (c: Row) => {
-    const useList = table === "linkedin_campaigns" ? !!c.list_id : c.audience_type === "list";
-    const ids = useList ? new Set<string>(lists.find((l) => l.id === c.list_id)?.contact_ids ?? []) : null;
-    return contacts.filter((p) => (!ids || ids.has(p.id)) && p[ch.need] && (!ch.optIn || p[ch.optIn]) && p.status === "active");
-  };
-
-  const markSent = async (c: Row) => {
-    const people = audience(c);
-    await save.mutateAsync({ id: c.id, name: c.name, status: "sent", sent_at: new Date().toISOString(), [ch.countKey]: people.length });
-    await Promise.all(people.slice(0, 500).map((p) => logActivity("contact", p.id, ch.kind, `${c.name}`)));
+  const run = async (c: Row) => {
+    setProgress({ id: c.id, done: 0, total: 0 });
+    try {
+      for (let i = 0; i < 1000; i++) {
+        const r = await send({ data: { channel, campaignId: c.id } });
+        setProgress({ id: c.id, done: r.total - r.remaining, total: r.total });
+        if (!r.remaining) {
+          if (r.failed) toast.warning(`${r.total - r.failed} sent, ${r.failed} failed. ${r.lastError ?? ""}`);
+          else toast.success(`Sent to ${r.total} contacts`);
+          break;
+        }
+      }
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setProgress(null);
+      qc.invalidateQueries();
+    }
   };
 
   return (
-    <EntityPage
-      table={table}
-      description={description}
-      rowActions={(r) => r.status !== "sent" && (
-        <Button size="sm" variant="outline" onClick={() => markSent(r)} disabled={save.isPending}>
-          <Send className="size-3.5" />Mark sent ({audience(r).length})
-        </Button>
+    <div className="space-y-4">
+      {integ && !connected && (
+        <div className="rounded-xl border border-warning bg-card p-4 text-sm">
+          {channel === "email" ? "Amazon SES" : "WhatsApp Business"} isn't connected yet, so campaigns can't be sent.{" "}
+          <Link to="/connections" className="font-medium text-primary">Connect it</Link>
+        </div>
       )}
-    />
+      {banner}
+      {progress && (
+        <div className="rounded-xl border bg-card p-4">
+          <p className="mb-2 text-sm">Sending… {progress.done} of {progress.total || "?"}</p>
+          <Progress value={progress.total ? (progress.done / progress.total) * 100 : 5} />
+        </div>
+      )}
+      <EntityPage
+        table={table}
+        description={description}
+        rowActions={(r) => (
+          <>
+            <Button size="sm" variant="ghost" onClick={() => setViewing(r.id)}><Users className="size-3.5" />Recipients</Button>
+            {r.status !== "sent" && (
+              <Button size="sm" variant="outline" onClick={() => run(r)} disabled={!connected || !!progress}>
+                <Send className="size-3.5" />{r.status === "sending" ? "Resume" : "Send now"}
+              </Button>
+            )}
+          </>
+        )}
+      />
+      <Recipients campaignId={viewing} onClose={() => setViewing(null)} />
+    </div>
   );
 }
