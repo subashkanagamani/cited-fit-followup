@@ -17,7 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSession } from "@/hooks/useAuth";
 import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
-import { disconnectLinkedin, getIntegrationStatus, linkedinStart, listLinkedinAccounts, publishLinkedinPost } from "@/lib/integrations.functions";
+import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
+import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
   validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional() }),
@@ -26,9 +27,62 @@ export const Route = createFileRoute("/_authenticated/linkedin")({
 });
 
 const ACTION_LABEL: Record<string, string> = {
-  view_profile: "View profile", send_invitation: "Send connection request",
+  view_profile: "View profile", send_invitation: "Send connection request", send_invitation_plain: "Send connection request (no note)",
   send_message: "Send message", withdraw_invitation: "Withdraw request",
 };
+
+function AutomationAccounts() {
+  const { user } = useSession();
+  const qc = useQueryClient();
+  const start = useServerFn(unipileConnectStart);
+  const list = useServerFn(listUnipileAccounts);
+  const disconnect = useServerFn(disconnectUnipile);
+  const save = useServerFn(updateUnipileLimits);
+  const status = useServerFn(getIntegrationStatus);
+  const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
+  const { data: accounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => list(), refetchInterval: 15000 });
+  const connect = async () => {
+    try { window.location.href = (await start()).url; } catch (e) { toast.error((e as Error).message); }
+  };
+  return (
+    <div className="space-y-4">
+      <div>
+        <h3 className="font-semibold">Automation accounts</h3>
+        <p className="text-sm text-muted-foreground">Used by sequences set to run automatically. Daily limits keep your account safe.</p>
+      </div>
+      {integ && !integ.unipile && (
+        <div className="rounded-xl border border-warning bg-card p-4 text-sm">
+          Unipile isn't set up yet. <Link to="/connections" className="font-medium text-primary">Add it in Connections</Link>
+        </div>
+      )}
+      <Button onClick={connect} disabled={!integ?.unipile}><Linkedin className="size-4" />Connect LinkedIn for automation</Button>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {accounts.map((a) => (
+          <Card key={a.id}><CardContent className="space-y-3 p-4">
+            <div className="flex items-center gap-2">
+              <p className="flex-1 truncate font-medium">{a.name}{a.user_id === user?.id && <span className="ml-1 text-xs text-muted-foreground">(you)</span>}</p>
+              <Button size="icon" variant="ghost" aria-label="Disconnect" onClick={async () => { try { await disconnect({ data: { id: a.id } }); } catch (e) { toast.error((e as Error).message); } qc.invalidateQueries(); }}><Trash2 className="size-4 text-destructive" /></Button>
+            </div>
+            <form className="flex flex-wrap items-end gap-2" onSubmit={async (e) => {
+              e.preventDefault();
+              const f = new FormData(e.currentTarget);
+              try {
+                await save({ data: { id: a.id, daily_invites: Number(f.get("i")), daily_views: Number(f.get("v")), daily_messages: Number(f.get("m")) } });
+                toast.success("Limits saved"); qc.invalidateQueries();
+              } catch (err) { toast.error((err as Error).message); }
+            }}>
+              {([["i", "Requests/day", a.daily_invites], ["v", "Views/day", a.daily_views], ["m", "Messages/day", a.daily_messages]] as const).map(([k, l, v]) => (
+                <label key={k} className="text-xs text-muted-foreground">{l}<Input name={k} type="number" min={0} defaultValue={v} className="mt-1 w-24" /></label>
+              ))}
+              <Button size="sm" variant="outline">Save</Button>
+            </form>
+          </CardContent></Card>
+        ))}
+        {accounts.length === 0 && <p className="text-sm text-muted-foreground">No automation accounts yet. After connecting, it can take a few seconds to appear.</p>}
+      </div>
+    </div>
+  );
+}
 
 function Accounts() {
   const { user } = useSession();
@@ -49,6 +103,10 @@ function Accounts() {
           The LinkedIn app isn't set up yet. <Link to="/connections" className="font-medium text-primary">Add it in Connections</Link>
         </div>
       )}
+      <div>
+        <h3 className="font-semibold">Posting accounts</h3>
+        <p className="text-sm text-muted-foreground">Used for publishing posts through LinkedIn's official app.</p>
+      </div>
       <Button onClick={connect} disabled={!integ?.linkedin}><Linkedin className="size-4" />Connect my LinkedIn account</Button>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {accounts.map((a) => (
@@ -127,6 +185,10 @@ function Posts() {
 
 function Sequences() {
   const qc = useQueryClient();
+  const { user } = useSession();
+  const listU = useServerFn(listUnipileAccounts);
+  const runNow = useServerFn(runLinkedinNow);
+  const { data: uAccounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => listU() });
   const { data: lists = [] } = useRows("contact_lists");
   const { data: tasks = [] } = useQuery({ queryKey: ["linkedin_tasks"], queryFn: async () => (await supabase.from("linkedin_tasks").select("campaign_id")).data ?? [] });
   const generate = async (c: Row) => {
@@ -134,16 +196,20 @@ function Sequences() {
     if (!ids.length) return void toast.error("The sequence's list has no contacts.");
     const steps: string[] = (c.steps ?? []).filter((s: string) => ACTION_LABEL[s]);
     if (!steps.length) return void toast.error("Add at least one valid step.");
+    const sender = uAccounts.find((a) => a.user_id === user?.id);
+    if (c.automated && !sender) return void toast.error("Connect your LinkedIn for automation on the Accounts tab first.");
     const existing = new Set(tasks.filter((t) => t.campaign_id === c.id).length ? [c.id] : []);
     if (existing.size) return void toast.error("Tasks were already created for this sequence.");
     const rows = ids.flatMap((cid) => steps.map((action, i) => ({
       campaign_id: c.id, contact_id: cid, step_order: i + 1, action, message: action === "send_invitation" || action === "send_message" ? c.message : "",
       due_at: addDays(new Date(), i * (c.step_gap_days ?? 2)).toISOString(),
+      automated: !!c.automated, sender_account_id: c.automated ? sender!.id : null,
     })));
     const { error } = await supabase.from("linkedin_tasks").insert(rows);
     if (error) return void toast.error(error.message);
     await supabase.from("linkedin_campaigns").update({ status: "sent" }).eq("id", c.id);
-    toast.success(`${rows.length} LinkedIn tasks created`);
+    toast.success(c.automated ? `Sequence started — ${rows.length} steps will run automatically` : `${rows.length} LinkedIn tasks created`);
+    if (c.automated) { try { await runNow({ data: { campaignId: c.id } }); } catch (e) { toast.error((e as Error).message); } }
     qc.invalidateQueries();
   };
   return (
@@ -176,21 +242,22 @@ function ActionTasks() {
       <Tabs value={filter} onValueChange={setFilter}><TabsList>
         <TabsTrigger value="pending">To do</TabsTrigger><TabsTrigger value="done">Done</TabsTrigger><TabsTrigger value="skipped">Skipped</TabsTrigger><TabsTrigger value="all">All</TabsTrigger>
       </TabsList></Tabs>
-      <p className="text-sm text-muted-foreground">LinkedIn doesn't let apps send connection requests or messages automatically. Open each profile, do the step, then mark it done.</p>
+      <p className="text-sm text-muted-foreground">Steps marked "Auto" run on their own every few minutes from the connected account. Manual steps: open the profile, do the step, then mark it done.</p>
       {shown.map((t) => {
         const c = contacts.find((x) => x.id === t.contact_id);
         const overdue = t.status === "pending" && new Date(t.due_at) < new Date();
         return (
           <Card key={t.id}><CardContent className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{ACTION_LABEL[t.action]} · {fullName(c) || "Unknown contact"}</p>
+              <p className="font-medium">{ACTION_LABEL[t.action] ?? t.action} · {fullName(c) || "Unknown contact"}{t.automated && <Badge variant="secondary" className="ml-2">Auto</Badge>}</p>
+              {t.error && <p className="text-xs text-destructive">{t.error}</p>}
               <p className={overdue ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>Step {t.step_order} · due {format(new Date(t.due_at), "d MMM")}</p>
               {t.message && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{fill(t.message, c)}</p>}
             </div>
             {c?.linkedin_url ? <Button size="sm" variant="outline" asChild><a href={c.linkedin_url} target="_blank" rel="noreferrer"><ExternalLink className="size-3.5" />Open profile</a></Button>
               : <Badge variant="outline">No LinkedIn URL</Badge>}
             {t.message && <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(fill(t.message, c)); toast.success("Message copied"); }}><Copy className="size-3.5" />Copy</Button>}
-            {t.status === "pending" && <>
+            {t.status === "pending" && !t.automated && <>
               <Button size="sm" onClick={() => finish(t, "done")}><Check className="size-3.5" />Done</Button>
               <Button size="sm" variant="ghost" onClick={() => finish(t, "skipped")}><SkipForward className="size-3.5" />Skip</Button>
             </>}
@@ -219,7 +286,7 @@ function LinkedinPage() {
         <TabsContent value="tasks"><ActionTasks /></TabsContent>
         <TabsContent value="sequences"><Sequences /></TabsContent>
         <TabsContent value="posts"><Posts /></TabsContent>
-        <TabsContent value="accounts"><Accounts /></TabsContent>
+        <TabsContent value="accounts" className="space-y-10"><AutomationAccounts /><Accounts /></TabsContent>
       </Tabs>
     </div>
   );

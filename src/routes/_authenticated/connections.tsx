@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/connections")({
   component: ConnectionsPage,
 });
 
-type Provider = "ses" | "whatsapp" | "linkedin";
+type Provider = "ses" | "whatsapp" | "linkedin" | "unipile";
 
 function CopyLine({ label, value }: { label: string; value: string }) {
   return (
@@ -28,6 +28,16 @@ function CopyLine({ label, value }: { label: string; value: string }) {
         <Input readOnly value={value} className="font-mono text-xs" />
         <Button type="button" size="icon" variant="outline" aria-label={`Copy ${label}`} onClick={() => { navigator.clipboard.writeText(value); toast.success("Copied"); }}><Copy className="size-4" /></Button>
       </div>
+
+      <ProviderCard
+        provider="unipile" title="LinkedIn automation — Unipile" canEdit={canEdit} connected={!!up}
+        description="Lets sequences send connection requests, view profiles, withdraw requests and send messages automatically. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
+        summary={up && <p className="text-sm">Connected to <b>{up["dsn"]}</b>. Teammates link their LinkedIn accounts on the LinkedIn page.</p>}
+        fields={[
+          { key: "dsn", label: "DSN", placeholder: "api8.unipile.com:13851", defaultValue: up?.["dsn"] ?? "" },
+          { key: "api_key", label: "API key", secret: true },
+        ]}
+      />
     </div>
   );
 }
@@ -96,7 +106,7 @@ function ConnectionsPage() {
   const status = useServerFn(getIntegrationStatus);
   const { data } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
   if (!data) return <p className="text-muted-foreground">Loading…</p>;
-  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config;
+  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config, up = data.unipile?.config;
 
   return (
     <div className="space-y-6">
@@ -142,6 +152,16 @@ function ConnectionsPage() {
         fields={[
           { key: "client_id", label: "Client ID", defaultValue: li?.["client_id"] ?? "" },
           { key: "client_secret", label: "Client secret", secret: true },
+        ]}
+      />
+
+      <ProviderCard
+        provider="unipile" title="LinkedIn automation — Unipile" canEdit={canEdit} connected={!!up}
+        description="Lets sequences send connection requests, view profiles, withdraw requests and send messages automatically. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
+        summary={up && <p className="text-sm">Connected to <b>{up["dsn"]}</b>. Teammates link their LinkedIn accounts on the LinkedIn page.</p>}
+        fields={[
+          { key: "dsn", label: "DSN", placeholder: "api8.unipile.com:13851", defaultValue: up?.["dsn"] ?? "" },
+          { key: "api_key", label: "API key", secret: true },
         ]}
       />
     </div>

@@ -196,7 +196,8 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
     fields: [
       { key: "name", label: "Sequence name", type: "text", required: true, list: true },
       { key: "list_id", label: "List", type: "ref", ref: "contact_lists", list: true, required: true },
-      { key: "steps", label: "Steps, in order", type: "tags", default: ["view_profile", "send_invitation", "send_message"], help: "Any of: view_profile, send_invitation, send_message, withdraw_invitation" },
+      { key: "steps", label: "Steps, in order", type: "tags", default: ["view_profile", "send_invitation", "send_message"], help: "Any of: view_profile, send_invitation (with note), send_invitation_plain (no note), send_message, withdraw_invitation" },
+      { key: "automated", label: "Run automatically (via Unipile)", type: "bool", default: false, help: "On: steps run on their own from your connected LinkedIn account. Off: they become manual tasks." },
       { key: "step_gap_days", label: "Days between steps", type: "number", default: 2 },
       { key: "status", label: "Status", type: "select", options: CAMPAIGN_STATUS, default: "draft", list: true, readOnly: true },
       { key: "requests_sent", label: "Requests sent", type: "number", default: 0, list: true, readOnly: true },
