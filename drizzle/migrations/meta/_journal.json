@@ -64,6 +64,13 @@
       "when": 1791574744318,
       "tag": "0008_outreach_execution_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791574926199,
+      "tag": "0009_outreach_integrity_and_sequence_sync",
+      "breakpoints": true
     }
   ]
 }
