@@ -65,22 +65,55 @@ export function FieldInput({ field, value, onChange }: { field: FieldDef; value:
 
 function ListPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const { data: lists = [] } = useRows("contact_lists");
+  const [open, setOpen] = useState(false);
+  const chosen = lists.filter((l: Row) => value.includes(l.id));
+  const toggle = (id: string) =>
+    onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   return (
     <div className="space-y-1.5 sm:col-span-2">
       <Label>Add to lists</Label>
-      {lists.length === 0 ? <p className="text-xs text-muted-foreground">No lists yet — create one on the Lists page.</p> : (
-        <div className="flex flex-wrap gap-2">
-          {lists.map((l: Row) => {
-            const on = value.includes(l.id);
-            return (
-              <Button key={l.id} type="button" size="sm" variant={on ? "default" : "outline"}
-                onClick={() => onChange(on ? value.filter((x) => x !== l.id) : [...value, l.id])}>
-                {l.name}
-              </Button>
-            );
-          })}
-        </div>
-      )}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          className={cn(
+            "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background cursor-pointer data-[placeholder]:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+          )}
+        >
+          <span className={chosen.length ? "" : "text-muted-foreground"}>
+            {lists.length === 0
+              ? "No lists yet — create one on the Lists page"
+              : chosen.length === 0
+                ? "Choose lists"
+                : chosen.length === 1
+                  ? chosen[0].name
+                  : `${chosen.length} lists selected`}
+          </span>
+          <ChevronDown className="h-4 w-4 opacity-50" />
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
+          <ScrollArea className="max-h-56">
+            <div className="p-1">
+              {lists.map((l: Row) => (
+                <label
+                  key={l.id}
+                  className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                >
+                  <Checkbox checked={value.includes(l.id)} onCheckedChange={() => toggle(l.id)} />
+                  <span className="truncate">{l.name}</span>
+                </label>
+              ))}
+              {chosen.length > 0 && (
+                <button
+                  type="button"
+                  className="mt-1 w-full rounded-sm px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent"
+                  onClick={() => onChange([])}
+                >
+                  Clear selection
+                </button>
+              )}
+            </div>
+          </ScrollArea>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
