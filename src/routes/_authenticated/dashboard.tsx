@@ -68,7 +68,7 @@ function Dashboard() {
   ];
   const max = Math.max(1, ...pipeline.map(p => p.count));
   const steps = parseSteps(campaign?.steps ?? [], campaign?.step_gap_days);
-  const initials = String(user?.user_metadata?.full_name || user?.email || "R").split(/[ @._]+/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
+  const initials = String(user?.user_metadata?.["full_name"] || user?.email || "R").split(/[ @._]+/).slice(0, 2).map(s => s[0]).join("").toUpperCase();
 
   return (
     <div className="space-y-6">
