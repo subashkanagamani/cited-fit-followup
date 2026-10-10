@@ -8,7 +8,7 @@ const planSchema = z.object({
   company_queries: z.array(z.string()),
   people_queries: z.array(z.object({ keywords: z.string(), title: z.string() }).strict()),
 }).strict();
-const scoreSchema = z.object({ scores: z.array(z.object({ index: z.number().int(), score: z.number().int(), reason: z.string() }).strict()) }).strict();
+const scoreSchema = z.object({ scores: z.array(z.object({ index: z.number().int(), score: z.number().int(), competitor: z.boolean(), reason: z.string() }).strict()) }).strict();
 
 type Search = { name: string; offering: string; industries: string; company_size: string; locations: string; titles: string; keywords: string; exclusions: string };
 const icpText = (s: Search) => `Our offering: ${s.offering}\nTarget industries: ${s.industries || 'any'}\nCompany size: ${s.company_size || 'any'}\nLocations: ${s.locations || 'any'}\nBuyer job titles: ${s.titles || 'decide from the offering'}\nExtra keywords: ${s.keywords || 'none'}\nExclude: ${s.exclusions || 'none'}`;
@@ -27,7 +27,7 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
 
     let plan: z.infer<typeof planSchema>;
     try {
-      plan = await structuredAi(`You are a B2B prospecting strategist. From the ideal customer profile, write LinkedIn search keywords that find companies who need this offering and the decision makers there. ${SAFE} Return at most 3 company_queries and 4 people_queries; keep each query 1-5 words, include location words when given.`, icpText(s), planSchema);
+      plan = await structuredAi(`You are a B2B prospecting strategist. From the ideal customer profile, write LinkedIn search keywords that find companies who would BUY this offering and the decision makers there. Target the buyer's world: their industry, role, and problems — never companies that sell the same or a competing product (no vendors, agencies, or consultants offering this kind of solution). ${SAFE} Return at most 3 company_queries and 4 people_queries; keep each query 1-5 words, include location words when given.`, icpText(s), planSchema);
     } catch (e) { return fail((e as Error).message); }
     plan.company_queries = plan.company_queries.slice(0, 3); plan.people_queries = plan.people_queries.slice(0, 4);
     await sb.from('lead_finder_searches').update({ plan }).eq('id', s.id);
@@ -72,11 +72,13 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
     let scores: z.infer<typeof scoreSchema>['scores'] = [];
     try {
       const lines = list.map((c, i) => `${i}. [${c.kind}] ${c.name} | ${c.headline ?? ''} | ${c.industry ?? ''} | ${c.location ?? ''}`.slice(0, 300)).join('\n');
-      scores = (await structuredAi(`Score how well each LinkedIn result matches the ideal customer profile, 0-100. People: are they a likely buyer for the offering? Companies: do they likely need it? Give a one-sentence reason. Return one entry per index. ${SAFE}`, `${icpText(s)}\n\nResults:\n${lines}`, scoreSchema)).scores;
+      scores = (await structuredAi(`Score how well each LinkedIn result matches the ideal customer profile, 0-100. People: are they a likely BUYER of the offering (right role at a company that needs it)? Companies: do they likely NEED it as a customer? Set competitor=true for anyone who SELLS the same or a competing product or service — vendors, agencies, consultants, or people working at such companies — and give them score 0. When a headline is ambiguous between buyer and seller, prefer buyer only if their company is clearly in a target industry. Give a one-sentence reason. Return one entry per index. ${SAFE}`, `${icpText(s)}\n\nResults:\n${lines}`, scoreSchema)).scores;
     } catch (e) { errors.push(`Scoring: ${(e as Error).message}`); }
     const byIdx = new Map(scores.map((x) => [x.index, x]));
+    const competitors = new Set(scores.filter((x) => x.competitor || x.score < 25).map((x) => x.index));
     const n = (x: string | undefined) => x ?? null;
-    const rows = list.map((c, i) => ({ search_id: s.id, owner_id: context.userId, kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, first_name: n(c.first_name), last_name: n(c.last_name), headline: n(c.headline), company: n(c.company), industry: n(c.industry), location: n(c.location), public_id: n(c.public_id), provider_id: n(c.provider_id), picture: n(c.picture), fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
+    const rows = list.map((c, i) => ({ c, i })).filter(({ i }) => !competitors.has(i)).map(({ c, i }) => ({ search_id: s.id, owner_id: context.userId, kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, first_name: n(c.first_name), last_name: n(c.last_name), headline: n(c.headline), company: n(c.company), industry: n(c.industry), location: n(c.location), public_id: n(c.public_id), provider_id: n(c.provider_id), picture: n(c.picture), fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
+    if (!rows.length) return fail('Every match looked like a competitor or a poor fit, so nothing was kept. Try broadening the industries or locations.');
     const { error: insErr } = await sb.from('lead_finder_results').upsert(rows, { onConflict: 'search_id,kind,linkedin_url' });
     if (insErr) return fail(insErr.message);
     await sb.from('lead_finder_searches').update({ status: 'done', last_error: errors.length ? errors.slice(0, 3).join(' · ') : null }).eq('id', s.id);
