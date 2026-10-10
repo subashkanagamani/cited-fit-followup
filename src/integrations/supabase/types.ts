@@ -659,6 +659,7 @@ export type Database = {
           status: string
           updated_at: string
           updated_by: string | null
+          workspace_id: string
         }
         Insert: {
           config?: Json
@@ -667,6 +668,7 @@ export type Database = {
           status?: string
           updated_at?: string
           updated_by?: string | null
+          workspace_id: string
         }
         Update: {
           config?: Json
@@ -675,8 +677,17 @@ export type Database = {
           status?: string
           updated_at?: string
           updated_by?: string | null
+          workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "integrations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       lead_finder_results: {
         Row: {
