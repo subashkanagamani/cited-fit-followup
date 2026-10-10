@@ -19,6 +19,7 @@ import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authent
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
+import { Route as AuthenticatedLeadFinderRouteImport } from './routes/_authenticated/lead-finder'
 import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticated/linkedin'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
@@ -83,6 +84,11 @@ const AuthenticatedDealsRoute = AuthenticatedDealsRouteImport.update({
 const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
   id: '/email',
   path: '/email',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLeadFinderRoute = AuthenticatedLeadFinderRouteImport.update({
+  id: '/lead-finder',
+  path: '/lead-finder',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedLinkedinRoute = AuthenticatedLinkedinRouteImport.update({
@@ -165,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
+  '/lead-finder': typeof AuthenticatedLeadFinderRoute
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/segments': typeof AuthenticatedSegmentsRoute
@@ -189,6 +196,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
+  '/lead-finder': typeof AuthenticatedLeadFinderRoute
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/segments': typeof AuthenticatedSegmentsRoute
@@ -215,6 +223,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
   '/_authenticated/email': typeof AuthenticatedEmailRoute
+  '/_authenticated/lead-finder': typeof AuthenticatedLeadFinderRoute
   '/_authenticated/linkedin': typeof AuthenticatedLinkedinRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
@@ -241,6 +250,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email'
+    | '/lead-finder'
     | '/linkedin'
     | '/lists'
     | '/segments'
@@ -265,6 +275,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email'
+    | '/lead-finder'
     | '/linkedin'
     | '/lists'
     | '/segments'
@@ -290,6 +301,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deals'
     | '/_authenticated/email'
+    | '/_authenticated/lead-finder'
     | '/_authenticated/linkedin'
     | '/_authenticated/lists'
     | '/_authenticated/segments'
@@ -386,6 +398,13 @@ declare module '@tanstack/react-router' {
       path: '/email'
       fullPath: '/email'
       preLoaderRoute: typeof AuthenticatedEmailRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lead-finder': {
+      id: '/_authenticated/lead-finder'
+      path: '/lead-finder'
+      fullPath: '/lead-finder'
+      preLoaderRoute: typeof AuthenticatedLeadFinderRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/linkedin': {
@@ -490,6 +509,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
+  AuthenticatedLeadFinderRoute: typeof AuthenticatedLeadFinderRoute
   AuthenticatedLinkedinRoute: typeof AuthenticatedLinkedinRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
@@ -508,6 +528,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
+  AuthenticatedLeadFinderRoute: AuthenticatedLeadFinderRoute,
   AuthenticatedLinkedinRoute: AuthenticatedLinkedinRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
