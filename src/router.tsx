@@ -5,7 +5,7 @@ import { useEffect } from "react";
 const CHUNK_ERR = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
 
 function RouteError({ error, reset }: ErrorComponentProps) {
-  const isChunk = CHUNK_ERR.test(String(error?.message ?? error));
+  const isChunk = CHUNK_ERR.test(String((error as Error)?.message ?? error));
   useEffect(() => {
     if (!isChunk) return;
     const last = Number(sessionStorage.getItem("chunk-reload-at") || 0);
@@ -17,7 +17,7 @@ function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 p-6 text-center">
       <p className="text-lg font-semibold text-foreground">{isChunk ? "A new version is available" : "Something went wrong"}</p>
-      <p className="text-sm text-muted-foreground">{isChunk ? "Reloading to get the latest version…" : String(error?.message ?? "")}</p>
+      <p className="text-sm text-muted-foreground">{isChunk ? "Reloading to get the latest version…" : String((error as Error)?.message ?? "")}</p>
       <button className="rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground" onClick={() => (isChunk ? window.location.reload() : reset())}>
         {isChunk ? "Reload now" : "Try again"}
       </button>
