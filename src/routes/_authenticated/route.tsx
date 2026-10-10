@@ -11,9 +11,15 @@ import { WorkspaceHeader } from "@/components/crm/WorkspaceHeader";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/auth", search: { redirect: location.pathname } });
+  beforeLoad: async ({ location, context }) => {
+    const session = await context.queryClient.ensureQueryData({
+      queryKey: ["session"],
+      queryFn: async () => {
+        const { data } = await supabase.auth.getSession();
+        return data.session || null;
+      },
+    });
+    if (!session) throw redirect({ to: "/auth", search: { redirect: location.pathname } });
   },
   component: AppLayout,
 });

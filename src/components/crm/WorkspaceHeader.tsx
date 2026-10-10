@@ -18,7 +18,7 @@ export function WorkspaceHeader() {
   const [open, setOpen] = useState(false); const [notifications, setNotifications] = useState(false);
   const [question, setQuestion] = useState(''); const [answer, setAnswer] = useState(''); const [busy, setBusy] = useState(false);
   const ask = useServerFn(askWorkspace); const qc = useQueryClient();
-  const { data: contacts = [] } = useRows('contacts');
+  const { data: contacts = [] } = useRows('contacts', 'created_at', { enabled: open });
   const { data: alerts = [] } = useQuery({ queryKey: ['workspace-alerts'], queryFn: async () => { const { data, error } = await supabase.from('outreach_alerts').select('id,title,message').eq('acknowledged', false).order('created_at', { ascending: false }).limit(20); if (error) throw error; return data ?? []; } });
   const matches = question.trim() ? contacts.filter(c => `${c.first_name} ${c.last_name} ${c.email ?? ''}`.toLowerCase().includes(question.toLowerCase())).slice(0, 5) : [];
   const initials = String(user?.user_metadata?.['full_name'] || user?.email || 'R').slice(0, 1).toUpperCase();

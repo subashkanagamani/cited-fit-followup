@@ -14,7 +14,7 @@ export const getRouter = () => {
     defaultPreload: "intent",
     defaultPendingMs: 150,
     defaultPendingMinMs: 0,
-    defaultPreloadStaleTime: 0,
+    defaultPreloadStaleTime: 30000,
   });
 
   return router;
