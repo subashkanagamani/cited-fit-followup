@@ -1,3 +1,8 @@
+# SaaS platform conversion
+- [ ] Isolate customer workspaces, membership, roles, CRM data, provider connections and scheduled actions; preserve existing workspace records.
+- [ ] Add screenshot-inspired billing with real subscriptions, plan limits, usage, invoices and transactions.
+- [ ] Verify cross-workspace access denial and subscription lifecycle before opening customer signup.
+
 # Lead finder
 - [x] Screenshot upgrade: shared navigation/header, expanded dashboard, prospects filters/board, dedicated inbox/campaigns, workspace onboarding/settings and truthful integration catalog.
 - [x] Verified signed-in onboarding save/readback, prospects board/table, AI pipeline answer and seven new/reworked screens at 1280px, 889px and 390px; 14 tests pass. Removed temporary workspace details.
