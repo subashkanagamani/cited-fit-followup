@@ -25,12 +25,40 @@ export async function unipileCall(dsn: string, apiKey: string, path: string, ini
   return json;
 }
 
+/**
+ * Platform-level credentials (server secrets) power LinkedIn for every workspace.
+ * On first use, webhooks are registered automatically and recorded so event
+ * verification keeps working — no user ever enters provider details.
+ */
+async function ensurePlatformUnipile() {
+  const rawDsn = process.env["UNIPILE_DSN"], rawKey = process.env["UNIPILE_API_KEY"];
+  if (!rawDsn || !rawKey) return;
+  const dsn = normalizeDsn(rawDsn), apiKey = rawKey.trim().replace(/^X-API-KEY:\s*/i, "");
+  const db = await admin();
+  const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
+  const cfg = (row?.config ?? {}) as Record<string, unknown>;
+  if (row && cfg["dsn"] === dsn && cfg["platform"] === true) return;
+  const { seal, randomToken } = await import("./secure-box.server");
+  const token = randomToken(24);
+  const ids = await registerWebhooks(dsn, apiKey, "https://logicbloom-builder.lovable.app/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
+  await db.from("integrations").upsert({
+    provider: "unipile", config: { dsn, webhook_ids: ids, platform: true } as never,
+    secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
+  });
+}
+
 export async function loadUnipile() {
+  await ensurePlatformUnipile();
   const u = await loadIntegration<{ api_key: string }>("unipile");
   if (!u) return null;
   const dsn = u.config["dsn"];
   if (!dsn) throw new Error("LinkedIn automation server address is missing");
-  return { dsn, call: (path: string, init?: RequestInit) => unipileCall(dsn, u.secret.api_key, path, init) };
+  const apiKey = process.env["UNIPILE_API_KEY"]?.trim() || u.secret.api_key;
+  return { dsn, call: (path: string, init?: RequestInit) => unipileCall(dsn, apiKey, path, init) };
+}
+
+export function platformUnipileConfigured() {
+  return !!(process.env["UNIPILE_DSN"] && process.env["UNIPILE_API_KEY"]);
 }
 
 const slugOf = profileSlug;

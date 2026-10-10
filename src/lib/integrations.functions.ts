@@ -38,7 +38,7 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
       ses: byProvider["ses"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
-      unipile: byProvider["unipile"] ?? null,
+      unipile: (byProvider["unipile"] || (await import("./unipile.server")).platformUnipileConfigured()) ? { config: {}, updated_at: null } : null,
       urls: {
         whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
         linkedinRedirect: `${base}/api/public/linkedin/callback`,
