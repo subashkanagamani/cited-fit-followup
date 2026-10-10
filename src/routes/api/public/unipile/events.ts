@@ -7,7 +7,7 @@ export const Route = createFileRoute("/api/public/unipile/events")({
         const token = request.headers.get("x-revo-token") ?? "";
         const u = await import("@/lib/unipile.server");
         const p = await import("@/lib/providers.server");
-        const integ = await p.loadIntegration<{ webhook_token?: string }>("unipile");
+        const integ = await p.loadIntegration<{ webhook_token?: string }>("unipile", p.PLATFORM_WORKSPACE_ID);
         const expected = integ?.secret.webhook_token;
         // Only Unipile knows this token (set when the webhook was registered).
         if (!expected || token.length !== expected.length || token !== expected) return new Response("Unauthorized", { status: 401 });
