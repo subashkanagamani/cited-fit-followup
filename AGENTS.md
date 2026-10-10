@@ -24,6 +24,7 @@
 - Provider dispatch reservations mark sequence sends for delivery review before network calls; interrupted executions cannot automatically resend, and revoked sender grants pause queued tasks.
 - Multichannel sequence steps use encrypted workspace senders and recheck contact consent before delivery; WhatsApp uses approved templates rather than unrestricted text.
 - Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
+- The shared sequence editor uses React Flow and Dagre for connected condition/action paths; positional branch targets are remapped on insertion/removal, so the visual graph matches existing execution without changing launched topology.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder turns an ideal customer profile into AI-planned LinkedIn searches via Unipile and AI-scored results stored for review; nothing enters the CRM until a teammate adds selected results, so AI never creates contacts on its own.
 - The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@xyflow/react/dist/style.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -117,3 +118,23 @@
 
 @utility bg-hero { background-image: var(--gradient-hero); }
 @utility shadow-soft { box-shadow: var(--shadow-soft); }
+
+.sequence-canvas {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color: var(--border);
+  --xy-edge-stroke: var(--muted-foreground);
+  --xy-edge-stroke-width: 2;
+  --xy-edge-label-color: var(--foreground);
+  --xy-edge-label-background-color: var(--card);
+  --xy-handle-background-color: var(--primary);
+  --xy-handle-border-color: var(--card);
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: none;
+}
+.sequence-canvas .react-flow__edge-text { font-size: 12px; font-weight: 600; }
+.sequence-canvas .sequence-edge-yes .react-flow__edge-path { stroke: var(--success); }
+.sequence-canvas .sequence-edge-no .react-flow__edge-path { stroke: var(--destructive); }
+.sequence-canvas .sequence-edge-yes .react-flow__edge-text { fill: var(--success); }
+.sequence-canvas .sequence-edge-no .react-flow__edge-text { fill: var(--destructive); }
+.sequence-canvas .sequence-yes-handle { left: 30%; background: var(--success); }
+.sequence-canvas .sequence-no-handle { left: 70%; background: var(--destructive); }
