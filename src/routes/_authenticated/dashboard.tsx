@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useAuth";
 import { money, useRows } from "@/lib/crm-data";
 import { useWorkspace } from '@/lib/workspace';
+import { useServerFn } from '@tanstack/react-start';
+import { listUnipileAccounts } from '@/lib/integrations.functions';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Outreach Overview — RevoLogic" }, { name: "description", content: "Your outreach performance, active campaigns, inbox replies, and sales pipeline at a glance." }, { property: "og:title", content: "Outreach Overview — RevoLogic" }, { property: "og:description", content: "Track prospects, campaign activity, replies, and sales outcomes in your workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -29,6 +31,8 @@ const stepLabels = {
 function Dashboard() {
   const [creating, setCreating] = useState(false);
   const { data: workspace } = useWorkspace();
+  const listAccounts = useServerFn(listUnipileAccounts);
+  const { data: accounts = [] } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listAccounts() });
   const { data: contacts = [] } = useRows("contacts");
   const { data: deals = [] } = useRows("deals");
   const { data: activities = [] } = useRows("activities");
@@ -73,7 +77,7 @@ function Dashboard() {
   const max = Math.max(1, ...pipeline.map(p => p.count));
   const steps = parseSteps(campaign?.steps ?? [], campaign?.step_gap_days);
   const checklist = [
-    { label: 'Connect a sending account', done: enrollments.some(e => e.sender_account_id), to: '/settings' as const },
+    { label: 'Connect a sending account', done: accounts.some(a => a.status === 'ok'), to: '/settings' as const },
     { label: 'Add or import prospects', done: contacts.length > 0, to: '/contacts' as const },
     { label: 'Build your first sequence', done: (data?.campaigns ?? []).some(c => c.steps.length > 0), to: '/campaigns' as const },
     { label: 'Launch the campaign', done: (data?.campaigns ?? []).some(c => c.status === 'sent'), to: '/campaigns' as const },
@@ -96,7 +100,7 @@ function Dashboard() {
       </div>
       <div className="grid gap-6 border-y py-6 lg:grid-cols-[2fr_1fr]"><section className="min-w-0"><h2 className="text-sm font-semibold">Outreach activity — last 30 days</h2><div className="mt-6 h-64">{data?.history.length ? <ResponsiveContainer width="100%" height="100%"><LineChart data={chart}><XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} minTickGap={35} /><YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} width={25} /><Tooltip /><Line dataKey="actions" stroke="var(--primary)" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No completed outreach actions in the last 30 days.</div>}</div></section><section className="min-w-0 lg:border-l lg:pl-6"><h2 className="text-sm font-semibold">Pipeline</h2><div className="mt-5 space-y-4">{pipeline.map(stage => <Link key={stage.label} to="/contacts" className="block"><div className="flex justify-between text-xs"><span className="text-muted-foreground">{stage.label}</span><span>{stage.count}</span></div><progress className="mt-2 h-1.5 w-full accent-primary" max={max} value={stage.count} /></Link>)}</div></section></div>
       <section className="flex flex-wrap items-center justify-between gap-3 border-b pb-5"><div><h2 className="text-sm font-semibold">Ready to contact</h2><p className="mt-2 text-xs text-muted-foreground">{ready.length} active, unsuppressed prospects with new or connected LinkedIn status</p></div><Button variant="link" asChild><Link to="/contacts">Open prospects<ArrowUpRight /></Link></Button></section>
-      <div className="grid items-stretch gap-4 xl:grid-cols-[1.1fr_1fr_1fr]">
+      <div className="grid items-stretch gap-4 xl:grid-cols-2">
         <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-semibold">Active campaign</h2>{campaign && <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-medium ${campaign.status === "sent" ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}><span className="size-1.5 rounded-full bg-current" />{campaign.status === "sent" ? "Running" : campaign.status === "paused" ? "Paused" : "Draft"}</span>}</div>
           {campaign ? <><Link to="/linkedin" className="mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3"><span className="grid size-9 place-items-center rounded-full bg-muted"><Workflow className="size-4 text-muted-foreground" /></span><div className="min-w-0"><p className="truncate text-sm font-semibold">{campaign.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{leads.length} enrolled · {leads.length ? (100 * leads.filter(l => l.replied_at).length / leads.length).toFixed(1) : 0}% reply rate</p></div></Link><ol className="mt-5 divide-y divide-border/50">{steps.slice(0, 5).map((step, index) => { const Icon = stepLabels[step.a].icon; const day = 1 + steps.slice(0, index + 1).reduce((n, s) => n + s.d, 0); return <li key={index} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3"><span className="grid size-7 shrink-0 place-items-center rounded-md bg-accent text-primary"><Icon className="size-4" /></span><span className="min-w-0 text-xs">{index + 1}. {stepLabels[step.a].label}</span><span className="shrink-0 text-[10px] text-muted-foreground">Day {day}</span></li>; })}</ol>{!steps.length && <p className="py-8 text-xs text-muted-foreground">No sequence steps yet.</p>}</> : <div className="flex min-h-60 flex-col items-center justify-center gap-3 text-center"><Workflow className="size-8 text-muted-foreground/50" /><p className="text-sm text-muted-foreground">No campaigns yet</p><Button variant="outline" size="sm" onClick={() => setCreating(true)}><Plus />New campaign</Button></div>}
@@ -105,10 +109,6 @@ function Dashboard() {
         <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">
           <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">Inbox</h2><Button variant="link" size="sm" asChild className="h-auto p-0 text-xs"><Link to="/linkedin" search={{ tab: "inbox" }}>View all<ArrowUpRight /></Link></Button></div>
           <div className="mt-5 space-y-1">{data?.conversations.map(chat => { const contact = contacts.find(c => c.id === chat.contact_id); const name = chat.name || [contact?.first_name, contact?.last_name].filter(Boolean).join(" ") || "LinkedIn conversation"; return <Link key={chat.id} to="/linkedin" search={{ tab: "inbox" }} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-md py-3 transition-colors hover:bg-muted/50"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-primary">{name.split(" ").slice(0, 2).map(n => n[0]).join("")}</span><div className="min-w-0"><p className="truncate text-sm font-semibold">{name}</p><p className="mt-1 truncate text-xs capitalize text-muted-foreground">{chat.classification.replaceAll("_", " ")}</p><p className="mt-1 text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(chat.updated_at), { addSuffix: true })}</p></div></Link>; })}{!data?.conversations.length && <div className="flex min-h-60 flex-col items-center justify-center gap-3"><MessageSquare className="size-8 text-muted-foreground/50" /><p className="text-sm text-muted-foreground">No saved conversations yet</p><Button variant="outline" size="sm" asChild><Link to="/linkedin" search={{ tab: "inbox" }}>Open inbox<ArrowUpRight /></Link></Button></div>}</div>
-        </section>
-        <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">
-          <h2 className="text-sm font-semibold">Pipeline</h2>
-          <div className="mt-5 space-y-4">{pipeline.map((stage, i) => <Link to="/contacts" key={stage.label} className="block"><div className="flex items-center justify-between gap-2 text-xs"><span className="text-muted-foreground">{stage.label}</span><span className="tabular-nums">{stage.count}</span></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${i === 5 ? "bg-success" : i === 6 ? "bg-muted-foreground" : "bg-primary"}`} style={{ width: `${stage.count / max * 100}%` }} /></div></Link>)}</div>
         </section>
       </div>
       <div className="grid gap-6 border-t pt-6 md:grid-cols-[minmax(0,1fr)_auto]">
