@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/crm/PageHeader';
-import { getIntegrationStatus } from '@/lib/integrations.functions';
+import { getIntegrationStatus, unipileConnectStart } from '@/lib/integrations.functions';
+import { toast } from 'sonner';
 export const Route = createFileRoute('/_authenticated/integrations')({ head: () => ({ meta: [{ title: 'Integrations — RevoLogic' }, { name: 'description', content: 'Manage LinkedIn, email and WhatsApp providers and review additional integration requirements.' }, { property: 'og:title', content: 'Integrations — RevoLogic' }, { property: 'og:description', content: 'Your connected services and available provider setup.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Integrations });
 const SERVICES = [
   { name: 'LinkedIn automation', category: 'Outreach', icon: Linkedin, provider: 'unipile', detail: 'LinkedIn connection requests, profile visits, messages and a connected inbox. Just click Connect and sign in to LinkedIn — everything else is set up automatically.', requirements: 'Click Connect, sign in to your LinkedIn account, and you are ready. No API keys or extra setup needed.', uses: ['Automated outreach sequences', 'LinkedIn conversations', 'Account-specific sending limits'] },

@@ -97,7 +97,7 @@ function ConnectionsPage() {
   const status = useServerFn(getIntegrationStatus);
   const { data } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
   if (!data) return <p className="text-muted-foreground">Loading…</p>;
-  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config, up = data.unipile?.config;
+  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config;
 
   return (
     <div className="space-y-6">
