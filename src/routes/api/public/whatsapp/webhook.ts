@@ -2,6 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 
 type Status = { id: string; status: string; errors?: { title?: string }[] };
 type Msg = { from: string; text?: { body: string }; type: string };
+type WaBody = { entry?: { changes?: { value?: { metadata?: { phone_number_id?: string }; statuses?: Status[]; messages?: Msg[] } }[] }[] };
+
+type Admin = Awaited<ReturnType<typeof admin>>;
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+// Each workspace connects its own WhatsApp number; find the owning integration row.
+async function findWhatsappIntegration(db: Admin, phoneNumberId?: string) {
+  let q = db.from("integrations").select("config, secret_ciphertext").eq("provider", "whatsapp");
+  if (phoneNumberId) q = q.eq("config->>phone_number_id", phoneNumberId);
+  const { data } = await q.limit(phoneNumberId ? 1 : 50);
+  return data ?? [];
+}
 
 export const Route = createFileRoute("/api/public/whatsapp/webhook")({
   server: {
@@ -9,25 +24,31 @@ export const Route = createFileRoute("/api/public/whatsapp/webhook")({
       // Meta's one-time verification handshake.
       GET: async ({ request }) => {
         const u = new URL(request.url);
-        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-        const { data } = await db.from("integrations").select("config").eq("provider", "whatsapp").maybeSingle();
-        const expected = (data?.config as Record<string, string> | undefined)?.["verify_token"];
-        if (expected && u.searchParams.get("hub.mode") === "subscribe" && u.searchParams.get("hub.verify_token") === expected) {
+        const db = await admin();
+        const rows = await findWhatsappIntegration(db);
+        const token = u.searchParams.get("hub.verify_token");
+        const match = rows.find((r) => (r.config as Record<string, string>)["verify_token"] === token);
+        if (match && u.searchParams.get("hub.mode") === "subscribe") {
           return new Response(u.searchParams.get("hub.challenge") ?? "", { status: 200 });
         }
         return new Response("Forbidden", { status: 403 });
       },
       POST: async ({ request }) => {
         const raw = await request.text();
-        const p = await import("@/lib/providers.server");
-        const { hmacSha256Hex } = await import("@/lib/secure-box.server");
-        const wa = await p.loadIntegration<{ app_secret: string }>("whatsapp");
-        if (!wa) return new Response("Not configured", { status: 404 });
+        const { hmacSha256Hex, open } = await import("@/lib/secure-box.server");
+        const db = await admin();
+        const body = JSON.parse(raw) as WaBody;
+        const phoneNumberId = body.entry?.[0]?.changes?.[0]?.value?.metadata?.phone_number_id;
+        const rows = await findWhatsappIntegration(db, phoneNumberId);
+        if (!rows.length) return new Response("Not configured", { status: 404 });
         const sig = request.headers.get("x-hub-signature-256") ?? "";
-        if (sig !== `sha256=${await hmacSha256Hex(wa.secret.app_secret, raw)}`) return new Response("Bad signature", { status: 401 });
+        let verified = false;
+        for (const row of rows) {
+          const secret = await open<{ app_secret: string }>(row.secret_ciphertext!);
+          if (sig === `sha256=${await hmacSha256Hex(secret.app_secret, raw)}`) { verified = true; break; }
+        }
+        if (!verified) return new Response("Bad signature", { status: 401 });
 
-        const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-        const body = JSON.parse(raw) as { entry?: { changes?: { value?: { statuses?: Status[]; messages?: Msg[] } }[] }[] };
         const touched = new Set<string>();
         for (const e of body.entry ?? []) for (const ch of e.changes ?? []) {
           for (const s of ch.value?.statuses ?? []) {

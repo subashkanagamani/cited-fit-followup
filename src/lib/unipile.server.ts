@@ -1,5 +1,5 @@
 // Unipile LinkedIn automation (server only).
-import { loadIntegration } from "./providers.server";
+import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
 import { branchTarget, conditionMatches, DAY_MS, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "./linkedin-rules";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -35,21 +35,21 @@ async function ensurePlatformUnipile() {
   if (!rawDsn || !rawKey) return;
   const dsn = normalizeDsn(rawDsn), apiKey = rawKey.trim().replace(/^X-API-KEY:\s*/i, "");
   const db = await admin();
-  const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
+  const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").eq("workspace_id", PLATFORM_WORKSPACE_ID).maybeSingle();
   const cfg = (row?.config ?? {}) as Record<string, unknown>;
   if (row && cfg["dsn"] === dsn && cfg["platform"] === true) return;
   const { seal, randomToken } = await import("./secure-box.server");
   const token = randomToken(24);
   const ids = await registerWebhooks(dsn, apiKey, "https://logicbloom-builder.lovable.app/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
   await db.from("integrations").upsert({
-    provider: "unipile", config: { dsn, webhook_ids: ids, platform: true } as never,
+    provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true } as never,
     secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
   });
 }
 
 export async function loadUnipile() {
   await ensurePlatformUnipile();
-  const u = await loadIntegration<{ api_key: string }>("unipile");
+  const u = await loadIntegration<{ api_key: string }>("unipile", PLATFORM_WORKSPACE_ID);
   if (!u) return null;
   const dsn = u.config["dsn"];
   if (!dsn) throw new Error("LinkedIn automation server address is missing");
@@ -125,7 +125,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           if(target>t.step_order+1)await db.from('linkedin_tasks').update({status:'skipped',done_at:now.toISOString(),error:'Branch not selected'}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
           if(!matched){await skip('Condition not met');continue;}
           const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
-          const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact);
+          const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id);
           await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
           await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id});
           const {count:remaining}=await db.from('linkedin_tasks').select('id',{count:'exact',head:true}).eq('campaign_id',camp.id).eq('contact_id',contact.id).in('status',['pending','paused','failed']);if(!remaining)await db.from('linkedin_enrollments').update({status:enr.replied_at?'replied':'completed'}).eq('id',enr.id);continue;

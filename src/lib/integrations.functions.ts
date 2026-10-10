@@ -8,9 +8,12 @@ type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => Pro
 async function assertManager(context: Ctx) {
   const { data } = await context.supabase.rpc("is_manager", { _user_id: context.userId });
   if (!data) throw new Error("Only the workspace owner or an admin can change connections.");
-  // Provider credentials are still platform-wide; only platform operators may change them.
-  const { data: platform } = await context.supabase.rpc("is_platform_admin", {});
-  if (!platform) throw new Error("Email and WhatsApp sending are managed by the RevoLogic team for now.");
+}
+
+async function currentWorkspace(context: Ctx) {
+  const { data: ws } = await context.supabase.rpc("current_workspace_id", {});
+  if (!ws) throw new Error("No workspace");
+  return ws as string;
 }
 
 async function admin() {
@@ -19,7 +22,6 @@ async function admin() {
 }
 
 // Stable published address; providers must reach the live app for callbacks.
-const PUBLISHED = "https://logicbloom-builder.lovable.app";
 
 function origin() {
   const req = getRequest();
@@ -32,16 +34,17 @@ function origin() {
 // ---------------- Status ----------------
 export const getIntegrationStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const ws = await currentWorkspace(context as Ctx);
     const db = await admin();
-    const { data } = await db.from("integrations").select("provider, config, updated_at");
+    const { data } = await db.from("integrations").select("provider, config, updated_at").eq("workspace_id", ws);
     const base = origin();
     const byProvider = Object.fromEntries((data ?? []).map((r) => [r.provider, { config: r.config as Record<string, string>, updated_at: r.updated_at }]));
     return {
       ses: byProvider["ses"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
-      unipile: (byProvider["unipile"] || (await import("./unipile.server")).platformUnipileConfigured()) ? { config: {}, updated_at: null } : null,
+      unipile: (await import("./unipile.server")).platformUnipileConfigured() ? { config: {}, updated_at: null } : null,
       urls: {
         whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
         linkedinRedirect: `${base}/api/public/linkedin/callback`,
@@ -83,6 +86,8 @@ export const saveIntegration = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => SaveInput.parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context as Ctx);
+    if (data.provider === "unipile") throw new Error("LinkedIn automation is managed by the platform — no setup needed. Just connect a LinkedIn account.");
+    const ws = await currentWorkspace(context as Ctx);
     const { seal, randomToken } = await import("./secure-box.server");
     const p = await import("./providers.server");
     const db = await admin();
@@ -94,37 +99,21 @@ export const saveIntegration = createServerFn({ method: "POST" })
       config = { region: data.region, from_email: data.from_email, from_name: data.from_name, production: acct.production, daily_quota: acct.dailyQuota };
     } else if (data.provider === "whatsapp") {
       const phone = await p.waCheck(data.access_token, data.phone_number_id);
-      const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").maybeSingle();
+      const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
       secret = { access_token: data.access_token, app_secret: data.app_secret };
       config = {
         phone_number_id: data.phone_number_id, business_account_id: data.business_account_id,
         display_phone: phone.display_phone_number, verified_name: phone.verified_name,
         verify_token: (existing?.config as Record<string, string> | undefined)?.["verify_token"] ?? randomToken(16),
       };
-    } else if (data.provider === "unipile") {
-      const u = await import("./unipile.server");
-      const dsn = u.normalizeDsn(data.dsn);
-      data.api_key = data.api_key.trim().replace(/^X-API-KEY:\s*/i, "");
-      try {
-        await u.unipileCall(dsn, data.api_key, "/accounts?limit=1");
-      } catch (e) {
-        if (/401/.test((e as Error).message)) throw new Error("Unipile didn't accept this API key. In your Unipile dashboard open API Keys (Access Tokens), create a new key, and paste the whole value.");
-        throw e;
-      }
-      const { data: existing } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
-      const oldIds = ((existing?.config as Record<string, unknown> | undefined)?.["webhook_ids"] as string[] | undefined) ?? [];
-      const token = randomToken(24);
-      const ids = await u.registerWebhooks(dsn, data.api_key, `${PUBLISHED}/api/public/unipile/events`, token, oldIds);
-      secret = { api_key: data.api_key, webhook_token: token };
-      config = { dsn, webhook_ids: ids };
     } else {
       secret = { client_secret: data.client_secret };
       config = { client_id: data.client_id };
     }
     const { error } = await db.from("integrations").upsert({
-      provider: data.provider, config: config as never, secret_ciphertext: await seal(secret),
+      provider: data.provider, workspace_id: ws, config: config as never, secret_ciphertext: await seal(secret),
       updated_by: (context as Ctx).userId, updated_at: new Date().toISOString(),
-    });
+    }, { onConflict: "provider,workspace_id" });
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -134,17 +123,20 @@ export const removeIntegration = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ provider: z.enum(["ses", "whatsapp", "linkedin", "unipile"]) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context as Ctx);
+    if (data.provider === "unipile") throw new Error("LinkedIn automation is managed by the platform.");
+    const ws = await currentWorkspace(context as Ctx);
     const db = await admin();
-    await db.from("integrations").delete().eq("provider", data.provider);
+    await db.from("integrations").delete().eq("provider", data.provider).eq("workspace_id", ws);
     return { ok: true };
   });
 
 // ---------------- WhatsApp templates ----------------
 export const listWhatsappTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const ws = await currentWorkspace(context as Ctx);
     const p = await import("./providers.server");
-    const wa = await p.loadIntegration<{ access_token: string }>("whatsapp");
+    const wa = await p.loadIntegration<{ access_token: string }>("whatsapp", ws);
     if (!wa) return [];
     return p.waTemplates(wa.secret.access_token, wa.config["business_account_id"]!);
   });
@@ -167,7 +159,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     if (error || !campRow) throw new Error("Campaign not found");
     const p = await import("./providers.server");
     const db = await admin();
-    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp");
+    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp", camp.workspace_id);
     if (!integ) throw new Error(data.channel === "email" ? "Connect Amazon SES in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
     if (data.channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
 
@@ -234,7 +226,8 @@ export const linkedinStart = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const p = await import("./providers.server");
     const { randomToken } = await import("./secure-box.server");
-    const li = await p.loadIntegration("linkedin");
+    const ws = await currentWorkspace(context as Ctx);
+    const li = await p.loadIntegration("linkedin", ws);
     if (!li) throw new Error("An owner or admin needs to add the LinkedIn app details in Settings → Connections first.");
     const state = randomToken(24);
     const redirect = `${origin()}/api/public/linkedin/callback`;

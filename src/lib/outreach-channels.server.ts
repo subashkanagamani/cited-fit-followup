@@ -1,15 +1,15 @@
 import {loadIntegration,sesClient,sesSend,waSendTemplate,waTemplates} from './providers.server';
 import {personalizeMessage} from './linkedin-rules';
-export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>){
+export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>,workspaceId:string){
  if(action==='send_email'){
   if(!contact['email_opt_in']||typeof contact['email']!=='string'||!contact['email'])throw new Error('Contact has no email consent or address');
-  const config=await loadIntegration<{access_key_id:string;secret_access_key:string}>('ses');if(!config)throw new Error('Connect Amazon SES before running email steps');const region=config.config['region'],from=config.config['from_email'];if(!region||!from)throw new Error('Set the SES region and verified sender');
+  const config=await loadIntegration<{access_key_id:string;secret_access_key:string}>('ses',workspaceId);if(!config)throw new Error('Connect Amazon SES before running email steps');const region=config.config['region'],from=config.config['from_email'];if(!region||!from)throw new Error('Set the SES region and verified sender');
   const lines=personalizeMessage(raw,contact).split('\n');const subject=lines.shift()?.trim();if(!subject||!lines.join('\n').trim())throw new Error('Email requires a subject on the first line and a body below');
   const html=lines.join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\n','<br>');return sesSend(sesClient(config.secret,region),region,from,contact['email'],subject,html);
  }
  if(action==='send_whatsapp'){
   if(!contact['whatsapp_opt_in']||typeof contact['mobile']!=='string'||!contact['mobile'])throw new Error('Contact has no WhatsApp consent or mobile number');
-  const config=await loadIntegration('whatsapp');const token=config?.secret['access_token'],phone=config?.config['phone_number_id'],waba=config?.config['business_account_id'];if(!token||!phone||!waba)throw new Error('Connect WhatsApp Business with a template account');
+  const config=await loadIntegration('whatsapp',workspaceId);const token=config?.secret['access_token'],phone=config?.config['phone_number_id'],waba=config?.config['business_account_id'];if(!token||!phone||!waba)throw new Error('Connect WhatsApp Business with a template account');
   const lines=raw.split('\n');const [name,language]=String(lines.shift()??'').trim().split('|');if(!name||!language)throw new Error('Use template_name|language on the first line');const templates=await waTemplates(token,waba);const t=templates.find(t=>t.name===name&&t.language===language&&t.status==='APPROVED');if(!t)throw new Error('Choose an approved WhatsApp template');
   const params=lines.filter(Boolean).map(p=>personalizeMessage(p,contact));const required=new Set([...t.body.matchAll(/\{\{(\d+)\}\}/g)].map(m=>m[1])).size;if(params.length!==required)throw new Error(`Template needs ${required} parameter lines`);
   return waSendTemplate(token,phone,contact['mobile'].replace(/\D/g,''),name,language,params);

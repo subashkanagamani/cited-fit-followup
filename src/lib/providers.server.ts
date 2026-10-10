@@ -8,9 +8,12 @@ async function admin() {
   return supabaseAdmin;
 }
 
-export async function loadIntegration<S = Record<string, string>>(provider: string) {
+// Platform-managed providers (unipile, runner) live on the legacy workspace.
+export const PLATFORM_WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
+
+export async function loadIntegration<S = Record<string, string>>(provider: string, workspaceId: string) {
   const db = await admin();
-  const { data } = await db.from("integrations").select("*").eq("provider", provider).maybeSingle();
+  const { data } = await db.from("integrations").select("*").eq("provider", provider).eq("workspace_id", workspaceId).maybeSingle();
   if (!data || !data.secret_ciphertext) return null;
   return { config: data.config as Record<string, string>, secret: await open<S>(data.secret_ciphertext) };
 }
