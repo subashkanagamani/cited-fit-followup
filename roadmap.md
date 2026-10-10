@@ -16,6 +16,7 @@
 - [x] Replace the dashboard with outreach metrics, campaign steps, saved inbox summaries and pipeline using real workspace data; verified signed-in campaign wizard, inbox navigation, and layouts at 1280px, 889px and 390px with no page errors.
 
 # Full outreach expansion
+- [ ] Rebuild the sequence canvas with connected Yes/No paths, branch-specific additions, safe target editing, dragging and library-managed zoom; verify draft save/readback.
 - [x] Add lead-operation screens for exclusions, scoring, duplicate review/merge, privacy requests, saved searches and profile enrichment.
 - [x] Add campaign branches, reusable templates, active enrollment, experiments, approvals and outcomes.
 - [x] Add inbox participant identity, labels, assignment, reminders, reviewed AI suggestions and classification.
