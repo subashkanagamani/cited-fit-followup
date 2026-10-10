@@ -74,7 +74,7 @@ export const refreshLinkedinAccount = createServerFn({ method: "POST" })
     if (!account) throw new Error("Account not found");
     const { loadUnipile } = await import("./unipile.server");
     const up = await loadUnipile();
-    if (!up) throw new Error("Unipile is not connected");
+    if (!up) throw new Error("LinkedIn automation is not enabled yet");
     const result = await up.call(`/accounts/${encodeURIComponent(account.unipile_account_id)}`);
     const sources = (result["sources"] ?? []) as { status?: string }[];
     const healthy = sources.length > 0 && sources.every((source) => source.status === "OK");
