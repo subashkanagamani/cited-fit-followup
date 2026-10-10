@@ -6,6 +6,7 @@
 - [x] Add daily reports, comparisons, outcomes, CSV export and deal campaign attribution.
 - [x] Add invitation management, engagement and attachment controls, plus consent-checked email/approved WhatsApp template steps.
 - [x] Verify authenticated new screens, real inbox history and AI classification; save/reopen/delete a campaign draft; seven focused tests pass and latest preview build is OK.
+- [x] Live test to approved profile: profile view succeeded; connection request already pending.
 - [ ] Live delivery, branching execution, acceptance/reply events, engagement, attachments and multichannel delivery: require an explicitly approved test recipient and configured eligible provider accounts; no outreach was sent during verification.
 - [ ] External CRM synchronization and meeting-event tracking: require chosen services, authorized connections and real field/event mappings.
 - [ ] Recurring imports and scheduled email reports: require discovery budget, frequency, delivery schedule and configured verified sender; settings alone do not activate these jobs.
