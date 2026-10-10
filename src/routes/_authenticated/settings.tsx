@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Linkedin, Mail, MessageCircle, Plug } from 'lucide-react';
+import { Linkedin, Mail, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,11 +15,12 @@ import { OutreachSettings } from '@/components/crm/OutreachOperations';
 import { getIntegrationStatus, listUnipileAccounts, unipileConnectStart } from '@/lib/integrations.functions';
 import { useSession } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { SaasBilling } from '@/components/crm/SaasBilling';
 
 export const Route = createFileRoute('/_authenticated/settings')({ validateSearch: z.object({ tab: z.enum(['accounts', 'workspace', 'profile', 'billing', 'templates', 'custom-fields', 'preferences']).optional() }), head: () => ({ meta: [{ title: 'Settings — RevoLogic' }, { name: 'description', content: 'Manage your connected accounts, workspace, profile and templates.' }, { property: 'og:title', content: 'Settings — RevoLogic' }, { property: 'og:description', content: 'Workspace and account settings for your sales team.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Settings });
 function Settings() {
   const { tab } = Route.useSearch(); const navigate = Route.useNavigate();
-  return <div className="space-y-6"><PageHeader title="Settings" /><Tabs value={tab ?? 'accounts'} onValueChange={v => navigate({ search: { tab: v as 'accounts' } })} className="space-y-6"><TabsList className="h-auto flex-wrap justify-start">{['accounts', 'workspace', 'profile', 'billing', 'templates', 'custom-fields', 'preferences'].map(t => <TabsTrigger key={t} value={t} className="capitalize">{t.replace('-', ' ')}</TabsTrigger>)}</TabsList><TabsContent value="accounts"><AccountSettings /></TabsContent><TabsContent value="workspace"><div className="max-w-xl"><WorkspaceForm /></div></TabsContent><TabsContent value="profile"><ProfileSettings /></TabsContent><TabsContent value="billing"><section className="space-y-4 border-t py-6"><h2 className="text-base font-semibold">Provider billing</h2><p className="text-sm text-muted-foreground">RevoLogic has no paid plans or trial configured. LinkedIn automation is billed by Unipile; email and WhatsApp usage is billed by your connected providers.</p><Button asChild variant="outline"><Link to="/connections">Manage providers<Plug /></Link></Button></section></TabsContent><TabsContent value="templates"><EntityPage table="outreach_templates" /></TabsContent><TabsContent value="custom-fields"><EntityPage table="custom_fields" /></TabsContent><TabsContent value="preferences"><OutreachSettings /></TabsContent></Tabs></div>;
+  return <div className="space-y-6"><PageHeader title="Settings" /><Tabs value={tab ?? 'accounts'} onValueChange={v => navigate({ search: { tab: v as 'accounts' } })} className="space-y-6"><TabsList className="h-auto flex-wrap justify-start">{['accounts', 'workspace', 'profile', 'billing', 'templates', 'custom-fields', 'preferences'].map(t => <TabsTrigger key={t} value={t} className="capitalize">{t.replace('-', ' ')}</TabsTrigger>)}</TabsList><TabsContent value="accounts"><AccountSettings /></TabsContent><TabsContent value="workspace"><div className="max-w-xl"><WorkspaceForm /></div></TabsContent><TabsContent value="profile"><ProfileSettings /></TabsContent><TabsContent value="billing"><SaasBilling /></TabsContent><TabsContent value="templates"><EntityPage table="outreach_templates" /></TabsContent><TabsContent value="custom-fields"><EntityPage table="custom_fields" /></TabsContent><TabsContent value="preferences"><OutreachSettings /></TabsContent></Tabs></div>;
 }
 function AccountSettings() {
   const status = useServerFn(getIntegrationStatus); const list = useServerFn(listUnipileAccounts); const connect = useServerFn(unipileConnectStart);

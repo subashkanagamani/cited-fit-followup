@@ -11,7 +11,7 @@
 
 ## CRM architecture
 - Every CRM table is described once in `src/lib/crm-config.ts` and rendered by the shared table/form components in `src/components/crm/`; add a table there instead of building a one-off page, so screens stay consistent.
-- All signed-in teammates share the same workspace data; deletes are limited to the record creator or owner/admin roles, enforced in the database.
+- RevoLogic targets multi-tenant SaaS: workspace membership is the tenant boundary and roles must be workspace-scoped; legacy CRM data remains one shared workspace until all policies, RPCs, providers and jobs are migrated, so never enable customer workspace creation prematurely.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials (email, WhatsApp, LinkedIn) are entered in-app on the Connections page, encrypted server-side, and stored in tables only the server can read; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
@@ -29,3 +29,6 @@
 - The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.
 - Workspace onboarding and settings share a persisted workspace form; manager authorization is checked server-side, and discovery/campaign defaults read the same settings.
 - Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
+- SaaS billing lives in a separate membership-scoped control plane (`saas_*` tables), with authenticated read-only access and service-only writes; this prevents customers from granting themselves subscriptions, seats or credits.
+- Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
+- No tenant activation or new-workspace creation endpoint may be exposed until the isolation acceptance gates in SAAS_ARCHITECTURE.md pass; billing groundwork does not make legacy CRM multi-tenant.
