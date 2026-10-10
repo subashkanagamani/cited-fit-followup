@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Handle, Position, applyNodeChanges, useReactFlow, type Node, type Edge, type NodeProps, type NodeChange } from "@xyflow/react";
 import dagre from "@dagrejs/dagre";
-import { Clock, Flag, GitBranch, GripVertical, Maximize2, Plus, Trash2, ZoomIn, ZoomOut, X } from "lucide-react";
+import { Ban, Clock, Eye, GitBranch, Linkedin, Mail, Maximize2, MessageCircle, MessageSquare, MinusCircle, Plus, Trash2, UserPlus, ZoomIn, ZoomOut, X, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,23 +11,31 @@ import { cn } from "@/lib/utils";
 import { insertSequenceStep, nextTarget, reachableSequenceSteps, removeSequenceStep, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
 
 const labels: Record<SequenceAction, string> = { view_profile: "View profile", send_invitation: "Connection request with note", send_invitation_plain: "Connection request", send_message: "LinkedIn message", withdraw_invitation: "Withdraw request", send_email: "Email", send_whatsapp: "WhatsApp template" };
+const icons: Record<SequenceAction, typeof Eye> = { view_profile: Eye, send_invitation: Linkedin, send_invitation_plain: UserPlus, send_message: MessageCircle, withdraw_invitation: Ban, send_email: Mail, send_whatsapp: MessageSquare };
+const branchLabels: Record<string, { yes: string; no: string }> = { connected: { yes: "Accepted", no: "Still not accepted" }, not_connected: { yes: "Still not accepted", no: "Accepted" }, no_reply: { yes: "No reply", no: "Replied" }, replied: { yes: "Replied", no: "No reply" } };
+const delayLabel = (d?: number) => d === undefined ? null : d === 0 ? "No delay" : `${d} ${d === 1 ? "day" : "days"}`;
 const conditions = { always: "Always run", connected: "Connection accepted?", not_connected: "Connection not accepted?", no_reply: "No reply received?", replied: "Reply received?" };
-type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "start" | "add"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no"; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean };
+type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "start" | "add"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no"; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean; action?: SequenceAction; delay?: number; branchText?: string; ab?: boolean };
 type FlowNode = Node<FlowData>;
 
 function AddNodeMenu({ data }: { data: FlowData }) {
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="nodrag nopan size-10 rounded-full border-primary text-primary shadow-soft" disabled={data.readOnly} aria-label={data.title} title={data.title}><Plus className="size-5" /></Button></DropdownMenuTrigger><DropdownMenuContent className="max-h-80 overflow-y-auto" align="center"><DropdownMenuLabel>Actions</DropdownMenuLabel>{Object.entries(labels).map(([value, label]) => <DropdownMenuItem key={value} onSelect={() => data.add?.(value, data.source ?? null, data.branch ?? "yes")}>{label}</DropdownMenuItem>)}<DropdownMenuSeparator /><DropdownMenuLabel>Conditions</DropdownMenuLabel>{Object.entries(conditions).filter(([key]) => key !== "always").map(([value,label]) => <DropdownMenuItem key={value} onSelect={() => data.add?.(`condition:${value}`, data.source ?? null, data.branch ?? "yes")}><GitBranch className="size-4" />{label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="nodrag nopan size-7 rounded-full border-primary/60 text-primary" disabled={data.readOnly} aria-label={data.title} title={data.title}><Plus className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent className="max-h-80 overflow-y-auto" align="center"><DropdownMenuLabel>Actions</DropdownMenuLabel>{Object.entries(labels).map(([value, label]) => <DropdownMenuItem key={value} onSelect={() => data.add?.(value, data.source ?? null, data.branch ?? "yes")}>{label}</DropdownMenuItem>)}<DropdownMenuSeparator /><DropdownMenuLabel>Conditions</DropdownMenuLabel>{Object.entries(conditions).filter(([key]) => key !== "always").map(([value,label]) => <DropdownMenuItem key={value} onSelect={() => data.add?.(`condition:${value}`, data.source ?? null, data.branch ?? "yes")}><GitBranch className="size-4" />{label}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
 }
 
 function TreeNode({ data, selected }: NodeProps<FlowNode>) {
-  if (data.kind === "add") return <div className="flex w-[260px] flex-col items-center gap-2" onClick={event => event.stopPropagation()}><Handle type="target" position={Position.Top} isConnectable={false} />{data.branch && <span className={cn("text-sm font-semibold", data.branch === "yes" ? "text-success" : "text-destructive")}>{data.branch === "yes" ? "Yes" : "No"}</span>}<AddNodeMenu data={data} /><Handle type="source" position={Position.Bottom} isConnectable={false} /></div>;
-  return <div className={cn("sequence-node w-[260px] rounded-lg border bg-card px-4 py-3 shadow-soft", selected && "ring-2 ring-primary", data.warning && "border-warning", data.kind === "condition" && "border-primary/50 bg-accent")}>
+  if (data.kind === "add") return <div className="flex w-[260px] flex-col items-center gap-1.5" onClick={event => event.stopPropagation()}><Handle type="target" position={Position.Top} isConnectable={false} />
+    {data.branchText && <span className={cn("text-xs font-medium", data.branch === "no" ? "text-destructive" : "text-success")}>{data.branchText}</span>}
+    {delayLabel(data.delay) && <span className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-medium text-primary"><Clock className="size-3" />{delayLabel(data.delay)}</span>}
+    <AddNodeMenu data={data} /><Handle type="source" position={Position.Bottom} isConnectable={false} /></div>;
+  const Icon = data.kind === "action" && data.action ? icons[data.action] : data.kind === "condition" ? GitBranch : data.kind === "end" ? MinusCircle : Plus;
+  return <div className={cn("sequence-node relative w-[260px] rounded-lg border bg-card px-3 py-2.5 shadow-soft", selected && "ring-2 ring-primary", data.warning && "border-warning", data.kind === "condition" && "border-dashed border-primary/50")}>
     {data.kind !== "start" && <Handle type="target" position={Position.Top} isConnectable={false} />}
-    <div className="flex items-center gap-2 text-sm font-medium">
-      {data.kind === "condition" ? <GitBranch className="size-4 shrink-0 text-primary" /> : data.kind === "end" ? <Flag className="size-4 shrink-0 text-muted-foreground" /> : data.kind === "start" ? <Plus className="size-4 shrink-0 text-primary" /> : <span className="text-xs text-primary">{(data.index ?? 0) + 1}.</span>}
-      <span className="min-w-0 flex-1 break-words">{data.title}</span>{data.kind !== "end" && <GripVertical className="size-4 shrink-0 text-muted-foreground" />}
+    <div className="flex items-center gap-3 text-sm font-medium">
+      <span className={cn("grid size-7 shrink-0 place-items-center rounded-full", data.kind === "end" ? "bg-muted-foreground text-background" : data.kind === "action" && data.action !== "view_profile" && data.action !== "withdraw_invitation" ? "bg-primary text-primary-foreground" : "border text-foreground")}><Icon className="size-3.5" /></span>
+      <span className="min-w-0 flex-1 break-words">{data.title}</span>
     </div>
-    {data.subtitle && <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{data.subtitle}</p>}
+    {data.subtitle && <p className="mt-1.5 line-clamp-1 pl-10 text-xs text-muted-foreground">{data.subtitle}</p>}
+    {data.ab && <span className="absolute -bottom-3 right-2 flex items-center gap-1 rounded border bg-card px-1.5 py-0.5 text-[10px] text-muted-foreground"><FlaskConical className="size-3" />A/B test</span>}
     {data.kind === "condition" ? <><Handle id="yes" type="source" position={Position.Bottom} className="sequence-yes-handle" isConnectable={false} /><Handle id="no" type="source" position={Position.Bottom} className="sequence-no-handle" isConnectable={false} /></> : data.kind !== "end" && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
   </div>;
 }
@@ -41,28 +49,32 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   const edge = (source: string, target: string, branch?: "yes" | "no", label?: string) => edges.push({ id: `${source}-${branch ?? "next"}-${target}`, source, target, ...(branch ? { sourceHandle: branch } : {}), type: "smoothstep", ...(label ? { label } : {}), className: branch ? `sequence-edge-${branch}` : "sequence-edge-next" });
   const destination = (source: string, target: number, branch?: "yes" | "no", index: number | null = null) => {
     const id = `add-${source}-${branch ?? "next"}`;
-    nodes.push({ id, type: "sequence", draggable: false, position: { x: 0, y: 0 }, data: { title: branch ? `Add ${branch === "yes" ? "Yes" : "No"} step after ${index === null ? "start" : index + 1}` : `Add step after ${index === null ? "start" : index + 1}`, kind: "add", source: index, ...(branch ? { branch } : {}), add, readOnly } });
+    const cond = index === null ? undefined : steps[index]?.condition;
+    const branchText = branch && cond ? branchLabels[cond]?.[branch] : undefined;
+    const targetStep = steps[target - 1];
+    const delay = targetStep && !targetStep.conditionOnly && !(targetStep.condition && targetStep.condition !== "always") ? targetStep.d : undefined;
+    nodes.push({ id, type: "sequence", draggable: false, position: { x: 0, y: 0 }, data: { ...(branchText ? { branchText } : {}), ...(delay !== undefined ? { delay } : {}), title: branch ? `Add ${branch === "yes" ? "Yes" : "No"} step after ${index === null ? "start" : index + 1}` : `Add step after ${index === null ? "start" : index + 1}`, kind: "add", source: index, ...(branch ? { branch } : {}), add, readOnly } });
     edge(source, id, branch);
     if (target <= steps.length) edge(id, entry(target));
-    else { const end = `end-${source}-${branch ?? "next"}`; nodes.push({ id: end, type: "sequence", position: { x: 0, y: 0 }, data: { title: "End sequence", kind: "end" } }); edge(id, end); }
+    else { const end = `end-${source}-${branch ?? "next"}`; nodes.push({ id: end, type: "sequence", position: { x: 0, y: 0 }, data: { title: "End of sequence", kind: "end" } }); edge(id, end); }
   };
   steps.forEach((step, i) => {
     const conditional = step.condition && step.condition !== "always";
-    if (!step.conditionOnly) nodes.push({ id: `step-${i}`, type: "sequence", position: { x: 0, y: 0 }, data: { index: i, kind: "action", title: labels[step.a], warning: !reachable.has(i), subtitle: `${step.d} ${step.d === 1 ? "day" : "days"} delay${step.m ? ` · ${step.m}` : ""}` } });
+    if (!step.conditionOnly) nodes.push({ id: `step-${i}`, type: "sequence", position: { x: 0, y: 0 }, data: { index: i, kind: "action", action: step.a, title: labels[step.a], warning: !reachable.has(i), ab: !!step.b, ...(step.m ? { subtitle: step.m } : {}) } });
     if (conditional) {
-      nodes.push({ id: `condition-${i}`, type: "sequence", position: { x: 0, y: 0 }, data: { index: i, title: conditions[step.condition ?? "always"], kind: "condition", subtitle: `Check after ${step.d} ${step.d === 1 ? "day" : "days"}` } });
+      nodes.push({ id: `condition-${i}`, type: "sequence", position: { x: 0, y: 0 }, data: { index: i, title: `If ${(conditions[step.condition ?? "always"]).replace("?", "").toLowerCase()}`, kind: "condition", subtitle: step.d ? `Wait up to ${step.d} ${step.d === 1 ? "day" : "days"}` : "Check right away" } });
       if (step.conditionOnly) destination(`condition-${i}`, nextTarget(steps, i, "yes"), "yes", i);
-      else edge(`condition-${i}`, `step-${i}`, "yes", "Yes");
+      else edge(`condition-${i}`, `step-${i}`, "yes", branchLabels[step.condition ?? ""]?.yes ?? "Yes");
       destination(`condition-${i}`, nextTarget(steps, i, "no"), "no", i);
     }
     if (!step.conditionOnly) destination(`step-${i}`, nextTarget(steps, i, "yes"), undefined, i);
   });
   if (steps.length) edge("start", entry(1)); else destination("start", 1);
-  const graph = new dagre.graphlib.Graph().setGraph({ rankdir: "TB", nodesep: 60, ranksep: 30, marginx: 30, marginy: 30 }).setDefaultEdgeLabel(() => ({}));
-  nodes.forEach(node => graph.setNode(node.id, { width: 260, height: node.data.kind === "add" ? 65 : node.data.kind === "end" ? 55 : 90 }));
+  const graph = new dagre.graphlib.Graph().setGraph({ rankdir: "TB", nodesep: 80, ranksep: 28, marginx: 30, marginy: 30 }).setDefaultEdgeLabel(() => ({}));
+  nodes.forEach(node => graph.setNode(node.id, { width: 260, height: node.data.kind === "add" ? 95 : node.data.kind === "end" ? 50 : 70 }));
   edges.forEach(e => graph.setEdge(e.source, e.target));
   dagre.layout(graph);
-  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } : { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } }; }), edges };
+  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - 35 } : { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 47 : 35) } }; }), edges };
 }
 
 export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {

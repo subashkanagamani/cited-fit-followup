@@ -152,6 +152,9 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           const { error } = await db.from("contacts").update({ linkedin_provider_id: providerId || null, linkedin_public_id: String(profile["public_identifier"] ?? slug), ...(linkedin_status ? { linkedin_status } : {}) }).eq("id", contact.id);
           if (error) throw new Error(error.message);
         };
+        const filters=(camp.lead_filters??{}) as Record<string,boolean>;
+        const filterReason=leadFilterReason(filters,profile);
+        if(filterReason){await skip(`Lead filtered: ${filterReason}`);await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:`Lead filtered: ${filterReason}`}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).in("status",["pending","paused"]);await db.from("linkedin_enrollments").update({status:"stopped"}).eq("id",enr.id);continue;}
         if (connected) {
           await setLi(contact.linkedin_status === "replied" ? undefined : "connected");
           if (!enr.connected_at) await db.from("linkedin_enrollments").update({ connected_at: now.toISOString(), status: enr.replied_at ? "replied" : "connected" }).eq("id", enr.id);
@@ -309,4 +312,15 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
     return "ok";
   }
   return "ignored";
+}
+
+// Only exclude when LinkedIn actually reports the attribute; unknown values never filter a lead.
+export function leadFilterReason(filters: Record<string, boolean>, profile: Record<string, unknown>): string | null {
+  if (filters["open_profile"] && profile["is_open_profile"] === false) return "no open profile";
+  const picture = profile["profile_picture_url"] ?? profile["profile_picture_url_large"];
+  if (filters["no_photo"] && "profile_picture_url" in profile && !picture) return "no profile photo";
+  const connections = Number(profile["connections_count"] ?? NaN);
+  if (filters["min_connections"] && Number.isFinite(connections) && connections < 500) return "fewer than 500 connections";
+  if (filters["free_account"] && profile["is_premium"] === false) return "free LinkedIn account";
+  return null;
 }
