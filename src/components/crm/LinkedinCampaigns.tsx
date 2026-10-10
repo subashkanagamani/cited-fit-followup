@@ -112,7 +112,7 @@ export function LinkedinCampaigns() {
     refresh();
   };
   const duplicate = async (c: any) => {
-    const { data, error } = await supabase.from("linkedin_campaigns").insert({ name: `${c.name} (copy)`, list_id: c.list_id, steps: c.steps, message: c.message, automated: c.automated, timezone: c.timezone, work_days: c.work_days, start_hour: c.start_hour, end_hour: c.end_hour, stop_on_reply: c.stop_on_reply, skip_duplicates: c.skip_duplicates, status: "draft" }).select().single();
+    const { data, error } = await supabase.from("linkedin_campaigns").insert({ name: `${c.name} (copy)`, list_id: c.list_id, steps: c.steps, message: c.message, automated: c.automated, timezone: c.timezone, work_days: c.work_days, start_hour: c.start_hour, end_hour: c.end_hour, stop_on_reply: c.stop_on_reply, skip_duplicates: c.skip_duplicates, lead_filters: c.lead_filters, status: "draft" }).select().single();
     if (error) toast.error(error.message); else { setEditing(data); refresh(); }
   };
   const remove = async (c: any) => {
@@ -203,6 +203,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const [tab, setTab] = useState(0);
   const [listId, setListId] = useState<string>(campaign?.list_id ?? "");
   const [skipDupes, setSkipDupes] = useState(campaign?.skip_duplicates ?? true);
+  const [filters, setFilters] = useState<Record<string, boolean>>({ team_duplicates: true, ...(campaign?.lead_filters ?? {}) });
   const [senderId, setSenderId] = useState(campaign?.sender_account_id ?? "");
   const [timezone, setTimezone] = useState(campaign?.timezone ?? workspace?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [days, setDays] = useState<number[]>(campaign?.work_days ?? [1, 2, 3, 4, 5]);
@@ -219,8 +220,10 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const [goal,setGoal]=useState(campaign?.goal ?? (workspace?.goal === 'Book sales meetings' ? 'booked' : 'reply'));
 
   const list = lists.find((l) => l.id === listId);
-  const inOther = new Set(enrollments.filter((e) => e.campaign_id !== campaign?.id).map((e) => e.contact_id));
-  const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !skipDupes || !inOther.has(id));
+  const others = enrollments.filter((e) => e.campaign_id !== campaign?.id);
+  const inMine = new Set(others.filter((e) => e.owner_id === user?.id).map((e) => e.contact_id));
+  const inTeam = new Set(others.map((e) => e.contact_id));
+  const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !(skipDupes && inMine.has(id)) && !(filters.team_duplicates && inTeam.has(id)));
 
   const save = async (launch: boolean) => {
     if (!user) return void toast.error("Sign in again to save this campaign");
@@ -236,7 +239,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
     if (launch && automated && (!sender || sender.paused || sender.status !== "ok")) return void toast.error("Choose your own active LinkedIn account.");
     setBusy(true);
     try {
-      const payload = { name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, sender_account_id:automated&&sender?sender.id:null,requires_approval:approval,experiment_enabled:experiment,goal,scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
+      const payload = { name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, lead_filters: filters, sender_account_id:automated&&sender?sender.id:null,requires_approval:approval,experiment_enabled:experiment,goal,scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
       let id = campaign?.id;
       if (id) {
         const { error } = await supabase.rpc("update_linkedin_sequence", { _campaign: id, _steps: steps.map((s) => JSON.stringify(s)) });
@@ -290,10 +293,24 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                 </div>
               )}
               {list && !launched && (
-                <div className="space-y-3 rounded-lg border p-4">
-                  <p className="text-sm font-medium">Do not add a lead to the campaign if:</p>
-                  <label className="flex items-center gap-2 text-sm"><Checkbox checked={skipDupes} onCheckedChange={(v) => setSkipDupes(!!v)} />Same lead is already in another campaign (recommended)</label>
-                  <p className="text-sm text-muted-foreground">{leadIds.length} of {list.contact_ids?.length ?? 0} leads will be added.</p>
+                <div className="space-y-4 rounded-lg border p-5">
+                  <h4 className="text-base font-semibold">Choose lead filtering rules for this lead list</h4>
+                  <p className="text-sm text-muted-foreground">Do not add a lead to the campaign if:</p>
+                  {([
+                    ["mine", "Same leads found in other campaigns", "(recommended)", ""],
+                    ["team_duplicates", "Same leads found across all teams in your team members' campaigns", "(recommended)", ""],
+                    ["open_profile", "Does not have an open profile", "", "Open profiles accept messages from anyone, even without a connection. Checked when the lead's profile is visited."],
+                    ["no_photo", "No photo on lead's profile", "", ""],
+                    ["min_connections", "Less than 500 connections", "", ""],
+                    ["free_account", "Has a free LinkedIn account", "", "Leads without LinkedIn Premium are excluded."],
+                  ] as const).map(([key, label, hint, info]) => (
+                    <label key={key} className="flex items-center gap-3 text-sm">
+                      <Checkbox className="size-5" checked={key === "mine" ? skipDupes : !!filters[key]} onCheckedChange={(v) => key === "mine" ? setSkipDupes(!!v) : setFilters({ ...filters, [key]: !!v })} />
+                      <span>{label} {hint && <span className="text-xs text-muted-foreground">{hint}</span>}</span>
+                      {info && <span title={info} className="grid size-5 place-items-center rounded-full border text-[10px] font-semibold text-muted-foreground">i</span>}
+                    </label>
+                  ))}
+                  <p className="text-sm text-muted-foreground">{leadIds.length} of {list.contact_ids?.length ?? 0} leads will be added. Profile rules (open profile, photo, connections, account type) are checked when each lead's profile is visited; leads that don't match are skipped.</p>
                 </div>
               )}
             </div>
