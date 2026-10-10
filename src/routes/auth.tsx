@@ -45,8 +45,9 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) toast.error(error.message);
     } else {
+      const inviteToken = target.match(/^\/invite\/([a-f0-9]+)$/)?.[1];
       const { data, error } = await supabase.auth.signUp({
-        email, password, options: { data: { full_name: name }, emailRedirectTo: `${window.location.origin}${target}` },
+        email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: `${window.location.origin}${inviteToken ? "/dashboard" : target}` },
       });
       if (error) toast.error(error.message);
       else if (!data.session) toast.success("Check your email to confirm your account.");

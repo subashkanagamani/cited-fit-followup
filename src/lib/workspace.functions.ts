@@ -9,8 +9,11 @@ export const saveWorkspace = createServerFn({ method: 'POST' }).middleware([requ
     if (roleError) throw roleError;
     if (!manager) throw new Error('Only the workspace owner or an admin can change workspace details');
     try { new Intl.DateTimeFormat('en', { timeZone: data.timezone }).format(); } catch { throw new Error('Choose a valid timezone'); }
+    const { data: ws } = await context.supabase.rpc('current_workspace_id');
+    if (!ws) throw new Error('No workspace');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { error } = await supabaseAdmin.from('outreach_settings').upsert({ ...data, id: 'workspace', updated_by: context.userId });
+    const { error } = await supabaseAdmin.from('outreach_settings').upsert({ ...data, workspace_id: ws as string, updated_by: context.userId }, { onConflict: 'workspace_id' });
+    if (data.company_name) await supabaseAdmin.from('saas_workspaces').update({ name: data.company_name }).eq('id', ws as string);
     if (error) throw error;
     return { ok: true };
   });

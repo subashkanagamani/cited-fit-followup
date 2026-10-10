@@ -19,9 +19,10 @@ export function useMyRole(userId?: string) {
     queryKey: ["my-role", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId!);
-      const roles = (data ?? []).map((r) => r.role);
-      return roles.includes("owner") ? "owner" : roles.includes("admin") ? "admin" : "employee";
+      const { data: ws } = await supabase.rpc("current_workspace_id");
+      if (!ws) return "employee";
+      const { data } = await supabase.from("saas_workspace_members").select("role").eq("user_id", userId!).eq("workspace_id", ws).maybeSingle();
+      return data?.role === "owner" ? "owner" : data?.role === "admin" ? "admin" : "employee";
     },
   });
 }

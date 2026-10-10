@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 export function useWorkspace() {
   return useQuery({ queryKey: ['outreach-settings'], queryFn: async () => {
-    const { data, error } = await supabase.from('outreach_settings').select('*').eq('id', 'workspace').maybeSingle();
+    const { data, error } = await supabase.from('outreach_settings').select('*').maybeSingle();
     if (error) throw error;
     return data;
   } });
