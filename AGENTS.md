@@ -10,6 +10,8 @@
 <!-- LOVABLE:END -->
 
 ## CRM architecture
+- Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
+- Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
 - Every CRM table is described once in `src/lib/crm-config.ts` and rendered by the shared table/form components in `src/components/crm/`; add a table there instead of building a one-off page, so screens stay consistent.
 - Every sign-up gets its own workspace (or joins via an owner's invite token); every customer table carries workspace_id enforced by a restrictive RLS policy plus the workspace_guard trigger, so tenants can never see or link each other's records, even through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.

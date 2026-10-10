@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { MessageSquare, RefreshCw, Search, Send } from "lucide-react";
+import { ArrowLeft, MessageSquare, RefreshCw, Search, Send } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/useAuth";
 import { listUnipileAccounts } from "@/lib/integrations.functions";
@@ -50,15 +50,15 @@ export function LinkedinInbox() {
     catch (error) { toast.error((error as Error).message); } finally { setSending(false); }
   };
   return <div className="space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <Select value={accountId} onValueChange={(id) => { setAccountId(id); setSelected(null); setText(""); }}><SelectTrigger className="w-64"><SelectValue placeholder="Select your LinkedIn account" /></SelectTrigger><SelectContent>{mine.map((account) => <SelectItem key={account.id} value={account.id}>{account.name || "LinkedIn account"}</SelectItem>)}</SelectContent></Select>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <Select value={accountId} onValueChange={(id) => { setAccountId(id); setSelected(null); setText(""); }}><SelectTrigger className="w-full min-w-0 sm:w-64"><SelectValue placeholder="Select your LinkedIn account" /></SelectTrigger><SelectContent>{mine.map((account) => <SelectItem key={account.id} value={account.id}>{account.name || "LinkedIn account"}</SelectItem>)}</SelectContent></Select>
       <Button size="icon" variant="outline" title="Refresh inbox" aria-label="Refresh inbox" onClick={() => qc.invalidateQueries({ queryKey: ["li-inbox"] })}><RefreshCw /></Button>
     </div>
     {chats.error && <p role="alert" className="text-sm text-destructive">{chats.error.message}</p>}
-    <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border bg-card md:grid-cols-[300px_1fr]">
-      <div className="border-b md:border-b-0 md:border-r">
+    <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border bg-card lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className={cn("min-w-0 border-b lg:border-b-0 lg:border-r", selected && "hidden lg:block")}>
         <div className="relative m-3"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search conversations" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <div className="m-3 flex flex-wrap gap-1">{[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }, { value: 'mine', label: 'Mine' }, { value: 'positive', label: 'Positive' }, { value: 'negative', label: 'Negative' }, { value: 'neutral', label: 'Neutral' }].map(f => <Button key={f.value} size="sm" variant={inboxFilter === f.value ? 'secondary' : 'ghost'} onClick={() => setInboxFilter(f.value)}>{f.label}</Button>)}</div><div className="max-h-[440px] overflow-y-auto">
+        <div className="m-3 flex flex-wrap gap-1">{[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }, { value: 'mine', label: 'Mine' }, { value: 'positive', label: 'Positive' }, { value: 'negative', label: 'Negative' }, { value: 'neutral', label: 'Neutral' }].map(f => <Button key={f.value} size="sm" variant={inboxFilter === f.value ? 'secondary' : 'ghost'} onClick={() => setInboxFilter(f.value)}>{f.label}</Button>)}</div><div className="max-h-[min(55dvh,560px)] overflow-y-auto">
           {allChats.filter((chat) => (inboxFilter === 'all' || inboxFilter === 'unread' && Number(chat.unread_count) > 0 || inboxFilter === 'mine' && chat.assignee_id === user?.id || chat.sentiment === inboxFilter || chat.classification === inboxFilter)&&`${chatName(chat)} ${chat.labels.join(" ")}`.toLowerCase().includes(search.toLowerCase())).map((chat) => <Button key={String(chat["id"])} variant="ghost" className={cn("h-auto w-full justify-start whitespace-normal rounded-none border-t p-4 text-left", selected?.["id"] === chat["id"] && "bg-accent")} onClick={() => { setSelected(chat); setText("");setLabels(chat.labels.join(", "));setClassification(chat.classification);setSentiment(chat.sentiment as Sentiment);setSentimentReason(chat.sentiment_reason);setAssignee(chat.assignee_id??"");setContactId(chat.contact_id??"");setReminder(chat.remind_at?new Date(chat.remind_at).toISOString().slice(0,16):""); }}>
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-primary"><MessageSquare className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{chatName(chat)}</span><span className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">{Number(chat["unread_count"] ?? 0) > 0 ? `${chat["unread_count"]} unread` : "Conversation"}{chat.sentiment!=='unknown'&&<SentimentBadge value={chat.sentiment}/>}</span></span>
           </Button>)}
@@ -67,11 +67,11 @@ export function LinkedinInbox() {
           {chats.hasNextPage && <Button variant="ghost" className="w-full" disabled={chats.isFetchingNextPage} onClick={() => chats.fetchNextPage()}>Load more</Button>}
         </div>
       </div>
-      <div className="flex min-w-0 flex-col">
+      <div className={cn("min-w-0 flex-col", selected ? "flex" : "hidden lg:flex")}>
         {selected ? <>
-          <h3 className="border-b p-4 text-sm font-semibold">{messages.data?.pages[0]?.name || chatName(selected)}</h3>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-b p-3 lg:grid-cols-1"><Button variant="ghost" size="icon" className="lg:hidden" aria-label="Back to conversations" title="Back to conversations" onClick={() => setSelected(null)}><ArrowLeft /></Button><h3 className="min-w-0 truncate text-sm font-semibold">{messages.data?.pages[0]?.name || chatName(selected)}</h3></div>
           <div className="grid gap-3 border-b p-4 sm:grid-cols-2 lg:grid-cols-3"><label className="text-xs">Labels<Input value={labels} onChange={e=>setLabels(e.target.value)} placeholder="Comma-separated labels"/></label><label className="text-xs">Outcome<Select value={classification} onValueChange={setClassification}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["unclassified","interested","not_interested","later","referral","out_of_office","booked"].map(v=><SelectItem key={v} value={v}>{v.replaceAll('_',' ')}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Assigned to<Select value={assignee||"none"} onValueChange={v=>setAssignee(v==='none'?'':v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{profiles.map(p=><SelectItem key={p.id} value={p.id}>{p.full_name||p.email||'Teammate'}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Contact<Select value={contactId||"none"} onValueChange={v=>setContactId(v==='none'?'':v)}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Not linked</SelectItem>{contacts.map(c=><SelectItem key={c.id} value={c.id}>{[c.first_name,c.last_name].filter(Boolean).join(' ')}</SelectItem>)}</SelectContent></Select></label><label className="text-xs">Follow-up reminder<Input type="datetime-local" value={reminder} onChange={e=>setReminder(e.target.value)}/></label><Button variant="outline" onClick={async()=>{try{await saveMeta({data:{accountId,chatId,labels:labels.split(',').map(v=>v.trim()).filter(Boolean),classification:classification as 'unclassified',assigneeId:assignee||null,contactId:contactId||null,remindAt:reminder?new Date(reminder).toISOString():null,sentiment,sentimentReason}});toast.success('Conversation saved');qc.invalidateQueries({queryKey:['li-inbox']});}catch(e){toast.error((e as Error).message);}}}>Save conversation</Button></div>
-          <div className="flex max-h-[440px] min-h-[300px] flex-1 flex-col gap-3 overflow-y-auto p-5">
+          <div className="flex max-h-[55dvh] min-h-[240px] flex-1 flex-col gap-3 overflow-y-auto p-5">
             {messages.error && <p role="alert" className="text-sm text-destructive">{messages.error.message}</p>}
             {messages.hasNextPage && <Button variant="ghost" disabled={messages.isFetchingNextPage} onClick={() => messages.fetchNextPage()}>Older messages</Button>}
             {messages.isLoading && <p className="text-sm text-muted-foreground">Loading messages…</p>}

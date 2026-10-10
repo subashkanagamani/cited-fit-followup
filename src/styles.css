@@ -123,6 +123,7 @@
 .product-content > * { min-width: 0; }
 .product-dialog { width: min(calc(100% - 2rem), var(--dialog-width, 80rem)); max-height: calc(100dvh - 2rem); }
 .product-dialog > * { min-width: 0; }
+.product-dialog.campaign-dialog { padding: 0; }
 .product-dialog input, .product-dialog textarea { min-width: 0; }
 @media (max-width: 639px) {
   .product-dialog { padding: 1rem; }
