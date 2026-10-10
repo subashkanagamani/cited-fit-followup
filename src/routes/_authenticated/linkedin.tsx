@@ -40,6 +40,8 @@ const ACTION_LABEL: Record<string, string> = {
 
 function AutomationAccounts() {
   const { user } = useSession();
+  const { data: role } = useMyRole(user?.id);
+  const canManage = role === "owner" || role === "admin";
   const qc = useQueryClient();
   const start = useServerFn(unipileConnectStart);
   const list = useServerFn(listUnipileAccounts);
@@ -61,7 +63,9 @@ function AutomationAccounts() {
       </div>
       {integ && !integ.unipile && (
         <div className="rounded-xl border border-warning bg-card p-4 text-sm">
-          Unipile isn't set up yet. <Link to="/connections" className="font-medium text-primary">Add it in Connections</Link>
+          {canManage
+            ? <>LinkedIn automation isn't enabled yet. <Link to="/connections" className="font-medium text-primary">Enable it in Connections</Link></>
+            : "LinkedIn automation isn't enabled yet. Ask your workspace owner or an admin to enable it."}
         </div>
       )}
       <Button onClick={connect} disabled={!integ?.unipile}><Linkedin className="size-4" />Connect LinkedIn for automation</Button>
