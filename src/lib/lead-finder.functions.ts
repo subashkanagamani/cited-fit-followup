@@ -77,7 +77,7 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
     const byIdx = new Map(scores.map((x) => [x.index, x]));
     const competitors = new Set(scores.filter((x) => x.competitor || x.score < 25).map((x) => x.index));
     const n = (x: string | undefined) => x ?? null;
-    const rows = list.map((c, i) => ({ search_id: s.id, owner_id: context.userId, kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, first_name: n(c.first_name), last_name: n(c.last_name), headline: n(c.headline), company: n(c.company), industry: n(c.industry), location: n(c.location), public_id: n(c.public_id), provider_id: n(c.provider_id), picture: n(c.picture), fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
+    const rows = list.map((c, i) => ({ c, i })).filter(({ i }) => !competitors.has(i)).map(({ c, i }) => ({ search_id: s.id, owner_id: context.userId, kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, first_name: n(c.first_name), last_name: n(c.last_name), headline: n(c.headline), company: n(c.company), industry: n(c.industry), location: n(c.location), public_id: n(c.public_id), provider_id: n(c.provider_id), picture: n(c.picture), fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
     const { error: insErr } = await sb.from('lead_finder_results').upsert(rows, { onConflict: 'search_id,kind,linkedin_url' });
     if (insErr) return fail(insErr.message);
     await sb.from('lead_finder_searches').update({ status: 'done', last_error: errors.length ? errors.slice(0, 3).join(' · ') : null }).eq('id', s.id);
