@@ -26,6 +26,7 @@
 - Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
 - The shared sequence editor uses React Flow and Dagre with Add/End endpoints and delay junctions; invitation acceptance checks are persisted as forward-only condition steps and visually folded into their invitation block, keeping the runner compatible while displaying explicit branches.
 - Invitation notes use a modal draft committed to the existing step message only on Save, so dismissing the editor preserves the saved note.
+- Canvas delay edits commit on Apply; empty-path delay metadata is copied into the next inserted step's existing day delay, preserving runner compatibility without changing scheduled actions.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder turns an ideal customer profile into AI-planned LinkedIn searches via Unipile and AI-scored results stored for review; nothing enters the CRM until a teammate adds selected results, so AI never creates contacts on its own.
 - The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.
