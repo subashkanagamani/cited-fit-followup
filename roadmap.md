@@ -1,7 +1,8 @@
 # SaaS platform conversion
-- [ ] Isolate customer workspaces, membership, roles, CRM data, provider connections and scheduled actions; preserve existing workspace records.
-- [ ] Add screenshot-inspired billing with real subscriptions, plan limits, usage, invoices and transactions.
-- [ ] Verify cross-workspace access denial and subscription lifecycle before opening customer signup.
+- [x] Add membership-scoped SaaS billing control plane and backfill existing teammates into the original workspace without removing CRM records or provider accounts.
+- [x] Build screenshot-inspired billing with 15% reduced INR prices, seat/yearly previews and real empty subscription/usage/document states; signed-in flow and eight tests pass.
+- [ ] Complete legacy CRM/provider/RPC/job isolation and cross-workspace verification following SAAS_ARCHITECTURE.md; customer-ready multi-tenant operation is not delivered yet.
+- [ ] Activate payments, subscription lifecycle and atomic usage/plan enforcement — blocked by the user's decision not to enable payments yet; no trial, balance or subscription fabricated.
 
 # Lead finder
 - [x] Screenshot upgrade: shared navigation/header, expanded dashboard, prospects filters/board, dedicated inbox/campaigns, workspace onboarding/settings and truthful integration catalog.
