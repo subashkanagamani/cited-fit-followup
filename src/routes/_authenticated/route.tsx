@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
-  Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Mail,
+  Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Mail, Loader2,
   MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings,
 } from "lucide-react";
 import { useState } from "react";
@@ -11,9 +11,15 @@ import { WorkspaceHeader } from "@/components/crm/WorkspaceHeader";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) throw redirect({ to: "/auth", search: { redirect: location.pathname } });
+  beforeLoad: async ({ location, context }) => {
+    const session = await context.queryClient.ensureQueryData({
+      queryKey: ["session"],
+      queryFn: async () => {
+        const { data } = await supabase.auth.getSession();
+        return data.session || null;
+      },
+    });
+    if (!session) throw redirect({ to: "/auth", search: { redirect: location.pathname } });
   },
   component: AppLayout,
 });
@@ -61,8 +67,8 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           <div key={g.group}>
             <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-50">{g.group}</p>
             {g.items.map((i) => (
-              <Link key={i.to} to={i.to} onClick={onNavigate}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              <Link key={i.to} to={i.to} preload="intent" onClick={onNavigate}
+                className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" }}>
                 <i.icon className="size-4 shrink-0" />{i.label}
               </Link>
@@ -78,6 +84,7 @@ function AppLayout() {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const pending = useRouterState({ select: (s) => s.status === 'pending' });
   return (
     <div className="flex min-h-screen">
       <aside className={`sticky top-0 hidden h-screen w-60 shrink-0 ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
@@ -89,7 +96,8 @@ function AppLayout() {
           <Button size="icon" variant="outline" onClick={() => { if (window.innerWidth < 768) setOpen(true); else setCollapsed(!collapsed); }} aria-label="Toggle navigation" title="Toggle navigation"><Menu className="size-5" /></Button>
           <WorkspaceHeader />
         </div>
-        <div key={path} className="mx-auto max-w-[1440px] p-4 md:p-8 lg:px-10"><Outlet /></div>
+        {pending && <div role="status" aria-label="Opening page" className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-soft"><Loader2 className="size-4 animate-spin text-primary" />Opening page…</div>}
+        <div className="product-content mx-auto max-w-[1440px] p-4 md:p-7 lg:px-9"><Outlet /></div>
       </main>
     </div>
   );

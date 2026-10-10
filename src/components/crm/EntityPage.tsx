@@ -27,9 +27,9 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
   const v = row[f.key];
   if (v == null || v === "") return <span className="text-muted-foreground">—</span>;
   switch (f.type) {
-    case "select": return <Badge variant="secondary">{labelOf(f.options!, v)}</Badge>;
+    case "select": return <Badge variant="secondary">{labelOf(f.options ?? [], v)}</Badge>;
     case "bool": return <Badge variant={v ? "default" : "outline"}>{v ? "Yes" : "No"}</Badge>;
-    case "ref": return <>{maps[f.ref!]?.get(v) ?? "—"}</>;
+    case "ref": return <>{(f.ref ? maps[f.ref]?.get(v) : undefined) ?? "—"}</>;
     case "date": return <>{format(new Date(v), "d MMM yyyy")}</>;
     case "datetime": return <>{format(new Date(v), "d MMM yyyy, HH:mm")}</>;
     case "tags": return <>{(v as string[]).join(", ")}</>;
@@ -86,7 +86,8 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
       for (const [k, v] of Object.entries(r)) {
         const key = alias[k.replace(/_/g, "")] ?? alias[k] ?? k;
         if (keys.has(key) && v !== "") {
-          const f = cfg.fields.find((x) => x.key === key)!;
+          const f = cfg.fields.find((x) => x.key === key);
+          if (!f) continue;
           o[key] = f.type === "number" ? Number(v) : f.type === "tags" ? v.split(";").map((s) => s.trim()) : f.type === "bool" ? /^(1|true|yes)$/i.test(v) : f.type === "ref" ? undefined : v;
         }
       }
@@ -133,7 +134,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
             <TableRow>
               <TableHead className="w-10"><Checkbox checked={allSel ? true : selIds.length ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TableHead>
               {cols.map((c) => <TableHead key={c.key}>{c.label}</TableHead>)}
-              <TableHead className="sticky right-0 w-0 bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]">Actions</TableHead>
+              <TableHead className="sticky right-0 w-0 border-l bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -145,7 +146,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
               <TableRow key={r.id} className={onRowClick ? "cursor-pointer" : ""} onClick={() => onRowClick?.(r)}>
                 <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /></TableCell>
                 {cols.map((c) => <TableCell key={c.key}><Cell f={c} row={r} maps={maps} /></TableCell>)}
-                <TableCell className="sticky right-0 bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="sticky right-0 border-l bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
                     {rowActions?.(r)}
                     <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil className="size-4" /></Button>

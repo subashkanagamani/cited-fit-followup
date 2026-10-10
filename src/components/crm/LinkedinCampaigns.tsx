@@ -261,14 +261,14 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const tabs = ["Add leads", "Create a sequence", "Settings"];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[92vh] max-w-6xl flex-col gap-0 p-0">
+      <DialogContent className="campaign-dialog flex h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-0 p-0">
         <DialogTitle className="sr-only">{campaign ? "Edit campaign" : "New campaign"}</DialogTitle>
         <div className="grid grid-cols-3 border-b pr-10">
           {tabs.map((t, i) => (
-            <Button variant="ghost" key={t} onClick={() => setTab(i)} className={cn("h-auto rounded-none border-b-2 px-2 py-4 text-left text-xs sm:px-6 sm:text-sm transition-colors", tab === i ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</Button>
+            <Button variant="ghost" key={t} onClick={() => setTab(i)} className={cn("h-auto min-w-0 whitespace-normal rounded-none border-b-2 px-2 py-4 text-left text-xs sm:px-6 sm:text-sm transition-colors", tab === i ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}>{t}</Button>
           ))}
         </div>
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
           {launched && <p className="mb-4 rounded-md bg-muted p-3 text-sm text-muted-foreground">Active campaign · Pending messages, conditions, delays, and sending settings can be updated.</p>}
           {tab === 0 && (
             <div className="space-y-5">
@@ -337,7 +337,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
             </div>
           )}
         </div>
-        <div className="flex items-center justify-end gap-3 border-t p-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t p-4">
           {tab > 0 && <Button variant="outline" onClick={() => setTab(tab - 1)}>Back</Button>}
           {tab < 2 ? <Button onClick={() => setTab(tab + 1)}>Next</Button> : launched ? (
             <Button disabled={busy} onClick={() => save(false)}>Save changes</Button>

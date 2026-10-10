@@ -9,9 +9,9 @@ export type Row = any;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = (t: string) => supabase.from(t as any) as any;
 
-export function useRows(table: TableName | "activities" | "notes" | "profiles", order = "created_at") {
+export function useRows(table: TableName | "activities" | "notes" | "profiles", order = "created_at", options?: { enabled?: boolean }) {
   return useQuery({
-    queryKey: [table],
+    queryKey: [table], staleTime: 60000, ...options,
     queryFn: async () => {
       const { data, error } = await db(table).select("*").order(order, { ascending: false }).limit(2000);
       if (error) throw error;

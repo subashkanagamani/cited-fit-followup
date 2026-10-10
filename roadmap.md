@@ -1,3 +1,7 @@
+# Product release polish
+- [x] Improve shared navigation speed and visual hierarchy; verified 60 signed-in screen checks at 1280px/889px/390px with no page overflow or crashes, 28 popup checks, campaign message/delay save-readback and deletion, and 16 focused tests. Sample in-app navigation took 83–400 ms. No live outreach sent.
+- [ ] Publish the verified UI update; live-provider delivery and payment activation remain separate release limitations.
+
 # SaaS platform conversion
 - [x] Add membership-scoped SaaS billing control plane and backfill existing teammates into the original workspace without removing CRM records or provider accounts.
 - [x] Build screenshot-inspired billing with 15% reduced INR prices, seat/yearly previews and real empty subscription/usage/document states; signed-in flow and eight tests pass.
