@@ -8,7 +8,7 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         if (!token) return new Response("Unauthorized", { status: 401 });
         const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
         // Token lives in a server-only table that the scheduler reads directly.
-        const { data } = await db.from("integrations").select("config").eq("provider", "runner").maybeSingle();
+        const { data } = await db.from("integrations").select("config").eq("provider", "runner").eq("workspace_id", "11111111-1111-4111-8111-111111111111").maybeSingle();
         const expected = (data?.config as Record<string, string> | undefined)?.["token"];
         if (!expected || expected !== token) return new Response("Unauthorized", { status: 401 });
         const u = await import("@/lib/unipile.server");
