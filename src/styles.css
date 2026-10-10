@@ -124,6 +124,10 @@
   --xy-background-pattern-dots-color: var(--border);
   --xy-edge-stroke: var(--muted-foreground);
   --xy-edge-stroke-width: 2;
+  --sequence-accent: oklch(0.62 0.22 290);
+  --sequence-accent-soft: oklch(0.965 0.02 290);
+  --sequence-accent-border: oklch(0.84 0.09 290);
+  background: var(--background);
   --xy-edge-label-color: var(--foreground);
   --xy-edge-label-background-color: var(--card);
   --xy-handle-background-color: var(--primary);
@@ -139,3 +143,9 @@
 .sequence-canvas .sequence-edge-no .react-flow__edge-text { fill: var(--destructive); }
 .sequence-canvas .sequence-yes-handle { left: 70%; background: var(--success); }
 .sequence-canvas .sequence-no-handle { left: 30%; background: var(--destructive); }
+.sequence-canvas .react-flow__handle { opacity: 0; pointer-events: none; }
+.sequence-canvas .sequence-node { box-shadow: 0 3px 0 var(--border); }
+.sequence-canvas .sequence-delay { color: var(--sequence-accent); background: var(--sequence-accent-soft); border-color: var(--sequence-accent-border); }
+.sequence-canvas .sequence-plus { color: var(--sequence-accent); border: 1.5px solid currentColor; border-radius: 50%; padding: 2px; }
+.sequence-canvas .sequence-junction { height: 100%; }
+.sequence-canvas .react-flow__edge-path { stroke-width: 1; stroke-dasharray: 3 3; }
