@@ -76,7 +76,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
     const isCondition = value.startsWith("condition:");
     const next = insertSequenceStep(steps, source, branch, isCondition ? "view_profile" : value as SequenceAction);
     const index = source === null ? steps.length : source + 1;
-    if (isCondition) { const inserted = next[index]; if (inserted) next[index] = { ...inserted, conditionOnly: true, condition: value.slice(10) as SequenceStep["condition"], yes: next.length + 1, no: next.length + 1 }; }
+    if (isCondition) { const inserted = next[index]; if (inserted) next[index] = { ...inserted, conditionOnly: true, condition: value.slice(10) as SequenceStep["condition"], no: inserted.yes }; }
     setSteps(next); setSelected(isCondition ? null : index);
   };
   const graph = useMemo(() => buildTree(steps, addChoice, readOnly), [steps, readOnly]);
@@ -88,9 +88,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
   useEffect(() => { const timer = setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 250 }), 60); return () => clearTimeout(timer); }, [topology, flow]);
   const step = selected === null ? undefined : steps[selected];
   const update = (patch: Partial<SequenceStep>) => { if (selected === null) return; setSteps(steps.map((s, i) => i === selected ? { ...s, ...patch } : s)); };
-  const add = (action: SequenceAction, branch: "yes" | "no", source: number | null) => { setSteps(insertSequenceStep(steps, source, branch, action)); setSelected(source === null ? steps.length : source + 1); };
   const unreachable = steps.length - reachableSequenceSteps(steps).size;
-  const addMenu = (branch: "yes" | "no", source: number | null, label: string) => <Select value="" onValueChange={v => add(v as SequenceAction, branch, source)} disabled={readOnly}><SelectTrigger className="h-9 text-xs" aria-label={label}><Plus className="size-3.5" /><SelectValue placeholder={label} /></SelectTrigger><SelectContent>{Object.entries(labels).map(([key, value]) => <SelectItem key={key} value={key}>{value}</SelectItem>)}</SelectContent></Select>;
   return <div className="space-y-2">
     {unreachable > 0 && <p role="status" className="text-xs text-warning">{unreachable} unreachable {unreachable === 1 ? "step" : "steps"}. Connect or remove the highlighted steps before saving.</p>}
     <div className="sequence-canvas relative h-[min(65vh,640px)] min-h-[340px] overflow-hidden rounded-lg border bg-muted/40">
