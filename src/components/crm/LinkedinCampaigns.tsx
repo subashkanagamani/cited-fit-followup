@@ -69,7 +69,7 @@ const TEMPLATES: { name: string; tag: string; steps: Step[] }[] = [
 
 export function parseSteps(raw: string[] | null, gap = 2): Step[] {
   return (raw ?? []).flatMap<Step>((s, i) => {
-    try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "", condition: j.condition ?? "always", yes:j.yes, no:j.no, b:j.b, position:j.position }]; } catch { /* legacy */ }
+    try { const j = JSON.parse(s); if (j && ACTIONS[j.a as Action]) return [{ a: j.a, d: Number(j.d) || 0, m: j.m ?? "", condition: j.condition ?? "always", yes:j.yes, no:j.no, b:j.b, position:j.position, conditionOnly:j.conditionOnly }]; } catch { /* legacy */ }
     return ACTIONS[s as Action] ? [{ a: s as Action, d: i === 0 ? 0 : gap, m: "", condition: "always" }] : [];
   });
 }
