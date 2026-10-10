@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { z } from 'zod';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Linkedin, Mail, MessageCircle } from 'lucide-react';
+import { Linkedin, LogOut, Mail, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/crm/PageHeader';
 import { EntityPage } from '@/components/crm/EntityPage';
 import { OutreachSettings } from '@/components/crm/OutreachOperations';
 import { getIntegrationStatus, listUnipileAccounts, unipileConnectStart } from '@/lib/integrations.functions';
-import { useSession } from '@/hooks/useAuth';
+import { useMyRole, useSession } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { SaasBilling } from '@/components/crm/SaasBilling';
 
