@@ -21,7 +21,7 @@ export function insertSequenceStep(steps: SequenceStep[], source: number | null,
 export function removeSequenceStep(steps: SequenceStep[], index: number): SequenceStep[] {
   const bypass = nextTarget(steps, index, "yes");
   const remap = (target: number) => { const resolved = target === index + 1 ? bypass : target; return resolved > index + 1 ? resolved - 1 : resolved; };
-  return steps.flatMap((step, i) => i === index ? [] : [{ ...step, position: undefined, yes: source === null && nextTarget(steps, i, "yes") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "yes")), no: source === null && nextTarget(steps, i, "no") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "no")) }]);
+  return steps.flatMap((step, i) => i === index ? [] : [{ ...step, position: undefined, yes: remap(nextTarget(steps, i, "yes")), no: remap(nextTarget(steps, i, "no")) }]);
 }
 
 export function reachableSequenceSteps(steps: SequenceStep[]) {
