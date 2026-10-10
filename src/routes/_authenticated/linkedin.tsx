@@ -28,7 +28,7 @@ import { reviewFailedTask } from "@/lib/outreach.functions";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
-  validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional() }),
+  validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional(), tab: z.enum(["campaigns", "inbox", "tasks", "reports"]).optional() }),
   head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LinkedinPage,
 });
@@ -257,7 +257,7 @@ function LinkedinPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="LinkedIn" description="Connected accounts, posts, outreach sequences and the daily task queue." />
-      <Tabs defaultValue={search.li_connected || search.li_error ? "accounts" : "campaigns"} className="space-y-6">
+      <Tabs key={search.tab} defaultValue={search.li_connected || search.li_error ? "accounts" : search.tab ?? "campaigns"} className="space-y-6">
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="campaigns">Campaigns</TabsTrigger><TabsTrigger value="inbox">Inbox</TabsTrigger><TabsTrigger value="tasks">Activity queue</TabsTrigger>
           <TabsTrigger value="engagement">Engagement</TabsTrigger><TabsTrigger value="leads">Lead operations</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="settings">Preferences</TabsTrigger><TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
