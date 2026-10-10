@@ -31,4 +31,13 @@ describe("sequence graph targets", () => {
     expect(reachableSequenceSteps([step({ yes: 3 }), step()]).size).toBe(1);
     expect(nextTarget([step({ yes: 1 }), step()], 0, "yes")).toBe(2);
   });
+  it("uses the delay chosen on an empty path for the next action", () => {
+    expect(insertSequenceStep([step({ nextDelay: 3 })], 0, "yes", "send_message")[1]?.d).toBe(3);
+    const condition = step({ condition: "connected", yesDelay: 2, noDelay: 20 });
+    expect(insertSequenceStep([condition], 0, "yes", "send_message")[1]?.d).toBe(2);
+    expect(insertSequenceStep([condition], 0, "no", "withdraw_invitation")[1]?.d).toBe(20);
+  });
+  it("deletes the final step back to an empty canvas", () => {
+    expect(removeSequenceStep([step()], 0)).toEqual([]);
+  });
 });
