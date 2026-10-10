@@ -134,6 +134,13 @@
       "when": 1791624554585,
       "tag": "0018_workspace_tenant_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1791624739678,
+      "tag": "0019_workspace_bootstrap_bypass",
+      "breakpoints": true
     }
   ]
 }
