@@ -39,7 +39,7 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
     const { data: acct } = await supabaseAdmin.from('unipile_accounts').select('unipile_account_id').eq('user_id', context.userId).eq('status', 'ok').limit(1).maybeSingle();
     if (!acct) return fail('Connect your LinkedIn for automation on LinkedIn → Accounts first.');
     const qs = `account_id=${encodeURIComponent(acct.unipile_account_id)}&limit=${data.perQuery}`;
-    type Cand = { kind: 'company' | 'person'; name: string; first_name?: string; last_name?: string; headline?: string; company?: string; industry?: string; location?: string; linkedin_url: string; public_id?: string; provider_id?: string; picture?: string };
+    type Cand = { kind: 'company' | 'person'; name: string; linkedin_url: string } & Partial<Record<'first_name' | 'last_name' | 'headline' | 'company' | 'industry' | 'location' | 'public_id' | 'provider_id' | 'picture', string | undefined>>;
     const cands = new Map<string, Cand>(); const errors: string[] = [];
     const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
     for (const q of plan.company_queries) {
