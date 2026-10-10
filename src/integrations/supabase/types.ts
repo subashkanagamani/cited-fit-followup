@@ -571,6 +571,134 @@ export type Database = {
         }
         Relationships: []
       }
+      lead_finder_results: {
+        Row: {
+          added_contact_id: string | null
+          company: string | null
+          created_at: string
+          first_name: string | null
+          fit_score: number
+          headline: string | null
+          id: string
+          industry: string | null
+          kind: string
+          last_name: string | null
+          linkedin_url: string | null
+          location: string | null
+          name: string
+          owner_id: string | null
+          picture: string | null
+          provider_id: string | null
+          public_id: string | null
+          reason: string
+          search_id: string
+        }
+        Insert: {
+          added_contact_id?: string | null
+          company?: string | null
+          created_at?: string
+          first_name?: string | null
+          fit_score?: number
+          headline?: string | null
+          id?: string
+          industry?: string | null
+          kind: string
+          last_name?: string | null
+          linkedin_url?: string | null
+          location?: string | null
+          name: string
+          owner_id?: string | null
+          picture?: string | null
+          provider_id?: string | null
+          public_id?: string | null
+          reason?: string
+          search_id: string
+        }
+        Update: {
+          added_contact_id?: string | null
+          company?: string | null
+          created_at?: string
+          first_name?: string | null
+          fit_score?: number
+          headline?: string | null
+          id?: string
+          industry?: string | null
+          kind?: string
+          last_name?: string | null
+          linkedin_url?: string | null
+          location?: string | null
+          name?: string
+          owner_id?: string | null
+          picture?: string | null
+          provider_id?: string | null
+          public_id?: string | null
+          reason?: string
+          search_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_finder_results_search_id_fkey"
+            columns: ["search_id"]
+            isOneToOne: false
+            referencedRelation: "lead_finder_searches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_finder_searches: {
+        Row: {
+          company_size: string
+          created_at: string
+          exclusions: string
+          id: string
+          industries: string
+          keywords: string
+          last_error: string | null
+          locations: string
+          name: string
+          offering: string
+          owner_id: string | null
+          plan: Json | null
+          status: string
+          titles: string
+          updated_at: string
+        }
+        Insert: {
+          company_size?: string
+          created_at?: string
+          exclusions?: string
+          id?: string
+          industries?: string
+          keywords?: string
+          last_error?: string | null
+          locations?: string
+          name: string
+          offering?: string
+          owner_id?: string | null
+          plan?: Json | null
+          status?: string
+          titles?: string
+          updated_at?: string
+        }
+        Update: {
+          company_size?: string
+          created_at?: string
+          exclusions?: string
+          id?: string
+          industries?: string
+          keywords?: string
+          last_error?: string | null
+          locations?: string
+          name?: string
+          offering?: string
+          owner_id?: string | null
+          plan?: Json | null
+          status?: string
+          titles?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       linkedin_accounts: {
         Row: {
           created_at: string
