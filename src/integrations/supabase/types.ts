@@ -1594,6 +1594,185 @@ export type Database = {
         }
         Relationships: []
       }
+      saas_billing_documents: {
+        Row: {
+          amount_minor: number
+          currency: string
+          id: string
+          kind: string
+          occurred_at: string
+          provider_id: string
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          amount_minor: number
+          currency: string
+          id?: string
+          kind: string
+          occurred_at?: string
+          provider_id: string
+          status: string
+          workspace_id: string
+        }
+        Update: {
+          amount_minor?: number
+          currency?: string
+          id?: string
+          kind?: string
+          occurred_at?: string
+          provider_id?: string
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_billing_documents_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_subscriptions: {
+        Row: {
+          billing_interval: string
+          current_period_end: string | null
+          current_period_start: string | null
+          plan_key: string
+          provider: string | null
+          provider_customer_id: string | null
+          provider_subscription_id: string | null
+          seats: number
+          status: string
+          trial_ends_at: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          billing_interval?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          plan_key?: string
+          provider?: string | null
+          provider_customer_id?: string | null
+          provider_subscription_id?: string | null
+          seats?: number
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          billing_interval?: string
+          current_period_end?: string | null
+          current_period_start?: string | null
+          plan_key?: string
+          provider?: string | null
+          provider_customer_id?: string | null
+          provider_subscription_id?: string | null
+          seats?: number
+          status?: string
+          trial_ends_at?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_subscriptions_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_usage_events: {
+        Row: {
+          created_at: string
+          id: string
+          idempotency_key: string
+          meter: string
+          quantity: number
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          meter: string
+          quantity: number
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          meter?: string
+          quantity?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_usage_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_workspace_members: {
+        Row: {
+          created_at: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          role: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          role?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saas_workspace_members_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      saas_workspaces: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name?: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          status?: string
+        }
+        Relationships: []
+      }
       segments: {
         Row: {
           created_at: string
@@ -1866,6 +2045,10 @@ export type Database = {
         Returns: boolean
       }
       is_manager: { Args: { _user_id: string }; Returns: boolean }
+      is_saas_workspace_member: {
+        Args: { _workspace: string }
+        Returns: boolean
+      }
       launch_linkedin_campaign: {
         Args: { _campaign: string; _sender?: string }
         Returns: number
