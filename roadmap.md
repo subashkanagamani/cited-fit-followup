@@ -1,4 +1,5 @@
 # Product release polish
+- [ ] Replace the LinkedIn hosted sign-in address with an approved branded authentication subdomain; blocked by the user's domain choice, its DNS CNAME setup and provider SSL/domain approval. Official documentation warns that iframe embedding can break LinkedIn CAPTCHA; do not use iframe masking.
 - [x] Improve shared navigation speed and visual hierarchy; verified 60 signed-in screen checks at 1280px/889px/390px with no page overflow or crashes, 28 popup checks, campaign message/delay save-readback and deletion, and 16 focused tests. Sample in-app navigation took 83–400 ms. No live outreach sent.
 - [x] Requested publication of the verified UI update; deployment completion is not confirmed.
 - [ ] Resolve/rescan publication security warnings: live policy inspection confirms 25 flagged customer tables have restrictive workspace guards; legacy user_roles still has a broad read rule. Security review remains open; no backend access rules changed in this UI task. Live-provider delivery and payment activation remain separate limitations.
