@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectTrigger, SelectContent, SelectValue, SelectItem } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { insertSequenceStep, nextTarget, reachableSequenceSteps, removeSequenceStep, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
 
@@ -110,8 +111,12 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
       if (check) next[index + 1] = { ...check, conditionOnly: true, condition: "connected", no: next.length + 1 };
     }
     setSteps(next); setSelected(isCondition ? null : index);
+    if (value === "send_invitation") openNote(index, next[index]?.m ?? "");
   };
   const [selected, setSelected] = useState<number | null>(null);
+  const [noteIndex, setNoteIndex] = useState<number | null>(null);
+  const [note, setNote] = useState("");
+  const openNote = (index: number, message: string) => { setNote(message); setNoteIndex(index); };
   const graph = useMemo(() => buildTree(steps, addChoice, readOnly, setSelected), [steps, readOnly]);
   const [nodes, setNodes] = useState<FlowNode[]>(graph.nodes);
   const [zoom, setZoom] = useState(1);
@@ -124,7 +129,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
   return <div className="space-y-2">
     {unreachable > 0 && <p role="status" className="text-xs text-warning">{unreachable} unreachable {unreachable === 1 ? "step" : "steps"}. Connect or remove the highlighted steps before saving.</p>}
     <div className="sequence-canvas relative h-[min(68vh,760px)] min-h-[360px] overflow-hidden rounded-lg border bg-muted/40">
-      <ReactFlow nodes={nodes} edges={graph.edges} nodeTypes={nodeTypes} onNodesChange={(changes: NodeChange<FlowNode>[]) => setNodes(current => applyNodeChanges(changes, current))} onNodeClick={(_, node) => { if (node.data.kind !== "action" && node.data.kind !== "condition") return; setSelected(node.data.index ?? null); setVariant(false); }} nodesDraggable={!readOnly} onNodeDragStop={(_, node) => { const index = node.data.index; if (node.data.kind !== "action" || index === undefined) return; setSteps(steps.map((s, i) => i === index ? { ...s, position: node.position } : s)); }} onMove={(_, viewport) => setZoom(viewport.zoom)} nodesConnectable={false} edgesReconnectable={false} deleteKeyCode={null} minZoom={0.25} maxZoom={2} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} proOptions={{ hideAttribution: true }}>
+      <ReactFlow nodes={nodes} edges={graph.edges} nodeTypes={nodeTypes} onNodesChange={(changes: NodeChange<FlowNode>[]) => setNodes(current => applyNodeChanges(changes, current))} onNodeClick={(_, node) => { if (node.data.kind !== "action" && node.data.kind !== "condition") return; const index = node.data.index; setSelected(index ?? null); setVariant(false); if (index !== undefined && steps[index]?.a === "send_invitation") openNote(index, steps[index]?.m ?? ""); }} nodesDraggable={!readOnly} onNodeDragStop={(_, node) => { const index = node.data.index; if (node.data.kind !== "action" || index === undefined) return; setSteps(steps.map((s, i) => i === index ? { ...s, position: node.position } : s)); }} onMove={(_, viewport) => setZoom(viewport.zoom)} nodesConnectable={false} edgesReconnectable={false} deleteKeyCode={null} minZoom={0.25} maxZoom={2} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} proOptions={{ hideAttribution: true }}>
         <Background gap={20} size={1} />
       </ReactFlow>
 
@@ -150,5 +155,22 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
         </div>
       </div>
     </section>}
+    <Dialog open={noteIndex !== null} onOpenChange={open => { if (!open) setNoteIndex(null); }}>
+      <DialogContent className="sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
+        <DialogHeader><DialogTitle>Add a personalized note to your request</DialogTitle></DialogHeader>
+        <div className="border-b pb-3 text-sm font-medium text-primary">Primary message</div>
+        <div className="flex flex-wrap gap-2 py-2">
+          {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["City", "city"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={readOnly || note.length + (key?.length ?? 0) + 4 > 300} onClick={() => setNote(current => current + `{{${key}}}`)}>{label}</Button>)}
+        </div>
+        <div className="overflow-hidden rounded-lg border border-primary">
+          <Textarea autoFocus aria-label="Invitation note" className="min-h-[180px] resize-none border-0 shadow-none focus-visible:ring-0" placeholder="Message" maxLength={300} value={note} readOnly={readOnly} onChange={event => setNote(event.target.value)} />
+          <div className="border-t px-4 py-3 text-right text-sm tabular-nums text-muted-foreground" aria-live="polite">{300 - note.length} characters remaining</div>
+        </div>
+        <DialogFooter className="border-t pt-5">
+          <Button variant="outline" onClick={() => setNoteIndex(null)}>Cancel</Button>
+          <Button disabled={readOnly || !note.trim()} onClick={() => { if (noteIndex === null) return; setSteps(steps.map((s, i) => i === noteIndex ? { ...s, m: note } : s)); setNoteIndex(null); }}>Save note</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
