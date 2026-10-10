@@ -223,7 +223,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const others = enrollments.filter((e) => e.campaign_id !== campaign?.id);
   const inMine = new Set(others.filter((e) => e.owner_id === user?.id).map((e) => e.contact_id));
   const inTeam = new Set(others.map((e) => e.contact_id));
-  const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !(skipDupes && inMine.has(id)) && !(filters.team_duplicates && inTeam.has(id)));
+  const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !(skipDupes && inMine.has(id)) && !(filters["team_duplicates"] && inTeam.has(id)));
 
   const save = async (launch: boolean) => {
     if (!user) return void toast.error("Sign in again to save this campaign");
