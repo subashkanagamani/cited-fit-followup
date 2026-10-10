@@ -97,7 +97,7 @@ function ConnectionsPage() {
   const status = useServerFn(getIntegrationStatus);
   const { data } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
   if (!data) return <p className="text-muted-foreground">Loading…</p>;
-  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config, up = data.unipile?.config;
+  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config;
 
   return (
     <div className="space-y-6">
@@ -146,17 +146,6 @@ function ConnectionsPage() {
         ]}
       />
 
-      {canEdit && (
-        <ProviderCard
-          provider="unipile" title="LinkedIn automation" canEdit={canEdit} connected={!!up}
-          description="Powers LinkedIn sequences — connection requests, profile views, withdraws and messages. This is workspace infrastructure: teammates never see these details, they just click Connect LinkedIn. In your Unipile dashboard, copy the API key and your DSN (looks like api8.unipile.com:13851)."
-          summary={up && <p className="text-sm">LinkedIn automation is active. Teammates connect their own LinkedIn accounts on the LinkedIn page.</p>}
-          fields={[
-            { key: "dsn", label: "DSN", placeholder: "api8.unipile.com:13851", defaultValue: up?.["dsn"] ?? "" },
-            { key: "api_key", label: "API key", secret: true },
-          ]}
-        />
-      )}
     </div>
   );
 }

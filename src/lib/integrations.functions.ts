@@ -38,7 +38,7 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
       ses: byProvider["ses"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
-      unipile: byProvider["unipile"] ?? null,
+      unipile: (byProvider["unipile"] || (await import("./unipile.server")).platformUnipileConfigured()) ? { config: {}, updated_at: null } : null,
       urls: {
         whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
         linkedinRedirect: `${base}/api/public/linkedin/callback`,
@@ -300,7 +300,7 @@ export const unipileConnectStart = createServerFn({ method: "POST" })
     const u = await import("./unipile.server");
     const { randomToken } = await import("./secure-box.server");
     const up = await u.loadUnipile();
-    if (!up) throw new Error("LinkedIn automation isn't enabled yet. Ask your workspace owner or an admin to enable it in Settings → Connections.");
+    if (!up) throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly.");
     const state = randomToken(24);
     const db = await admin();
     await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: "unipile" });
@@ -381,7 +381,7 @@ export const importLinkedinContacts = createServerFn({ method: "POST" })
     const sb = (context as unknown as { supabase: Awaited<ReturnType<typeof admin>> }).supabase;
     const u = await import("./unipile.server");
     const up = await u.loadUnipile();
-    if (!up) throw new Error("LinkedIn automation isn't enabled yet. Ask your workspace owner or an admin to enable it in Settings → Connections.");
+    if (!up) throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly.");
     const db = await admin();
     const { data: acct } = await db.from("unipile_accounts").select("unipile_account_id").eq("user_id", ctx.userId).limit(1).maybeSingle();
     if (!acct) throw new Error("Connect your LinkedIn for automation on LinkedIn → Accounts first.");
