@@ -316,9 +316,12 @@ export const unipileConnectStart = createServerFn({ method: "POST" })
 
 export const listUnipileAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const ctx = context as Ctx;
+    const { data: ws } = await ctx.supabase.rpc("current_workspace_id", {});
+    if (!ws) return [];
     const db = await admin();
-    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at").order("created_at");
+    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at").eq("workspace_id", ws as string).order("created_at");
     return data ?? [];
   });
 
