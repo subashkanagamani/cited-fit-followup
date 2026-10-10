@@ -75,7 +75,7 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
       scores = (await structuredAi(`Score how well each LinkedIn result matches the ideal customer profile, 0-100. People: are they a likely buyer for the offering? Companies: do they likely need it? Give a one-sentence reason. Return one entry per index. ${SAFE}`, `${icpText(s)}\n\nResults:\n${lines}`, scoreSchema)).scores;
     } catch (e) { errors.push(`Scoring: ${(e as Error).message}`); }
     const byIdx = new Map(scores.map((x) => [x.index, x]));
-    const rows = list.map((c, i) => ({ ...c, search_id: s.id, owner_id: context.userId, fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
+    const rows = list.map((c, i) => ({ ...(Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v ?? null])) as typeof c & Record<string, string | null>), kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, search_id: s.id, owner_id: context.userId, fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
     const { error: insErr } = await sb.from('lead_finder_results').upsert(rows, { onConflict: 'search_id,kind,linkedin_url' });
     if (insErr) return fail(insErr.message);
     await sb.from('lead_finder_searches').update({ status: 'done', last_error: errors.length ? errors.slice(0, 3).join(' · ') : null }).eq('id', s.id);
