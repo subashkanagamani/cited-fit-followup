@@ -34,7 +34,7 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
 
     const u = await import('./unipile.server');
     const up = await u.loadUnipile();
-    if (!up) return fail("Unipile isn't connected yet. Add it on the Connections page.");
+    if (!up) return fail("LinkedIn automation isn't enabled yet. Ask your workspace owner to enable it on the Connections page.");
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: acct } = await supabaseAdmin.from('unipile_accounts').select('unipile_account_id').eq('user_id', context.userId).eq('status', 'ok').limit(1).maybeSingle();
     if (!acct) return fail('Connect your LinkedIn for automation on LinkedIn → Accounts first.');

@@ -49,7 +49,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
   let processed = 0;
   try {
     const u = await loadUnipile();
-    if (!u) return { processed: 0, note: "Unipile not connected" };
+    if (!u) return { processed: 0, note: "LinkedIn automation not enabled" };
     let q = db.from("linkedin_tasks").select("*").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").order("step_order").limit(Math.min(25, Math.max(1, max * 4)));
     if (onlyCampaign) q = q.eq("campaign_id", onlyCampaign);
     const { data: tasks, error } = await q;
