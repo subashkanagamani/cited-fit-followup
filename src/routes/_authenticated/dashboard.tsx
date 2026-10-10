@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, CalendarCheck, ChevronRight, Eye, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, UserPlus, Workflow } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, ChevronRight, Eye, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, Workflow } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CampaignWizard, parseSteps } from "@/components/crm/LinkedinCampaigns";
 import { supabase } from "@/integrations/supabase/client";
