@@ -22,7 +22,6 @@ async function admin() {
 }
 
 // Stable published address; providers must reach the live app for callbacks.
-const PUBLISHED = "https://logicbloom-builder.lovable.app";
 
 function origin() {
   const req = getRequest();
@@ -134,9 +133,10 @@ export const removeIntegration = createServerFn({ method: "POST" })
 // ---------------- WhatsApp templates ----------------
 export const listWhatsappTemplates = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const ws = await currentWorkspace(context as Ctx);
     const p = await import("./providers.server");
-    const wa = await p.loadIntegration<{ access_token: string }>("whatsapp");
+    const wa = await p.loadIntegration<{ access_token: string }>("whatsapp", ws);
     if (!wa) return [];
     return p.waTemplates(wa.secret.access_token, wa.config["business_account_id"]!);
   });
@@ -159,7 +159,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     if (error || !campRow) throw new Error("Campaign not found");
     const p = await import("./providers.server");
     const db = await admin();
-    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp");
+    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp", camp.workspace_id);
     if (!integ) throw new Error(data.channel === "email" ? "Connect Amazon SES in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
     if (data.channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
 
@@ -226,7 +226,8 @@ export const linkedinStart = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     const p = await import("./providers.server");
     const { randomToken } = await import("./secure-box.server");
-    const li = await p.loadIntegration("linkedin");
+    const ws = await currentWorkspace(context as Ctx);
+    const li = await p.loadIntegration("linkedin", ws);
     if (!li) throw new Error("An owner or admin needs to add the LinkedIn app details in Settings → Connections first.");
     const state = randomToken(24);
     const redirect = `${origin()}/api/public/linkedin/callback`;
