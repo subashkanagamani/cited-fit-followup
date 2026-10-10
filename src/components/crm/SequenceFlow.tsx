@@ -171,7 +171,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
       </div>
     </section>}
     <Dialog open={delayEditor !== null} onOpenChange={open => { if (!open) setDelayEditor(null); }}>
-      <DialogContent className="sm:max-w-[410px]" onCloseAutoFocus={event => event.preventDefault()}>
+      <DialogContent className="z-[60] max-h-[90dvh] overflow-y-auto sm:max-w-[410px]" onCloseAutoFocus={event => event.preventDefault()}>
         <DialogHeader><DialogTitle>Delay before the next action:</DialogTitle></DialogHeader>
         <div className="flex items-center gap-4 py-4">
           <Input autoFocus aria-label="Delay amount" className="h-12 w-24" type="number" min={0} max={delayUnit === "days" ? 60 : 1440} step={delayUnit === "days" ? 1 : 24} value={delayValue} onChange={event => setDelayValue(Number(event.target.value))} />
@@ -187,7 +187,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
       </DialogContent>
     </Dialog>
     <Dialog open={noteIndex !== null} onOpenChange={open => { if (!open) setNoteIndex(null); }}>
-      <DialogContent className="sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
+      <DialogContent className="z-[60] max-h-[90dvh] overflow-y-auto sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
         <DialogHeader><DialogTitle>{messageTitle}</DialogTitle></DialogHeader>
         <div className="flex gap-2 border-b pb-3" role="group" aria-label="Message variant"><Button variant={!variant ? "secondary" : "ghost"} aria-pressed={!variant} onClick={() => setVariant(false)}>Primary message</Button>{messageStep?.a !== "send_whatsapp" && <Button variant={variant ? "secondary" : "ghost"} aria-pressed={variant} onClick={() => setVariant(true)}>Variant B</Button>}</div>
         <div className="flex flex-wrap gap-2 py-2">
