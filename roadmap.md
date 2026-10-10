@@ -1,7 +1,9 @@
 # SaaS platform conversion
 - [x] Add membership-scoped SaaS billing control plane and backfill existing teammates into the original workspace without removing CRM records or provider accounts.
 - [x] Build screenshot-inspired billing with 15% reduced INR prices, seat/yearly previews and real empty subscription/usage/document states; signed-in flow and eight tests pass.
-- [ ] Complete legacy CRM/provider/RPC/job isolation and cross-workspace verification following SAAS_ARCHITECTURE.md; customer-ready multi-tenant operation is not delivered yet.
+- [x] Per-sign-up workspaces with owner invitations; workspace_id on every customer table with guard triggers; separate-workspace and invite flows verified in the database and preview.
+- [x] Per-workspace provider connections: SES, WhatsApp and LinkedIn app are workspace-scoped (owner/admin manage their own); Unipile/runner stay platform-managed and hidden; webhooks resolve the owning workspace from the payload.
+- [ ] Remaining isolation per SAAS_ARCHITECTURE.md: active-workspace switching, invite emails (links are copied manually today), and the release acceptance gates (full cross-workspace UI verification, subscription lifecycle once payments are enabled).
 - [ ] Activate payments, subscription lifecycle and atomic usage/plan enforcement — blocked by the user's decision not to enable payments yet; no trial, balance or subscription fabricated.
 
 # Lead finder
