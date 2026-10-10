@@ -1,5 +1,5 @@
 // Unipile LinkedIn automation (server only).
-import { loadIntegration } from "./providers.server";
+import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
 import { branchTarget, conditionMatches, DAY_MS, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "./linkedin-rules";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -35,21 +35,21 @@ async function ensurePlatformUnipile() {
   if (!rawDsn || !rawKey) return;
   const dsn = normalizeDsn(rawDsn), apiKey = rawKey.trim().replace(/^X-API-KEY:\s*/i, "");
   const db = await admin();
-  const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").maybeSingle();
+  const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").eq("workspace_id", PLATFORM_WORKSPACE_ID).maybeSingle();
   const cfg = (row?.config ?? {}) as Record<string, unknown>;
   if (row && cfg["dsn"] === dsn && cfg["platform"] === true) return;
   const { seal, randomToken } = await import("./secure-box.server");
   const token = randomToken(24);
   const ids = await registerWebhooks(dsn, apiKey, "https://logicbloom-builder.lovable.app/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
   await db.from("integrations").upsert({
-    provider: "unipile", config: { dsn, webhook_ids: ids, platform: true } as never,
+    provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true } as never,
     secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
   });
 }
 
 export async function loadUnipile() {
   await ensurePlatformUnipile();
-  const u = await loadIntegration<{ api_key: string }>("unipile");
+  const u = await loadIntegration<{ api_key: string }>("unipile", PLATFORM_WORKSPACE_ID);
   if (!u) return null;
   const dsn = u.config["dsn"];
   if (!dsn) throw new Error("LinkedIn automation server address is missing");
