@@ -15,7 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useSession } from "@/hooks/useAuth";
+import { useMyRole, useSession } from "@/hooks/useAuth";
 import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
 import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
 import { Input } from "@/components/ui/input";

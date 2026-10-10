@@ -20,7 +20,7 @@ export async function unipileCall(dsn: string, apiKey: string, path: string, ini
   try { json = text ? JSON.parse(text) : {}; } catch { /* not json */ }
   if (!res.ok) {
     const msg = (json["detail"] as string) ?? (json["title"] as string) ?? (json["message"] as string) ?? text ?? res.statusText;
-    throw new Error(`LinkedIn (Unipile) error ${res.status}: ${String(msg).slice(0, 300)}`);
+    throw new Error(`LinkedIn error ${res.status}: ${String(msg).slice(0, 300)}`);
   }
   return json;
 }
@@ -29,7 +29,7 @@ export async function loadUnipile() {
   const u = await loadIntegration<{ api_key: string }>("unipile");
   if (!u) return null;
   const dsn = u.config["dsn"];
-  if (!dsn) throw new Error("Unipile server address is missing");
+  if (!dsn) throw new Error("LinkedIn automation server address is missing");
   return { dsn, call: (path: string, init?: RequestInit) => unipileCall(dsn, u.secret.api_key, path, init) };
 }
 
