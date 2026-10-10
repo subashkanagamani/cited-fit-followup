@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, LogOut, Mail,
-  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug,
+  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV = [
   { group: "Sales", items: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/lead-finder", label: "Lead finder", icon: Sparkles },
     { to: "/contacts", label: "Contacts", icon: Users },
     { to: "/companies", label: "Companies", icon: Building2 },
     { to: "/deals", label: "Deals", icon: Handshake },
