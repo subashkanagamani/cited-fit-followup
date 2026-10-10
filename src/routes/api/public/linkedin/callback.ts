@@ -20,7 +20,9 @@ export const Route = createFileRoute("/api/public/linkedin/callback")({
         try {
           const p = await import("@/lib/providers.server");
           const { seal } = await import("@/lib/secure-box.server");
-          const li = await p.loadIntegration<{ client_secret: string }>("linkedin");
+          const { data: ws } = await db.rpc("workspace_of_user", { _user: st.user_id });
+          if (!ws) throw new Error("No workspace for this user");
+          const li = await p.loadIntegration<{ client_secret: string }>("linkedin", ws);
           if (!li) throw new Error("LinkedIn app is not configured");
           const tok = await p.liExchange(code, st.return_to!, li.config["client_id"]!, li.secret.client_secret);
           const me = await p.liUserinfo(tok.access_token);
