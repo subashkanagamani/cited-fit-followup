@@ -354,7 +354,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
 function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean }) {
   const {user}=useSession();const qc=useQueryClient();
   const {data:saved=[]}=useQuery({queryKey:["outreach_templates"],queryFn:async()=>{const {data,error}=await supabase.from("outreach_templates").select("*");if(error)throw error;return data??[];}});
-  const [picking, setPicking] = useState(!steps.length);
+  const [picking, setPicking] = useState(false);
 
   if (picking && !readOnly) return (
     <div className="space-y-5">
