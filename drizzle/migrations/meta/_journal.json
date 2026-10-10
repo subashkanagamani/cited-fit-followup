@@ -127,6 +127,13 @@
       "when": 1791610319863,
       "tag": "0017_saas_workspace_billing_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1791624554585,
+      "tag": "0018_workspace_tenant_isolation",
+      "breakpoints": true
     }
   ]
 }
