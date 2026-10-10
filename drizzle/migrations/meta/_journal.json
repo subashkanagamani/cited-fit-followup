@@ -148,6 +148,13 @@
       "when": 1791625538725,
       "tag": "0020_integrations_per_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791626057309,
+      "tag": "0021_conversation_sentiment",
+      "breakpoints": true
     }
   ]
 }

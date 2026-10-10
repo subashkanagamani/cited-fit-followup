@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
-import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag, ZoomIn, ZoomOut, Maximize2, Hand } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/useAuth";
@@ -362,8 +362,8 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
   return (
     <div className="space-y-4">
       {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Template name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id??null});if(error)toast.error(error.message);else{toast.success("Template saved");qc.invalidateQueries();}}}>Save template</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a template</Button></div>}
-      <div className="rounded-xl border bg-muted/40 p-6 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px]">
-        <div className="mx-auto flex max-w-md flex-col items-center">
+      <FlowCanvas>
+        <div className="flex w-[28rem] flex-col items-center">
           {steps.map((s, i) => { const A = ACTIONS[s.a]; const I = A.icon; return (
             <div key={i} className="flex w-full flex-col items-center">
               {i > 0 && <div className="h-4 w-px bg-border" />}
@@ -393,6 +393,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
                 {A.hasMsg && <div className="mt-2 flex flex-wrap items-center gap-1">{["first_name", "last_name", "job_title", "city"].map((key) => <Button key={key} size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => upd(i, { m: s.m + `{{${key}}}` })}>{`{{${key}}}`}</Button>)}<span className="ml-auto text-[10px] text-muted-foreground">{s.m.length}/{s.a === "send_invitation" ? 300 : 2000}</span></div>}
                 {!readOnly && <div className="mt-2 flex justify-end gap-1"><Button size="icon" className="size-6" variant="ghost" aria-label="Move step up" title="Move step up" disabled={i===0} onClick={() => { const next=[...steps]; const prev=next[i-1]; if(!prev) return; next[i-1]=s; next[i]=prev; setSteps(next.map(s=>({...s,yes:undefined,no:undefined}))); }}><ArrowUp /></Button><Button size="icon" className="size-6" variant="ghost" aria-label="Move step down" title="Move step down" disabled={i===steps.length-1} onClick={() => { const next=[...steps]; const following=next[i+1]; if(!following) return; next[i+1]=s; next[i]=following; setSteps(next.map(s=>({...s,yes:undefined,no:undefined}))); }}><ArrowDown /></Button></div>}
               </div>
+              {s.condition&&s.condition!=="always"&&<BranchFork yes={s.yes??i+2} no={s.no??i+2} total={steps.length} />}
             </div>
           ); })}
           {!readOnly && (
@@ -406,7 +407,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
           )}
           {steps.length > 0 && (<><div className="h-4 w-px bg-border" /><div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm text-muted-foreground"><Flag className="size-4" />End of sequence</div></>)}
         </div>
-      </div>
+      </FlowCanvas>
       
     </div>
   );
@@ -447,4 +448,48 @@ function CampaignDetail({ campaign, enrollments, tasks, onClose }: { campaign: a
     <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search campaign leads" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
     <div className="divide-y">{shown.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
   </DialogContent></Dialog>;
+}
+
+function BranchFork({ yes, no, total }: { yes: number; no: number; total: number }) {
+  const label = (n: number) => (n > total ? "End sequence" : `Go to step ${n}`);
+  return (
+    <div className="flex w-full flex-col items-center" aria-label="Branch">
+      <div className="h-4 w-px bg-border" />
+      <div className="h-px w-2/3 bg-border" />
+      <div className="flex w-2/3 justify-between">
+        {([["Yes", yes, "border-success/40 text-success"], ["No", no, "border-destructive/40 text-destructive"]] as const).map(([k, n, cls]) => (
+          <div key={k} className="flex flex-col items-center">
+            <div className="h-4 w-px bg-border" />
+            <span className={cn("rounded-full border bg-card px-3 py-1 text-xs font-medium", cls)}>{k} → {label(n)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 h-px w-2/3 border-t border-dashed" />
+    </div>
+  );
+}
+
+function FlowCanvas({ children }: { children: ReactNode }) {
+  const [zoom, setZoom] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const clamp = (z: number) => Math.min(1.6, Math.max(0.4, Math.round(z * 100) / 100));
+  return (
+    <div
+      className="relative h-[560px] cursor-grab touch-none overflow-hidden rounded-xl border bg-muted/40 [background-image:radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px] active:cursor-grabbing"
+      onPointerDown={(e) => { if ((e.target as HTMLElement).closest("button,input,textarea,select,[role=combobox],[role=option],label")) return; drag.current = { x: e.clientX, y: e.clientY, ox: pos.x, oy: pos.y }; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { const d = drag.current; if (d) setPos({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y }); }}
+      onPointerUp={() => { drag.current = null; }}
+      onWheel={(e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom((z) => clamp(z - e.deltaY * 0.002)); } else setPos((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY })); }}
+    >
+      <div className="absolute left-1/2 top-6 origin-top" style={{ transform: `translate(calc(-50% + ${pos.x}px), ${pos.y}px) scale(${zoom})` }}>{children}</div>
+      <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg border bg-card p-1 shadow-sm">
+        <Button size="icon" variant="ghost" className="size-8" aria-label="Zoom out" title="Zoom out" onClick={() => setZoom((z) => clamp(z - 0.1))}><ZoomOut /></Button>
+        <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+        <Button size="icon" variant="ghost" className="size-8" aria-label="Zoom in" title="Zoom in" onClick={() => setZoom((z) => clamp(z + 0.1))}><ZoomIn /></Button>
+        <Button size="icon" variant="ghost" className="size-8" aria-label="Reset view" title="Reset view" onClick={() => { setZoom(1); setPos({ x: 0, y: 0 }); }}><Maximize2 /></Button>
+      </div>
+      <p className="pointer-events-none absolute left-3 top-3 flex items-center gap-1 rounded-md bg-card/80 px-2 py-1 text-xs text-muted-foreground"><Hand className="size-3" />Drag to move · Ctrl + scroll to zoom</p>
+    </div>
+  );
 }

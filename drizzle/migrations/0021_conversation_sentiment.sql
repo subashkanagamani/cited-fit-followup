@@ -1,0 +1,1 @@
+ALTER TABLE public.outreach_conversations ADD COLUMN IF NOT EXISTS sentiment text NOT NULL DEFAULT 'unknown' CHECK (sentiment IN ('positive','negative','neutral','unknown')), ADD COLUMN IF NOT EXISTS sentiment_reason text;
