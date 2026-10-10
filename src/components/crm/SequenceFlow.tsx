@@ -160,7 +160,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
         <DialogHeader><DialogTitle>Add a personalized note to your request</DialogTitle></DialogHeader>
         <div className="border-b pb-3 text-sm font-medium text-primary">Primary message</div>
         <div className="flex flex-wrap gap-2 py-2">
-          {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["Company", "company"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={readOnly || note.length + (key?.length ?? 0) + 4 > 300} onClick={() => setNote(current => current + `{{${key}}}`)}>{label}</Button>)}
+          {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["City", "city"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={readOnly || note.length + (key?.length ?? 0) + 4 > 300} onClick={() => setNote(current => current + `{{${key}}}`)}>{label}</Button>)}
         </div>
         <div className="overflow-hidden rounded-lg border border-primary">
           <Textarea autoFocus aria-label="Invitation note" className="min-h-[180px] resize-none border-0 shadow-none focus-visible:ring-0" placeholder="Message" maxLength={300} value={note} readOnly={readOnly} onChange={event => setNote(event.target.value)} />
