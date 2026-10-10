@@ -12,7 +12,7 @@ export const linkedinInbox = createServerFn({ method: "GET" })
     const {db,account,up}=await authorizedAccount(data.accountId,context.userId);
     const result = await up.call(`/chats?account_id=${encodeURIComponent(account.unipile_account_id)}&limit=30${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
     const {data:metadata,error}=await db.from("outreach_conversations").select("*").eq("account_id",account.id);if(error)throw error;
-    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]);return { id: String(chat["id"] ?? ""), name: String(chat["name"] || meta?.name || chat["subject"] || "LinkedIn conversation"), unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null };}), cursor: (result["cursor"] ?? null) as string | null };
+    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]);return { id: String(chat["id"] ?? ""), name: String(chat["name"] || meta?.name || chat["subject"] || "LinkedIn conversation"), unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",sentiment:meta?.sentiment??"unknown",sentiment_reason:meta?.sentiment_reason??null,assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null };}), cursor: (result["cursor"] ?? null) as string | null };
   });
 
 const ChatInput = AccountInput.extend({ chatId: z.string().min(1).max(500) });
