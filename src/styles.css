@@ -121,6 +121,20 @@
 
 .product-content { min-width: 0; }
 .product-content > * { min-width: 0; }
+.inbox-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.inbox-list, .inbox-thread, .inbox-details { height: max(380px, calc(100dvh - 230px)); }
+@media (min-width: 768px) {
+  .inbox-layout { grid-template-columns: 260px minmax(0, 1fr); gap: 0; }
+  .inbox-list { border-right: 1px solid var(--border); border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .inbox-thread { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+}
+@media (min-width: 1280px) {
+  .inbox-layout { grid-template-columns: 275px minmax(0, 1fr) 265px; }
+  .inbox-details { margin-left: 1rem; }
+}
+@media (min-width: 1440px) {
+  .inbox-layout { grid-template-columns: 300px minmax(0, 1fr) 285px; }
+}
 .product-dialog { width: min(calc(100% - 2rem), var(--dialog-width, 80rem)); max-height: calc(100dvh - 2rem); }
 .product-dialog > * { min-width: 0; }
 .product-dialog.campaign-dialog { padding: 0; }
