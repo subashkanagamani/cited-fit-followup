@@ -1,12 +1,10 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
-  Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, LogOut, Mail,
+  Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Mail,
   MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { useMyRole, useSession } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { WorkspaceHeader } from "@/components/crm/WorkspaceHeader";
@@ -53,15 +51,6 @@ const NAV = [
 ] as const;
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
-  const { user } = useSession();
-  const { data: role } = useMyRole(user?.id);
-  const qc = useQueryClient();
-  const navigate = useNavigate();
-  const signOut = async () => {
-    await qc.cancelQueries(); qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
-  };
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <Link to="/dashboard" className="flex items-center gap-2 px-5 py-6 font-display text-2xl font-semibold text-foreground">
@@ -81,11 +70,6 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-4">
-        <p className="truncate text-sm text-sidebar-accent-foreground">{user?.email}</p>
-        <p className="text-xs capitalize opacity-60">{role}</p>
-        <Button variant="ghost" onClick={signOut} className="mt-3 h-8 px-0 text-xs"><LogOut className="size-4" />Sign out</Button>
-      </div>
     </div>
   );
 }

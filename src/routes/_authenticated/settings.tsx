@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { z } from 'zod';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { Linkedin, Mail, MessageCircle } from 'lucide-react';
+import { Linkedin, LogOut, Mail, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/crm/PageHeader';
 import { EntityPage } from '@/components/crm/EntityPage';
 import { OutreachSettings } from '@/components/crm/OutreachOperations';
 import { getIntegrationStatus, listUnipileAccounts, unipileConnectStart } from '@/lib/integrations.functions';
-import { useSession } from '@/hooks/useAuth';
+import { useMyRole, useSession } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { SaasBilling } from '@/components/crm/SaasBilling';
 
@@ -30,7 +30,13 @@ function AccountSettings() {
   return <div className="space-y-5"><div className="border-b pb-4 text-sm"><span className="font-medium">Connected sending accounts</span><p className="mt-1 text-xs text-muted-foreground">{accounts.length} LinkedIn · {data?.ses ? 1 : 0} email sender · {data?.whatsapp ? 1 : 0} WhatsApp Business</p></div>{[{ title: 'LinkedIn', icon: Linkedin, connected: accounts.length > 0, text: 'Connection requests, messages and profile visits from your LinkedIn account.' }, { title: 'Email — Amazon SES', icon: Mail, connected: !!data?.ses, text: 'Send email campaigns and consent-checked sequence steps.' }, { title: 'WhatsApp Business', icon: MessageCircle, connected: !!data?.whatsapp, text: 'Approved templates and delivery tracking through Meta.' }].map((item, i) => <article key={item.title} className="rounded-lg border bg-card p-5"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4"><div className="flex min-w-0 items-center gap-3"><item.icon className="size-6 shrink-0 text-primary" /><div className="min-w-0"><h2 className="text-sm font-semibold">{item.title}</h2><p className="mt-1 text-xs text-muted-foreground">{item.text}</p></div></div>{i === 0 && data?.unipile ? <Button disabled={busy} onClick={async () => { setBusy(true); try { window.location.href = (await connect()).url; } catch (e) { toast.error((e as Error).message); setBusy(false); } }}>Connect</Button> : <Button asChild variant="outline"><Link to="/connections">{item.connected ? 'Manage' : 'Connect'}</Link></Button>}</div><div className="mt-5 bg-muted/60 p-4 text-xs text-muted-foreground">{item.connected ? i === 0 ? accounts.map(a => `${a.name || 'LinkedIn'} · ${a.status === 'ok' ? 'Connected' : 'Needs attention'}`).join(' / ') : 'Provider connected' : 'Not connected'}</div>{i === 0 && accounts.length > 0 && <Button variant="link" className="mt-2 p-0" asChild><Link to="/linkedin">Manage sending limits</Link></Button>}</article>)}<div className="border-t py-4 text-sm text-muted-foreground">SMTP/IMAP and Gmail/Outlook two-way mail are not connected or implemented in this workspace; the email sender above does not receive inbox replies.</div></div>;
 }
 function ProfileSettings() {
-  const { user } = useSession(); const qc = useQueryClient(); const [busy, setBusy] = useState(false);
+  const { user } = useSession(); const { data: role } = useMyRole(user?.id); const qc = useQueryClient(); const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const signOut = async () => {
+    await qc.cancelQueries(); qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: '/auth', replace: true });
+  };
   const { data: profile } = useQuery({ queryKey: ['my-profile', user?.id], enabled: !!user, queryFn: async () => { if (!user) return null; const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(); if (error) throw error; return data; } });
-  return <form key={profile?.full_name ?? 'profile'} className="max-w-xl space-y-5" onSubmit={async e => { e.preventDefault(); if (!user) return; const name = String(new FormData(e.currentTarget).get('name')).trim(); setBusy(true); const { error } = await supabase.from('profiles').update({ full_name: name }).eq('id', user.id); if (error) toast.error(error.message); else { const result = await supabase.auth.updateUser({ data: { full_name: name } }); if (result.error) toast.error(result.error.message); else toast.success('Profile saved'); qc.invalidateQueries({ queryKey: ['my-profile'] }); } setBusy(false); }}><h2 className="text-base font-semibold">Your profile</h2><label className="block text-sm">Full name<Input className="mt-2" name="name" maxLength={200} defaultValue={profile?.full_name ?? String(user?.user_metadata?.['full_name'] ?? '')} /></label><label className="block text-sm">Email<Input className="mt-2" readOnly value={user?.email ?? ''} /></label><Button disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</Button></form>;
+  return <form key={profile?.full_name ?? 'profile'} className="max-w-xl space-y-5" onSubmit={async e => { e.preventDefault(); if (!user) return; const name = String(new FormData(e.currentTarget).get('name')).trim(); setBusy(true); const { error } = await supabase.from('profiles').update({ full_name: name }).eq('id', user.id); if (error) toast.error(error.message); else { const result = await supabase.auth.updateUser({ data: { full_name: name } }); if (result.error) toast.error(result.error.message); else toast.success('Profile saved'); qc.invalidateQueries({ queryKey: ['my-profile'] }); } setBusy(false); }}><h2 className="text-base font-semibold">Your profile</h2><label className="block text-sm">Full name<Input className="mt-2" name="name" maxLength={200} defaultValue={profile?.full_name ?? String(user?.user_metadata?.['full_name'] ?? '')} /></label><label className="block text-sm">Email<Input className="mt-2" readOnly value={user?.email ?? ''} /></label><p className="text-sm capitalize text-muted-foreground">Role: {role ?? '…'}</p><div className="flex items-center gap-2"><Button disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</Button><Button type="button" variant="ghost" onClick={signOut}><LogOut className="size-4" />Sign out</Button></div></form>;
 }
