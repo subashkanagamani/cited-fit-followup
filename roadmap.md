@@ -1,5 +1,5 @@
 # Lead finder
-- [ ] AI lead finder: ICP form, AI search plan, LinkedIn company/people search, fit scoring, add to contacts/companies/list.
+- [x] AI lead finder: ICP form, AI search plan, LinkedIn company/people search, fit scoring, add to contacts/companies/list.
 
 # Full outreach expansion
 - [x] Add lead-operation screens for exclusions, scoring, duplicate review/merge, privacy requests, saved searches and profile enrichment.
