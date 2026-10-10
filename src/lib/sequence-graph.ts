@@ -1,5 +1,5 @@
 export type SequenceAction = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation" | "send_email" | "send_whatsapp";
-export type SequenceStep = { a: SequenceAction; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied"; yes?: number; no?: number; b?: string; position?: { x: number; y: number } };
+export type SequenceStep = { a: SequenceAction; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied" | undefined; yes?: number | undefined; no?: number | undefined; b?: string | undefined; position?: { x: number; y: number } | undefined };
 
 export function nextTarget(steps: SequenceStep[], index: number, branch: "yes" | "no") {
   const value = steps[index]?.[branch];
@@ -11,16 +11,17 @@ export function insertSequenceStep(steps: SequenceStep[], source: number | null,
   const at = source === null ? steps.length : source + 1;
   const remap = (target: number) => target > at ? target + 1 : target;
   const originalTarget = source === null ? steps.length + 1 : nextTarget(steps, source, branch);
-  const next = steps.map((step, i) => ({ ...step, position: undefined, yes: remap(nextTarget(steps, i, "yes")), no: remap(nextTarget(steps, i, "no")) }));
+  const next: SequenceStep[] = steps.map((step, i) => ({ ...step, position: undefined, yes: source === null && nextTarget(steps, i, "yes") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "yes")), no: source === null && nextTarget(steps, i, "no") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "no")) }));
   next.splice(at, 0, { a: action, d: steps.length ? 1 : 0, m: ["send_message", "send_invitation", "send_email", "send_whatsapp"].includes(action) ? "Hi {{first_name}}, " : "", condition: "always", yes: remap(originalTarget) });
-  if (source !== null) next[source] = { ...next[source], [branch]: at + 1 };
+  const parent = source === null ? undefined : next[source];
+  if (source !== null && parent) next[source] = { ...parent, [branch]: at + 1 };
   return next;
 }
 
 export function removeSequenceStep(steps: SequenceStep[], index: number): SequenceStep[] {
   const bypass = nextTarget(steps, index, "yes");
   const remap = (target: number) => { const resolved = target === index + 1 ? bypass : target; return resolved > index + 1 ? resolved - 1 : resolved; };
-  return steps.flatMap((step, i) => i === index ? [] : [{ ...step, position: undefined, yes: remap(nextTarget(steps, i, "yes")), no: remap(nextTarget(steps, i, "no")) }]);
+  return steps.flatMap((step, i) => i === index ? [] : [{ ...step, position: undefined, yes: source === null && nextTarget(steps, i, "yes") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "yes")), no: source === null && nextTarget(steps, i, "no") === steps.length + 1 ? at + 1 : remap(nextTarget(steps, i, "no")) }]);
 }
 
 export function reachableSequenceSteps(steps: SequenceStep[]) {
