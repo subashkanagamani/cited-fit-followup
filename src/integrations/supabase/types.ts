@@ -902,6 +902,7 @@ export type Database = {
           experiment_enabled: boolean
           goal: string
           id: string
+          lead_filters: Json
           list_id: string | null
           message: string
           name: string
@@ -932,6 +933,7 @@ export type Database = {
           experiment_enabled?: boolean
           goal?: string
           id?: string
+          lead_filters?: Json
           list_id?: string | null
           message?: string
           name: string
@@ -962,6 +964,7 @@ export type Database = {
           experiment_enabled?: boolean
           goal?: string
           id?: string
+          lead_filters?: Json
           list_id?: string | null
           message?: string
           name?: string
