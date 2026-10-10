@@ -381,7 +381,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
   return (
     <div className="space-y-4">
       {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Template name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id??null});if(error)toast.error(error.message);else{toast.success("Template saved");qc.invalidateQueries();}}}>Save template</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a template</Button></div>}
-      <SequenceFlow steps={steps} setSteps={setSteps} readOnly={readOnly} />
+      <SequenceFlow steps={steps} setSteps={setSteps} readOnly={readOnly} editableDelays />
       
     </div>
   );
