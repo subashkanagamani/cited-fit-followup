@@ -1499,6 +1499,8 @@ export type Database = {
           owner_id: string
           picture: string | null
           remind_at: string | null
+          sentiment: string
+          sentiment_reason: string | null
           updated_at: string
           workspace_id: string
         }
@@ -1516,6 +1518,8 @@ export type Database = {
           owner_id: string
           picture?: string | null
           remind_at?: string | null
+          sentiment?: string
+          sentiment_reason?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -1533,6 +1537,8 @@ export type Database = {
           owner_id?: string
           picture?: string | null
           remind_at?: string | null
+          sentiment?: string
+          sentiment_reason?: string | null
           updated_at?: string
           workspace_id?: string
         }
