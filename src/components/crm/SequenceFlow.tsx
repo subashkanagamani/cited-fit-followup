@@ -17,7 +17,7 @@ const branchLabels: Record<string, { yes: string; no: string }> = { connected: {
 const delayLabel = (d?: number) => d === undefined ? null : d === 0 ? "No delay" : `${d} ${d === 1 ? "day" : "days"}`;
 const conditions = { always: "Always run", connected: "If connected", not_connected: "If not connected", no_reply: "If no reply", replied: "If replied" };
 type DelayField = "d" | "nextDelay" | "yesDelay" | "noDelay";
-type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "add" | "delay"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no" | undefined; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean; action?: SequenceAction | undefined; delay?: number | undefined; branchText?: string | undefined; ab?: boolean; terminal?: boolean; split?: boolean; edit?: (index: number, field: DelayField, value: number) => void; delayField?: DelayField; remove?: (index: number) => void };
+type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "add" | "delay"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no" | undefined; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean; editableDelays?: boolean; action?: SequenceAction | undefined; delay?: number | undefined; branchText?: string | undefined; ab?: boolean; terminal?: boolean; split?: boolean; edit?: (index: number, field: DelayField, value: number) => void; delayField?: DelayField; remove?: (index: number) => void };
 type FlowNode = Node<FlowData>;
 
 function AddNodeMenu({ data }: { data: FlowData }) {
@@ -41,7 +41,7 @@ function TreeNode({ data, selected }: NodeProps<FlowNode>) {
   if (data.kind === "add" || data.kind === "delay") return <div className="sequence-junction flex w-[320px] flex-col items-center justify-center gap-4">
     {data.source !== null && <Handle type="target" position={Position.Top} isConnectable={false} />}
     {data.branchText && <span className={cn("sequence-branch-label text-sm font-semibold", data.branch === "no" ? "text-destructive" : "text-success")}>{data.branchText}</span>}
-    {data.delay !== undefined && <Button variant="outline" disabled={data.readOnly} className="sequence-delay nodrag nopan h-10 gap-2 rounded-full px-4" aria-label={`Edit delay before ${data.title}`} onClick={() => { if(data.index !== undefined) data.edit?.(data.index, data.delayField ?? "d", data.delay ?? 0); }}><Clock className="size-5" />{delayLabel(data.delay)}</Button>}
+    {data.delay !== undefined && <Button variant="outline" disabled={!data.editableDelays} className="sequence-delay nodrag nopan h-10 gap-2 rounded-full px-4" aria-label={`Edit delay before ${data.title}`} onClick={event => { event.stopPropagation(); if(data.index !== undefined) data.edit?.(data.index, data.delayField ?? "d", data.delay ?? 0); }}><Clock className="size-5" />{delayLabel(data.delay)}</Button>}
     {data.kind === "add" && <AddNodeMenu data={data} />}
     {!data.terminal && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
   </div>;
@@ -56,7 +56,7 @@ function TreeNode({ data, selected }: NodeProps<FlowNode>) {
 }
 const nodeTypes = { sequence: TreeNode };
 
-function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, readOnly: boolean, edit: NonNullable<FlowData["edit"]>, remove: NonNullable<FlowData["remove"]>) {
+function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, readOnly: boolean, edit: NonNullable<FlowData["edit"]>, remove: NonNullable<FlowData["remove"]>, editableDelays: boolean) {
   const nodes: FlowNode[] = [];
   const edges: Edge[] = [];
   const reachable = reachableSequenceSteps(steps);
@@ -69,7 +69,7 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
     const id = `add-${source}-${branch ?? "next"}`;
     const delayField: DelayField = !terminal ? "d" : branch === "yes" ? "yesDelay" : branch === "no" ? "noDelay" : "nextDelay";
     const delay = terminal ? steps[index]?.[delayField] ?? 0 : steps[target - 1]?.d;
-    nodes.push({ id, type: "sequence", draggable: false, position: { x: 0, y: 0 }, data: { title: branch ? `Add ${branch === "yes" ? "Yes" : "No"} step after ${index + 1}` : `Add step after ${index + 1}`, kind: terminal ? "add" : "delay", source: index, index: terminal ? index : target - 1, branch, branchText: branch ? branchLabels[condition ?? ""]?.[branch] : undefined, delay, delayField, terminal, add, readOnly, edit } });
+    nodes.push({ id, type: "sequence", draggable: false, position: { x: 0, y: 0 }, data: { title: branch ? `Add ${branch === "yes" ? "Yes" : "No"} step after ${index + 1}` : `Add step after ${index + 1}`, kind: terminal ? "add" : "delay", source: index, index: terminal ? index : target - 1, branch, branchText: branch ? branchLabels[condition ?? ""]?.[branch] : undefined, delay, delayField, terminal, add, readOnly, editableDelays, edit } });
     edge(source, id, branch);
     if (!terminal) { const plus = `${id}-plus`; nodes.push({id: plus, type:"sequence", draggable:false, position:{x:0,y:0}, data:{title: `Add step after ${index + 1}${branch ? ` on ${branch}` : ""}`, kind:"add", source:index, branch, add, readOnly, terminal:false}}); edge(id, plus); edge(plus, entry(target)); }
   };
@@ -96,11 +96,11 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   return { nodes: nodes.map(node => { const p = graph.node(node.id); const position = { x: width - p.x - 160, y: p.y - height(node) / 2 }; return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? position : position }; }), edges };
 }
 
-export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {
+export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean }) {
   return <ReactFlowProvider><SequenceFlowInner {...props} /></ReactFlowProvider>;
 }
 
-function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {
+function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOnly }: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean }) {
   const flow = useReactFlow();
   const topology = steps.map(s => `${s.a}:${s.condition}:${s.conditionOnly}:${s.yes}:${s.no}`).join("|");
   const addChoice: NonNullable<FlowData["add"]> = (value, source, branch) => {
@@ -123,9 +123,9 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
   const [delayEditor, setDelayEditor] = useState<{ index: number; field: DelayField } | null>(null);
   const [delayValue, setDelayValue] = useState(0);
   const [delayUnit, setDelayUnit] = useState<"days" | "hours">("days");
-  const openDelay: NonNullable<FlowData["edit"]> = (index, field, value) => { setDelayValue(value); setDelayUnit("days"); setDelayEditor({ index, field }); };
+  const openDelay: NonNullable<FlowData["edit"]> = (index, field, value) => { if (!editableDelays) return; setDelayValue(value); setDelayUnit("days"); setDelayEditor({ index, field }); };
   const deleteStep = (index: number) => { if (readOnly) return; setSteps(removeSequenceStep(steps, index)); setSelected(null); setNoteIndex(null); setDelayEditor(null); };
-  const graph = useMemo(() => buildTree(steps, addChoice, readOnly, openDelay, deleteStep), [steps, readOnly]);
+  const graph = useMemo(() => buildTree(steps, addChoice, readOnly, openDelay, deleteStep, editableDelays), [steps, readOnly, editableDelays]);
   const [nodes, setNodes] = useState<FlowNode[]>(graph.nodes);
   const [zoom, setZoom] = useState(1);
   const [variant, setVariant] = useState(false);
@@ -153,8 +153,8 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-3">
           {!step.conditionOnly && <Select value={step.a} disabled={readOnly} onValueChange={v => update({ a: v as SequenceAction })}><SelectTrigger aria-label="Step action"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(labels).map(([key, value]) => <SelectItem key={key} value={key}>{value}</SelectItem>)}</SelectContent></Select>}
-          <Button variant="outline" disabled={readOnly} onClick={() => openDelay(selected, "d", step.d)}><Clock className="size-4" />Delay: {delayLabel(step.d)}</Button>
-          <Select value={step.condition ?? "always"} onValueChange={v => update({ condition: v as SequenceStep["condition"] })}><SelectTrigger aria-label="Step condition"><GitBranch className="size-4" /><SelectValue /></SelectTrigger><SelectContent>{Object.entries(conditions).filter(([key]) => !step.conditionOnly || key !== "always").map(([key, value]) => <SelectItem key={key} value={key}>{value}</SelectItem>)}</SelectContent></Select>
+          <Button variant="outline" disabled={!editableDelays} onClick={() => openDelay(selected, "d", step.d)}><Clock className="size-4" />Delay: {delayLabel(step.d)}</Button>
+          <Select value={step.condition ?? "always"} disabled={readOnly} onValueChange={v => update({ condition: v as SequenceStep["condition"] })}><SelectTrigger aria-label="Step condition"><GitBranch className="size-4" /><SelectValue /></SelectTrigger><SelectContent>{Object.entries(conditions).filter(([key]) => !step.conditionOnly || key !== "always").map(([key, value]) => <SelectItem key={key} value={key}>{value}</SelectItem>)}</SelectContent></Select>
 
         </div>
         <div className="space-y-3">
@@ -174,7 +174,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly }: { steps: SequenceStep[
         </div>
         {delayUnit === "hours" && <p className="text-xs text-muted-foreground">Hour delays currently use 24-hour increments.</p>}
         <DialogFooter className="sm:justify-start">
-          <Button className="flex-1" disabled={readOnly || !Number.isFinite(delayValue) || delayValue < 0 || delayValue > (delayUnit === "days" ? 60 : 1440) || !Number.isInteger(delayUnit === "days" ? delayValue : delayValue / 24)} onClick={() => { if (!delayEditor) return; setSteps(steps.map((s, i) => i === delayEditor.index ? { ...s, [delayEditor.field]: delayUnit === "days" ? delayValue : delayValue / 24 } : s)); setDelayEditor(null); }}>Apply</Button>
+          <Button className="flex-1" disabled={!editableDelays || !Number.isFinite(delayValue) || delayValue < 0 || delayValue > (delayUnit === "days" ? 60 : 1440) || !Number.isInteger(delayUnit === "days" ? delayValue : delayValue / 24)} onClick={() => { if (!delayEditor) return; setSteps(steps.map((s, i) => i === delayEditor.index ? { ...s, [delayEditor.field]: delayUnit === "days" ? delayValue : delayValue / 24 } : s)); setDelayEditor(null); }}>Apply</Button>
           <Button variant="ghost" onClick={() => setDelayEditor(null)}>Cancel</Button>
         </DialogFooter>
       </DialogContent>
