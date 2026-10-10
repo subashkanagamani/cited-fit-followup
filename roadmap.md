@@ -16,6 +16,7 @@
 - [x] Replace the dashboard with outreach metrics, campaign steps, saved inbox summaries and pipeline using real workspace data; verified signed-in campaign wizard, inbox navigation, and layouts at 1280px, 889px and 390px with no page errors.
 
 # Full outreach expansion
+- [x] Simplify sequence creation with inline plus menus containing actions and conditions, and separate Yes/No plus buttons; signed-in connection-request → acceptance-check → message/email branches saved and reopened, test draft removed, ten focused tests pass. No live sending tested.
 - [x] Rebuild the sequence canvas with connected Yes/No condition/action paths, branch-specific additions, remapped targets, dragging and library-managed zoom; signed-in draft save/readback verified, test draft removed, and 16 focused tests pass. Live branch execution remains unverified below.
 - [x] Add lead-operation screens for exclusions, scoring, duplicate review/merge, privacy requests, saved searches and profile enrichment.
 - [x] Add campaign branches, reusable templates, active enrollment, experiments, approvals and outcomes.
