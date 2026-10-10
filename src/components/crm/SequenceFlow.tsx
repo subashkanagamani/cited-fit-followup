@@ -20,7 +20,7 @@ function AddNodeMenu({ data }: { data: FlowData }) {
 }
 
 function TreeNode({ data, selected }: NodeProps<FlowNode>) {
-  if (data.kind === "add") return <div className="flex w-[260px] flex-col items-center gap-2"><Handle type="target" position={Position.Top} isConnectable={false} />{data.branch && <span className={cn("text-sm font-semibold", data.branch === "yes" ? "text-success" : "text-destructive")}>{data.branch === "yes" ? "Yes" : "No"}</span>}<AddNodeMenu data={data} /><Handle type="source" position={Position.Bottom} isConnectable={false} /></div>;
+  if (data.kind === "add") return <div className="flex w-[260px] flex-col items-center gap-2" onClick={event => event.stopPropagation()}><Handle type="target" position={Position.Top} isConnectable={false} />{data.branch && <span className={cn("text-sm font-semibold", data.branch === "yes" ? "text-success" : "text-destructive")}>{data.branch === "yes" ? "Yes" : "No"}</span>}<AddNodeMenu data={data} /><Handle type="source" position={Position.Bottom} isConnectable={false} /></div>;
   return <div className={cn("sequence-node w-[260px] rounded-lg border bg-card px-4 py-3 shadow-soft", selected && "ring-2 ring-primary", data.warning && "border-warning", data.kind === "condition" && "border-primary/50 bg-accent")}>
     {data.kind !== "start" && <Handle type="target" position={Position.Top} isConnectable={false} />}
     <div className="flex items-center gap-2 text-sm font-medium">
