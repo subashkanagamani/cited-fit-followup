@@ -2,10 +2,11 @@
 
 ## Current delivery
 - A separate SaaS control plane holds workspaces, membership roles, subscriptions, immutable usage events and billing documents.
-- Existing profile memberships are backfilled into the original workspace; no records, accounts or provider secrets are removed.
+- Every sign-up gets its own workspace (or joins via an owner/admin invite token); every customer table carries workspace_id with restrictive membership policies and a workspace_guard trigger, so tenants cannot cross-read or cross-link.
+- Provider connections (SES email, WhatsApp, LinkedIn OAuth app) are per-workspace rows in `integrations` (PK provider+workspace_id); only workspace owner/admins manage their own. Unipile and the runner token stay platform-managed on the legacy workspace and are never shown to customers.
+- Webhooks resolve the owning workspace from the payload (WhatsApp by phone_number_id, LinkedIn callback by the initiating user); signature verification uses that workspace's secret.
 - Billing reads derive membership from the authenticated user, apply database membership policies and never use an admin client.
 - Billing tables accept no customer writes. No payment provider, trial, subscription or credit grant is enabled.
-- The original CRM and outreach execution remain single-workspace. The billing foundation is not full tenant isolation.
 
 ## Required tenant conversion
 1. Add and backfill `workspace_id` on all customer-owned CRM, outreach, account and settings records. No default may silently send new customers into the original workspace.
