@@ -11,7 +11,7 @@ async function assertManager(context: Ctx) {
 }
 
 async function currentWorkspace(context: Ctx) {
-  const { data: ws } = await context.supabase.rpc("current_workspace_id");
+  const { data: ws } = await context.supabase.rpc("current_workspace_id", {});
   if (!ws) throw new Error("No workspace");
   return ws as string;
 }
