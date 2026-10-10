@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { Download, Pencil, Plus, Search, Trash2, Upload, LayoutGrid, List, Users } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ import { money, refLabel, useBulkInsert, useBulkRemove, useRemove, useRows, useS
 import { download, parseCsv, toCsv } from "@/lib/csv";
 import { EntityForm } from "./EntityForm";
 import { PageHeader } from "./PageHeader";
+import { ProspectFilters, emptyProspectFilters, filterProspect } from './ProspectFilters';
+import { LIFECYCLE } from '@/lib/crm-config';
 
 function useRefMap(field: FieldDef["ref"]) {
   const { data = [] } = useRows(field ?? "contacts");
@@ -42,12 +44,15 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
 }) {
   const cfg = ENTITIES[table];
-  const nameKey = cfg.fields[0]!.key;
+  const nameKey = cfg.fields[0]?.key ?? 'name';
   const { data = [], isLoading } = useRows(table);
   const save = useSave(table, cfg.logAs, nameKey);
   const remove = useRemove(table);
   const bulk = useBulkInsert(table);
   const [q, setQ] = useState("");
+  const [view, setView] = useState('table');
+  const [prospectFilters, setProspectFilters] = useState(emptyProspectFilters);
+  const { data: contactLists = [] } = useRows('contact_lists');
   const [editing, setEditing] = useState<Row | null>(null);
   const [open, setOpen] = useState(false);
   const [toDelete, setToDelete] = useState<Row | null>(null);
@@ -63,7 +68,8 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   const cols = cfg.fields.filter((f) => f.list);
   const rows = data
     .filter((r) => (filter ? filter(r) : true))
-    .filter((r) => !q || cfg.searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(q.toLowerCase())));
+    .filter((r) => !q || cfg.searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(q.toLowerCase())) || table === 'contacts' && String(maps.companies.get(r.company_id) ?? '').toLowerCase().includes(q.toLowerCase()))
+    .filter(r => table !== 'contacts' || filterProspect(r, prospectFilters, contactLists));
 
   const visibleIds = rows.map((r) => r.id as string);
   const selIds = visibleIds.filter((id) => selected.has(id));
@@ -93,7 +99,8 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
 
   return (
     <div className="space-y-6">
-      <PageHeader title={cfg.title} description={description}>
+      <PageHeader title={table === 'contacts' ? 'Prospects' : cfg.title} description={description}>
+        {table === 'contacts' && <div className="flex rounded-md bg-muted p-1"><Button size="sm" variant={view === 'table' ? 'outline' : 'ghost'} onClick={() => setView('table')}><List />Table</Button><Button size="sm" variant={view === 'board' ? 'outline' : 'ghost'} onClick={() => setView('board')}><LayoutGrid />Board</Button></div>}
         {headerExtra}
         {importable && (
           <>
@@ -110,6 +117,8 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
       </div><span className="text-sm text-muted-foreground">{rows.length} records</span></div>
 
+      {table === 'contacts' && <ProspectFilters value={prospectFilters} onChange={setProspectFilters} rows={data} lists={contactLists} />}
+
       {selIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5">
           <span className="text-sm font-medium">{selIds.length} selected</span>
@@ -118,7 +127,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      {table === 'contacts' && view === 'board' ? <div className="flex gap-4 overflow-x-auto pb-4">{LIFECYCLE.map(stage => <section key={stage.value} className="w-64 shrink-0"><h2 className="mb-3 flex justify-between text-xs font-semibold">{stage.label}<span className="text-muted-foreground">{rows.filter(r => r.lifecycle_stage === stage.value).length}</span></h2><div className="space-y-3">{rows.filter(r => r.lifecycle_stage === stage.value).map(r => <article key={r.id} className="space-y-3 rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /><Button variant="link" className="h-auto min-w-0 whitespace-normal p-0 text-left text-foreground" onClick={() => onRowClick?.(r)}>{r.first_name} {r.last_name}</Button></div><p className="text-xs text-muted-foreground">{r.job_title || 'No job title'}</p><p className="text-xs text-muted-foreground">{maps.companies.get(r.company_id) ?? ''}</p><div className="flex items-center justify-between"><Badge variant="secondary">Score {r.lead_score}</Badge><Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setToDelete(r)}><Trash2 className="text-destructive" /></Button></div></article>)}{!rows.some(r => r.lifecycle_stage === stage.value) && <div className="border border-dashed p-8 text-center text-xs text-muted-foreground">No prospects</div>}</div></section>)}</div> : <div className="overflow-x-auto rounded-lg border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
@@ -130,7 +139,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
           <TableBody>
             {isLoading && <TableRow><TableCell colSpan={cols.length + 2} className="py-10 text-center text-muted-foreground">Loading…</TableCell></TableRow>}
             {!isLoading && rows.length === 0 && (
-              <TableRow><TableCell colSpan={cols.length + 2} className="py-12 text-center text-muted-foreground">No {cfg.title.toLowerCase()} yet. Create your first {cfg.singular}.</TableCell></TableRow>
+              <TableRow><TableCell colSpan={cols.length + 2} className="py-16 text-center text-muted-foreground"><Users className="mx-auto mb-4 size-9 opacity-40" /><p className="font-medium text-foreground">{data.length ? 'No matching records' : `No ${table === 'contacts' ? 'prospects' : cfg.title.toLowerCase()} yet`}</p></TableCell></TableRow>
             )}
             {rows.map((r) => (
               <TableRow key={r.id} className={onRowClick ? "cursor-pointer" : ""} onClick={() => onRowClick?.(r)}>
@@ -147,7 +156,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
             ))}
           </TableBody>
         </Table>
-      </div>
+      </div>}
 
       <EntityForm
         open={open} onOpenChange={setOpen} fields={cfg.fields} initial={editing} extraFields={extraFields} listPicker={table === "contacts"}

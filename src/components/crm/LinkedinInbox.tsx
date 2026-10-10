@@ -32,6 +32,7 @@ export function LinkedinInbox() {
   const [accountId, setAccountId] = useState("");
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [search, setSearch] = useState("");
+  const [inboxFilter, setInboxFilter] = useState('all');
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   useEffect(() => { if (!accountId && mine[0]) setAccountId(mine[0].id); }, [accounts, accountId, user?.id]);
@@ -57,8 +58,8 @@ export function LinkedinInbox() {
     <div className="grid min-h-[520px] grid-cols-1 overflow-hidden rounded-lg border bg-card md:grid-cols-[300px_1fr]">
       <div className="border-b md:border-b-0 md:border-r">
         <div className="relative m-3"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search conversations" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        <label className="m-3 flex items-center justify-between text-xs">Unread only<Switch checked={unread} onCheckedChange={setUnread}/></label><div className="max-h-[440px] overflow-y-auto">
-          {allChats.filter((chat) => (!unread||Number(chat.unread_count)>0)&&`${chatName(chat)} ${chat.labels.join(" ")}`.toLowerCase().includes(search.toLowerCase())).map((chat) => <Button key={String(chat["id"])} variant="ghost" className={cn("h-auto w-full justify-start whitespace-normal rounded-none border-t p-4 text-left", selected?.["id"] === chat["id"] && "bg-accent")} onClick={() => { setSelected(chat); setText("");setLabels(chat.labels.join(", "));setClassification(chat.classification);setAssignee(chat.assignee_id??"");setContactId(chat.contact_id??"");setReminder(chat.remind_at?new Date(chat.remind_at).toISOString().slice(0,16):""); }}>
+        <div className="m-3 flex flex-wrap gap-1">{[{ value: 'all', label: 'All' }, { value: 'unread', label: 'Unread' }, { value: 'mine', label: 'Mine' }, { value: 'interested', label: 'Positive' }, { value: 'not_interested', label: 'Not interested' }].map(f => <Button key={f.value} size="sm" variant={inboxFilter === f.value ? 'secondary' : 'ghost'} onClick={() => setInboxFilter(f.value)}>{f.label}</Button>)}</div><div className="max-h-[440px] overflow-y-auto">
+          {allChats.filter((chat) => (inboxFilter === 'all' || inboxFilter === 'unread' && Number(chat.unread_count) > 0 || inboxFilter === 'mine' && chat.assignee_id === user?.id || chat.classification === inboxFilter)&&`${chatName(chat)} ${chat.labels.join(" ")}`.toLowerCase().includes(search.toLowerCase())).map((chat) => <Button key={String(chat["id"])} variant="ghost" className={cn("h-auto w-full justify-start whitespace-normal rounded-none border-t p-4 text-left", selected?.["id"] === chat["id"] && "bg-accent")} onClick={() => { setSelected(chat); setText("");setLabels(chat.labels.join(", "));setClassification(chat.classification);setAssignee(chat.assignee_id??"");setContactId(chat.contact_id??"");setReminder(chat.remind_at?new Date(chat.remind_at).toISOString().slice(0,16):""); }}>
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-primary"><MessageSquare className="size-4" /></span><span className="min-w-0 flex-1"><span className="block truncate font-medium">{chatName(chat)}</span><span className="mt-1 block text-xs text-muted-foreground">{Number(chat["unread_count"] ?? 0) > 0 ? `${chat["unread_count"]} unread` : "Conversation"}</span></span>
           </Button>)}
           {chats.isFetching && <p className="p-4 text-sm text-muted-foreground">Loading conversations…</p>}

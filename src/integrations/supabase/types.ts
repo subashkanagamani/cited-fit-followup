@@ -1493,35 +1493,53 @@ export type Database = {
         Row: {
           ai_paused_reason: string | null
           booking_url: string
+          company_name: string
+          goal: string
           id: string
+          ideal_customer: string
           offer: string
+          onboarding_completed: boolean
           report_email: string
           retention_days: number
+          timezone: string
           tone: string
           updated_at: string
           updated_by: string | null
+          website: string
         }
         Insert: {
           ai_paused_reason?: string | null
           booking_url?: string
+          company_name?: string
+          goal?: string
           id?: string
+          ideal_customer?: string
           offer?: string
+          onboarding_completed?: boolean
           report_email?: string
           retention_days?: number
+          timezone?: string
           tone?: string
           updated_at?: string
           updated_by?: string | null
+          website?: string
         }
         Update: {
           ai_paused_reason?: string | null
           booking_url?: string
+          company_name?: string
+          goal?: string
           id?: string
+          ideal_customer?: string
           offer?: string
+          onboarding_completed?: boolean
           report_email?: string
           retention_days?: number
+          timezone?: string
           tone?: string
           updated_at?: string
           updated_by?: string | null
+          website?: string
         }
         Relationships: []
       }

@@ -1,0 +1,4 @@
+import { createFileRoute } from '@tanstack/react-router';
+import { LinkedinInbox } from '@/components/crm/LinkedinInbox';
+export const Route = createFileRoute('/_authenticated/inbox')({ head: () => ({ meta: [{ title: 'Inbox — RevoLogic' }, { name: 'description', content: 'Read LinkedIn conversations and manage replies, assignments and reminders.' }, { property: 'og:title', content: 'Inbox — RevoLogic' }, { property: 'og:description', content: 'Your connected LinkedIn conversations and reviewed reply drafts.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Inbox });
+function Inbox() { return <LinkedinInbox />; }

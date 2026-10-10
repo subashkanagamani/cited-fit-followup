@@ -27,3 +27,5 @@
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder turns an ideal customer profile into AI-planned LinkedIn searches via Unipile and AI-scored results stored for review; nothing enters the CRM until a teammate adds selected results, so AI never creates contacts on its own.
 - The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.
+- Workspace onboarding and settings share a persisted workspace form; manager authorization is checked server-side, and discovery/campaign defaults read the same settings.
+- Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.

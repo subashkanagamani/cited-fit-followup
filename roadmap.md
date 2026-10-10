@@ -1,4 +1,7 @@
 # Lead finder
+- [x] Screenshot upgrade: shared navigation/header, expanded dashboard, prospects filters/board, dedicated inbox/campaigns, workspace onboarding/settings and truthful integration catalog.
+- [x] Verified signed-in onboarding save/readback, prospects board/table, AI pipeline answer and seven new/reworked screens at 1280px, 889px and 390px; 14 tests pass. Removed temporary workspace details.
+- [ ] Screenshot-only external capabilities: HubSpot/Pipedrive sync, Slack alerts, ChatGPT/Claude app access, extension/API token, Zapier and outbound webhooks, SMTP/IMAP and Gmail/Outlook two-way inbox require separate authorized integrations; catalog marks these unavailable. Paid plans/seats/trials require a real pricing policy and payment setup; no fake purchasing controls.
 - [x] AI lead finder: ICP form, AI search plan, LinkedIn company/people search, fit scoring, add to contacts/companies/list.
 
 # Dashboard reference redesign
