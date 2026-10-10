@@ -8,9 +8,12 @@ type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => Pro
 async function assertManager(context: Ctx) {
   const { data } = await context.supabase.rpc("is_manager", { _user_id: context.userId });
   if (!data) throw new Error("Only the workspace owner or an admin can change connections.");
-  // Provider credentials are still platform-wide; only platform operators may change them.
-  const { data: platform } = await context.supabase.rpc("is_platform_admin", {});
-  if (!platform) throw new Error("Email and WhatsApp sending are managed by the RevoLogic team for now.");
+}
+
+async function currentWorkspace(context: Ctx) {
+  const { data: ws } = await context.supabase.rpc("current_workspace_id");
+  if (!ws) throw new Error("No workspace");
+  return ws as string;
 }
 
 async function admin() {
@@ -32,16 +35,17 @@ function origin() {
 // ---------------- Status ----------------
 export const getIntegrationStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
+    const ws = await currentWorkspace(context as Ctx);
     const db = await admin();
-    const { data } = await db.from("integrations").select("provider, config, updated_at");
+    const { data } = await db.from("integrations").select("provider, config, updated_at").eq("workspace_id", ws);
     const base = origin();
     const byProvider = Object.fromEntries((data ?? []).map((r) => [r.provider, { config: r.config as Record<string, string>, updated_at: r.updated_at }]));
     return {
       ses: byProvider["ses"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
-      unipile: (byProvider["unipile"] || (await import("./unipile.server")).platformUnipileConfigured()) ? { config: {}, updated_at: null } : null,
+      unipile: (await import("./unipile.server")).platformUnipileConfigured() ? { config: {}, updated_at: null } : null,
       urls: {
         whatsappWebhook: `${base}/api/public/whatsapp/webhook`,
         linkedinRedirect: `${base}/api/public/linkedin/callback`,
