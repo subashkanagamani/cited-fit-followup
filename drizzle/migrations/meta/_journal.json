@@ -120,6 +120,13 @@
       "when": 1791609717802,
       "tag": "0016_workspace_onboarding_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1791610319863,
+      "tag": "0017_saas_workspace_billing_foundation",
+      "breakpoints": true
     }
   ]
 }
