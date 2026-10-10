@@ -143,8 +143,8 @@ export function ContactImportDialog() {
   };
 
   const Step = ({ n, title, done, active }: { n: number; title: string; done?: boolean; active?: boolean }) => (
-    <h3 className={cn("flex items-center gap-2 text-lg font-semibold", !active && !done && "text-muted-foreground/60")}>
-      {done ? <CheckCircle2 className="size-5 text-success" /> : <span className="grid size-6 place-items-center rounded-full border text-xs">{n}</span>}{title}
+    <h3 className={cn("flex min-w-0 items-center gap-2 text-base font-semibold sm:text-lg", !active && !done && "text-muted-foreground/60")}>
+      {done ? <CheckCircle2 className="size-5 shrink-0 text-success" /> : <span className="grid size-6 shrink-0 place-items-center rounded-full border text-xs">{n}</span>}{title}
     </h3>
   );
 
@@ -162,9 +162,9 @@ export function ContactImportDialog() {
             <div className="grid gap-4 sm:grid-cols-2">
               {[{ m: "file" as const, icon: FileUp, t: "Import from a file", d: "Import your contacts from a .csv, .xlsx or .txt file." },
                 { m: "paste" as const, icon: ClipboardPaste, t: "Copy-paste", d: "Paste the contacts as text from a spreadsheet or a similar list." }].map((o) => (
-                <button key={o.m} onClick={() => setMode(o.m)} className="rounded-xl border p-5 text-left transition-colors hover:border-primary">
+                <Button variant="outline" key={o.m} onClick={() => setMode(o.m)} className="h-auto flex-col items-start whitespace-normal rounded-lg border p-5 text-left transition-colors hover:border-primary">
                   <o.icon className="size-7 text-primary" /><p className="mt-4 font-semibold">{o.t}</p><p className="mt-1 text-sm text-muted-foreground">{o.d}</p>
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -172,10 +172,10 @@ export function ContactImportDialog() {
           {mode !== "pick" && (
             <div className="space-y-6">
               <section className="space-y-3 border-b pb-6">
-                <div className="flex items-center justify-between gap-3">
+                <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <Step n={1} title={mode === "file" ? "Upload your file" : "Paste your contacts"} done={!!grid} active />
                   {grid ? <Button variant="link" onClick={() => setGrid(null)}>Edit</Button> :
-                    <Button variant="link" onClick={() => download("contacts-example.csv", "first_name,last_name,email,mobile,job_title,company,linkedin_url\nPriya,Sharma,priya@example.com,+919800000000,Head of Sales,Acme,https://www.linkedin.com/in/priyasharma\n")}><Download className="size-4" />Download example file (.csv)</Button>}
+                    <Button variant="link" className="h-auto min-w-0 justify-start whitespace-normal px-0 text-left sm:justify-end" onClick={() => download("contacts-example.csv", "first_name,last_name,email,mobile,job_title,company,linkedin_url\nPriya,Sharma,priya@example.com,+919800000000,Head of Sales,Acme,https://www.linkedin.com/in/priyasharma\n")}><Download className="size-4 shrink-0" />Download example file (.csv)</Button>}
                 </div>
                 {grid ? <p className="text-sm text-muted-foreground">{grid.source}: {grid.rows.length} lines and {grid.headers.length} columns</p> : mode === "file" ? (
                   <>
@@ -238,7 +238,7 @@ export function ContactImportDialog() {
                     )}
                     {listMode === "new" && <Input className="max-w-sm" maxLength={120} value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="List name" />}
                     <label className="flex items-center gap-2 text-sm"><Checkbox checked={skipDupes} onCheckedChange={(v) => setSkipDupes(!!v)} />Don't create duplicates (match by email or LinkedIn URL)</label>
-                    <div className="flex justify-end gap-3 pt-2">
+                    <div className="flex flex-wrap justify-end gap-3 pt-2">
                       <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
                       <Button onClick={run} disabled={busy || !hasName}>{busy ? "Importing…" : `Import ${grid.rows.length} contacts`}</Button>
                     </div>
