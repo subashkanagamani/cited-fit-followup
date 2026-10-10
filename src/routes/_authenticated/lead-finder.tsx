@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRows } from "@/lib/crm-data";
 import { addFoundCompanies, addFoundLeads, runLeadFinder } from "@/lib/lead-finder.functions";
+import { useWorkspace } from '@/lib/workspace';
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
   head: () => ({ meta: [{ title: "Lead finder — RevoLogic" }, { name: "description", content: "Describe your ideal customer and let AI find matching companies and decision makers on LinkedIn." }, { property: "og:title", content: "Lead finder — RevoLogic" }, { property: "og:description", content: "AI-powered company and lead discovery from your ideal customer profile." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -37,11 +38,12 @@ type Search = { id: string; name: string; status: string; last_error: string | n
 
 function IcpForm({ initial, onSaved }: { initial?: Search; onSaved: (id: string) => void }) {
   const [busy, setBusy] = useState(false);
+  const { data: workspace } = useWorkspace();
   return (
-    <form key={initial?.id ?? "new"} className="grid gap-4 md:grid-cols-2" onSubmit={async (e) => {
+    <form key={initial?.id ?? workspace?.updated_at ?? "new"} className="grid gap-4 md:grid-cols-2" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true);
       const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-      const row = { name: f["name"] || "Untitled search", offering: f["offering"] ?? "", industries: f["industries"] ?? "", company_size: f["company_size"] ?? "", locations: f["locations"] ?? "", titles: f["titles"] ?? "", keywords: f["keywords"] ?? "", exclusions: f["exclusions"] ?? "" };
+      const row = { name: f["name"] || "Untitled search", offering: f["offering"] ?? "", industries: f["industries"] ?? "", company_size: f["company_size"] ?? "", locations: f["locations"] ?? "", titles: f["titles"] ?? "", keywords: [f["keywords"], workspace?.ideal_customer].filter(Boolean).join('\n'), exclusions: f["exclusions"] ?? "" };
       const q = initial ? supabase.from("lead_finder_searches").update(row).eq("id", initial.id).select("id").single() : supabase.from("lead_finder_searches").insert(row).select("id").single();
       const { data, error } = await q; setBusy(false);
       if (error) return void toast.error(error.message);
@@ -49,7 +51,7 @@ function IcpForm({ initial, onSaved }: { initial?: Search; onSaved: (id: string)
     }}>
       {FIELDS.map(([k, label, ph, long]) => (
         <label key={k} className={long ? "text-sm font-medium md:col-span-2" : "text-sm font-medium"}>{label}
-          {long ? <Textarea name={k} required rows={4} placeholder={ph} defaultValue={(initial?.[k] as string) ?? ""} className="mt-1.5" />
+          {long ? <Textarea name={k} required rows={4} placeholder={ph} defaultValue={(initial?.[k] as string) ?? workspace?.offer ?? ""} className="mt-1.5" />
             : <Input name={k} placeholder={ph} defaultValue={(initial?.[k] as string) ?? ""} className="mt-1.5" />}
         </label>
       ))}

@@ -20,6 +20,7 @@ import { launchLinkedinCampaign } from "@/lib/linkedin.functions";
 import { download, toCsv } from "@/lib/csv";
 import { enrollOutreachContacts, outreachAccounts } from "@/lib/outreach.functions";
 import { Badge } from "@/components/ui/badge";
+import { useWorkspace } from '@/lib/workspace';
 
 type Action = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation" | "send_email" | "send_whatsapp";
 export type Step = { a: Action; d: number; m: string; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied"; yes?: number | undefined; no?: number | undefined; b?: string | undefined };
@@ -192,6 +193,7 @@ function Stat({ rows }: { rows: [string, string, number?][] }) {
 
 export function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void }) {
   const { user } = useSession();
+  const { data: workspace } = useWorkspace();
   const listU = useServerFn(outreachAccounts);
   const launchCampaign = useServerFn(enrollOutreachContacts);
   const { data: uAccounts = [] } = useQuery({ queryKey: ["outreach-accounts"], queryFn: () => listU() });
@@ -200,7 +202,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const [listId, setListId] = useState<string>(campaign?.list_id ?? "");
   const [skipDupes, setSkipDupes] = useState(campaign?.skip_duplicates ?? true);
   const [senderId, setSenderId] = useState(campaign?.sender_account_id ?? "");
-  const [timezone, setTimezone] = useState(campaign?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const [timezone, setTimezone] = useState(campaign?.timezone ?? workspace?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [days, setDays] = useState<number[]>(campaign?.work_days ?? [1, 2, 3, 4, 5]);
   const [startHour, setStartHour] = useState(campaign?.start_hour ?? 9);
   const [endHour, setEndHour] = useState(campaign?.end_hour ?? 17);
@@ -212,7 +214,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const [busy, setBusy] = useState(false);
   const [approval,setApproval]=useState(campaign?.requires_approval??false);
   const [experiment,setExperiment]=useState(campaign?.experiment_enabled??false);
-  const [goal,setGoal]=useState(campaign?.goal??"reply");
+  const [goal,setGoal]=useState(campaign?.goal ?? (workspace?.goal === 'Book sales meetings' ? 'booked' : 'reply'));
 
   const list = lists.find((l) => l.id === listId);
   const inOther = new Set(enrollments.filter((e) => e.campaign_id !== campaign?.id).map((e) => e.contact_id));
