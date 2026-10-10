@@ -15,7 +15,7 @@ const icons: Record<SequenceAction, typeof Eye> = { view_profile: Eye, send_invi
 const branchLabels: Record<string, { yes: string; no: string }> = { connected: { yes: "Accepted", no: "Still not accepted" }, not_connected: { yes: "Still not accepted", no: "Accepted" }, no_reply: { yes: "No reply", no: "Replied" }, replied: { yes: "Replied", no: "No reply" } };
 const delayLabel = (d?: number) => d === undefined ? null : d === 0 ? "No delay" : `${d} ${d === 1 ? "day" : "days"}`;
 const conditions = { always: "Always run", connected: "If connected", not_connected: "If not connected", no_reply: "If no reply", replied: "If replied" };
-type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "add" | "delay"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no"; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean; action?: SequenceAction; delay?: number; branchText?: string; ab?: boolean; terminal?: boolean; split?: boolean; edit?: (index: number) => void };
+type FlowData = { title: string; subtitle?: string; kind: "action" | "condition" | "end" | "add" | "delay"; index?: number; warning?: boolean; source?: number | null; branch?: "yes" | "no" | undefined; add?: (value: string, source: number | null, branch: "yes" | "no") => void; readOnly?: boolean; action?: SequenceAction | undefined; delay?: number | undefined; branchText?: string | undefined; ab?: boolean; terminal?: boolean; split?: boolean; edit?: (index: number) => void };
 type FlowNode = Node<FlowData>;
 
 function AddNodeMenu({ data }: { data: FlowData }) {
@@ -64,7 +64,7 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   const destination = (source: string, target: number, index: number, branch?: "yes" | "no", condition?: string) => {
     const terminal = target > steps.length;
     const id = `add-${source}-${branch ?? "next"}`;
-    const delay = terminal ? 1 : steps[target - 1]?.d;
+    const delay = terminal ? (steps[index]?.conditionOnly ? steps[index]?.d : undefined) : steps[target - 1]?.d;
     nodes.push({ id, type: "sequence", draggable: false, position: { x: 0, y: 0 }, data: { title: branch ? `Add ${branch === "yes" ? "Yes" : "No"} step after ${index + 1}` : `Add step after ${index + 1}`, kind: terminal ? "add" : "delay", source: index, index: terminal ? index : target - 1, branch, branchText: branch ? branchLabels[condition ?? ""]?.[branch] : undefined, delay, terminal, add, readOnly, edit } });
     edge(source, id, branch);
     if (!terminal) { const plus = `${id}-plus`; nodes.push({id: plus, type:"sequence", draggable:false, position:{x:0,y:0}, data:{title: `Add step after ${index + 1}${branch ? ` on ${branch}` : ""}`, kind:"add", source:index, branch, add, readOnly, terminal:false}}); edge(id, plus); edge(plus, entry(target)); }
@@ -88,7 +88,8 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   nodes.forEach(node => graph.setNode(node.id, { width: 320, height: height(node) }));
   edges.forEach(e => graph.setEdge(e.source, e.target));
   dagre.layout(graph);
-  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 160, y: p.y - height(node) / 2 } : { x: p.x - 160, y: p.y - height(node) / 2 } }; }), edges };
+  const width = graph.graph().width ?? 0;
+  return { nodes: nodes.map(node => { const p = graph.node(node.id); const position = { x: width - p.x - 160, y: p.y - height(node) / 2 }; return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? position : position }; }), edges };
 }
 
 export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {
