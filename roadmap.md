@@ -1,4 +1,6 @@
 # Lead finder
+- [ ] Screenshot upgrade: shared navigation/header, expanded dashboard, prospects filters/board, dedicated inbox/campaigns, workspace onboarding/settings and truthful integration catalog.
+- [ ] Verify signed-in screenshot upgrade and persistence; document provider-dependent limitations.
 - [x] AI lead finder: ICP form, AI search plan, LinkedIn company/people search, fit scoring, add to contacts/companies/list.
 
 # Dashboard reference redesign
