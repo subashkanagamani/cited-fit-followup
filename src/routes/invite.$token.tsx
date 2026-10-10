@@ -31,7 +31,7 @@ function InvitePage() {
     setBusy(true);
     const { error } = await supabase.rpc("accept_workspace_invite", { _token: token });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     qc.clear();
     toast.success("You joined the workspace");
     navigate({ to: "/dashboard" });

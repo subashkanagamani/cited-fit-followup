@@ -52,7 +52,7 @@ function TeamPage() {
     setBusy(true);
     const { data: token, error } = await supabase.rpc("create_workspace_invite", { _email: email, _role: role });
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await navigator.clipboard?.writeText(inviteLink(token as string)).catch(() => {});
     toast.success("Invite created — link copied. Send it to your teammate.");
     setEmail("");
