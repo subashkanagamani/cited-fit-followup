@@ -72,9 +72,10 @@ export const runLeadFinder = createServerFn({ method: 'POST' }).middleware([requ
     let scores: z.infer<typeof scoreSchema>['scores'] = [];
     try {
       const lines = list.map((c, i) => `${i}. [${c.kind}] ${c.name} | ${c.headline ?? ''} | ${c.industry ?? ''} | ${c.location ?? ''}`.slice(0, 300)).join('\n');
-      scores = (await structuredAi(`Score how well each LinkedIn result matches the ideal customer profile, 0-100. People: are they a likely buyer for the offering? Companies: do they likely need it? Give a one-sentence reason. Return one entry per index. ${SAFE}`, `${icpText(s)}\n\nResults:\n${lines}`, scoreSchema)).scores;
+      scores = (await structuredAi(`Score how well each LinkedIn result matches the ideal customer profile, 0-100. People: are they a likely BUYER of the offering (right role at a company that needs it)? Companies: do they likely NEED it as a customer? Set competitor=true for anyone who SELLS the same or a competing product or service — vendors, agencies, consultants, or people working at such companies — and give them score 0. When a headline is ambiguous between buyer and seller, prefer buyer only if their company is clearly in a target industry. Give a one-sentence reason. Return one entry per index. ${SAFE}`, `${icpText(s)}\n\nResults:\n${lines}`, scoreSchema)).scores;
     } catch (e) { errors.push(`Scoring: ${(e as Error).message}`); }
     const byIdx = new Map(scores.map((x) => [x.index, x]));
+    const competitors = new Set(scores.filter((x) => x.competitor || x.score < 25).map((x) => x.index));
     const n = (x: string | undefined) => x ?? null;
     const rows = list.map((c, i) => ({ search_id: s.id, owner_id: context.userId, kind: c.kind, name: c.name, linkedin_url: c.linkedin_url, first_name: n(c.first_name), last_name: n(c.last_name), headline: n(c.headline), company: n(c.company), industry: n(c.industry), location: n(c.location), public_id: n(c.public_id), provider_id: n(c.provider_id), picture: n(c.picture), fit_score: Math.max(0, Math.min(100, byIdx.get(i)?.score ?? 0)), reason: byIdx.get(i)?.reason ?? '' }));
     const { error: insErr } = await sb.from('lead_finder_results').upsert(rows, { onConflict: 'search_id,kind,linkedin_url' });
