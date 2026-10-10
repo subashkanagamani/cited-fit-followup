@@ -1,6 +1,9 @@
 # Lead finder
 - [x] AI lead finder: ICP form, AI search plan, LinkedIn company/people search, fit scoring, add to contacts/companies/list.
 
+# Dashboard reference redesign
+- [ ] Replace the dashboard with outreach metrics, campaign steps, recent replies and pipeline using real workspace data; verify navigation and campaign creation.
+
 # Full outreach expansion
 - [x] Add lead-operation screens for exclusions, scoring, duplicate review/merge, privacy requests, saved searches and profile enrichment.
 - [x] Add campaign branches, reusable templates, active enrollment, experiments, approvals and outcomes.
