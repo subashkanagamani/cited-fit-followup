@@ -81,11 +81,6 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-4">
-        <p className="truncate text-sm text-sidebar-accent-foreground">{user?.email}</p>
-        <p className="text-xs capitalize opacity-60">{role}</p>
-        <Button variant="ghost" onClick={signOut} className="mt-3 h-8 px-0 text-xs"><LogOut className="size-4" />Sign out</Button>
-      </div>
     </div>
   );
 }
