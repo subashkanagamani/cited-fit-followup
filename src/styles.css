@@ -109,6 +109,10 @@
   th { background: var(--muted); font-size: 12px; }
   td { font-size: 13px; }
   button, a, input, textarea { letter-spacing: 0; }
+  progress { appearance: none; border: 0; background: var(--muted); border-radius: 4px; }
+  progress::-webkit-progress-bar { background: var(--muted); border-radius: 4px; }
+  progress::-webkit-progress-value { background: var(--primary); border-radius: 4px; }
+  progress::-moz-progress-bar { background: var(--primary); border-radius: 4px; }
 }
 
 @utility bg-hero { background-image: var(--gradient-hero); }

@@ -96,12 +96,12 @@ function AppLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   return (
     <div className="flex min-h-screen">
-      <aside className={`sticky top-0 hidden h-screen w-60 shrink-0 ${collapsed ? '' : 'md:block'}`}><SidebarNav /></aside>
+      <aside className={`sticky top-0 hidden h-screen w-60 shrink-0 ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-64 border-0 p-0"><SidebarNav onNavigate={() => setOpen(false)} /></SheetContent>
       </Sheet>
       <main className="min-w-0 flex-1">
-        <div className="sticky top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b bg-card px-4 py-3 md:px-6">
+        <div className={`sticky top-0 z-20 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b bg-card px-4 py-3 md:px-6 ${path === '/onboarding' ? 'hidden' : 'grid'}`}>
           <Button size="icon" variant="outline" onClick={() => { if (window.innerWidth < 768) setOpen(true); else setCollapsed(!collapsed); }} aria-label="Toggle navigation" title="Toggle navigation"><Menu className="size-5" /></Button>
           <WorkspaceHeader />
         </div>
