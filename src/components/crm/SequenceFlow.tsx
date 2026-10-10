@@ -58,11 +58,11 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
     if (!step.conditionOnly) destination(`step-${i}`, nextTarget(steps, i, "yes"), undefined, i);
   });
   if (steps.length) edge("start", entry(1)); else destination("start", 1);
-  const graph = new dagre.graphlib.Graph().setGraph({ rankdir: "TB", nodesep: 85, ranksep: 75, marginx: 30, marginy: 30 }).setDefaultEdgeLabel(() => ({}));
-  nodes.forEach(node => graph.setNode(node.id, { width: 260, height: node.data.kind === "end" ? 60 : 110 }));
+  const graph = new dagre.graphlib.Graph().setGraph({ rankdir: "TB", nodesep: 60, ranksep: 30, marginx: 30, marginy: 30 }).setDefaultEdgeLabel(() => ({}));
+  nodes.forEach(node => graph.setNode(node.id, { width: 260, height: node.data.kind === "add" ? 65 : node.data.kind === "end" ? 55 : 90 }));
   edges.forEach(e => graph.setEdge(e.source, e.target));
   dagre.layout(graph);
-  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - 55 } : { x: p.x - 130, y: p.y - 55 } }; }), edges };
+  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } : { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } }; }), edges };
 }
 
 export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {
