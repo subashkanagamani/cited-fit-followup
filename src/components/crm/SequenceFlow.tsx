@@ -96,11 +96,11 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   return { nodes: nodes.map(node => { const p = graph.node(node.id); const position = { x: width - p.x - 160, y: p.y - height(node) / 2 }; return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? position : position }; }), edges };
 }
 
-export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean }) {
+export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean; editableMessages?: boolean }) {
   return <ReactFlowProvider><SequenceFlowInner {...props} /></ReactFlowProvider>;
 }
 
-function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOnly }: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean }) {
+function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOnly, editableMessages = !readOnly }: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean; editableDelays?: boolean; editableMessages?: boolean }) {
   const flow = useReactFlow();
   const topology = steps.map(s => `${s.a}:${s.condition}:${s.conditionOnly}:${s.yes}:${s.no}`).join("|");
   const addChoice: NonNullable<FlowData["add"]> = (value, source, branch) => {
@@ -114,12 +114,13 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
       if (check) next[index + 1] = { ...check, conditionOnly: true, condition: "connected", no: next.length + 1 };
     }
     setSteps(next); setSelected(isCondition ? null : index);
-    if (value === "send_invitation") openNote(index, next[index]?.m ?? "");
+    if (["send_invitation", "send_message", "send_email", "send_whatsapp"].includes(value)) openNote(index, next[index]?.m ?? "", next[index]?.b ?? "");
   };
   const [selected, setSelected] = useState<number | null>(null);
   const [noteIndex, setNoteIndex] = useState<number | null>(null);
   const [note, setNote] = useState("");
-  const openNote = (index: number, message: string) => { setNote(message); setNoteIndex(index); };
+  const [alternateNote, setAlternateNote] = useState("");
+  const openNote = (index: number, message: string, alternate = "") => { setNote(message); setAlternateNote(alternate); setVariant(false); setNoteIndex(index); };
   const [delayEditor, setDelayEditor] = useState<{ index: number; field: DelayField } | null>(null);
   const [delayValue, setDelayValue] = useState(0);
   const [delayUnit, setDelayUnit] = useState<"days" | "hours">("days");
@@ -133,11 +134,17 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
   useEffect(() => { const timer = setTimeout(() => void flow.fitView({ padding: 0.2, maxZoom: 1, duration: 250 }), 60); return () => clearTimeout(timer); }, [topology, flow]);
   const step = selected === null ? undefined : steps[selected];
   const update = (patch: Partial<SequenceStep>) => { if (selected === null) return; setSteps(steps.map((s, i) => i === selected ? { ...s, ...patch } : s)); };
+  const messageStep = noteIndex === null ? undefined : steps[noteIndex];
+  const invitation = messageStep?.a === "send_invitation";
+  const messageLimit = invitation ? 300 : 2000;
+  const messageTitle = invitation ? "Add a personalized note to your request" : messageStep?.a === "send_email" ? "Write your email" : messageStep?.a === "send_whatsapp" ? "WhatsApp template" : "Write your LinkedIn message";
+  const draft = variant ? alternateNote : note;
+  const setDraft = variant ? setAlternateNote : setNote;
   const unreachable = steps.length - reachableSequenceSteps(steps).size;
   return <div className="space-y-2">
     {unreachable > 0 && <p role="status" className="text-xs text-warning">{unreachable} unreachable {unreachable === 1 ? "step" : "steps"}. Connect or remove the highlighted steps before saving.</p>}
     <div className="sequence-canvas relative h-[min(68vh,760px)] min-h-[360px] overflow-hidden rounded-lg border bg-muted/40">
-      <ReactFlow nodes={nodes} edges={graph.edges} nodeTypes={nodeTypes} onNodesChange={(changes: NodeChange<FlowNode>[]) => setNodes(current => applyNodeChanges(changes, current))} onNodeClick={(_, node) => { if (node.data.kind !== "action" && node.data.kind !== "condition") return; const index = node.data.index; setSelected(index ?? null); setVariant(false); if (index !== undefined && steps[index]?.a === "send_invitation") openNote(index, steps[index]?.m ?? ""); }} nodesDraggable={!readOnly} onNodeDragStop={(_, node) => { const index = node.data.index; if (node.data.kind !== "action" || index === undefined) return; setSteps(steps.map((s, i) => i === index ? { ...s, position: node.position } : s)); }} onMove={(_, viewport) => setZoom(viewport.zoom)} nodesConnectable={false} edgesReconnectable={false} deleteKeyCode={null} minZoom={0.25} maxZoom={2} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} proOptions={{ hideAttribution: true }}>
+      <ReactFlow nodes={nodes} edges={graph.edges} nodeTypes={nodeTypes} onNodesChange={(changes: NodeChange<FlowNode>[]) => setNodes(current => applyNodeChanges(changes, current))} onNodeClick={(_, node) => { if (node.data.kind !== "action" && node.data.kind !== "condition") return; const index = node.data.index; setSelected(index ?? null); setVariant(false); if (index !== undefined && !steps[index]?.conditionOnly && ["send_invitation", "send_message", "send_email", "send_whatsapp"].includes(steps[index]?.a ?? "")) openNote(index, steps[index]?.m ?? "", steps[index]?.b ?? ""); }} nodesDraggable={!readOnly} onNodeDragStop={(_, node) => { const index = node.data.index; if (node.data.kind !== "action" || index === undefined) return; setSteps(steps.map((s, i) => i === index ? { ...s, position: node.position } : s)); }} onMove={(_, viewport) => setZoom(viewport.zoom)} nodesConnectable={false} edgesReconnectable={false} deleteKeyCode={null} minZoom={0.25} maxZoom={2} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1 }} proOptions={{ hideAttribution: true }}>
         <Background gap={20} size={1} />
       </ReactFlow>
 
@@ -158,13 +165,13 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
 
         </div>
         <div className="space-y-3">
-          {["send_message", "send_invitation", "send_email", "send_whatsapp"].includes(step.a) && <><label className="block text-xs font-medium">{step.a === "send_whatsapp" ? "Approved template and parameters" : "Message"}<Textarea aria-label="Step message" className="mt-2" rows={4} maxLength={step.a === "send_invitation" ? 300 : 2000} value={step.m} onChange={e => update({ m: e.target.value })} placeholder={step.a === "send_email" ? "Subject on first line, then email body" : step.a === "send_whatsapp" ? "template_name|en_US, then one parameter per line" : "Hi {{first_name}}, "} /></label><div className="flex flex-wrap gap-1">{["first_name", "last_name", "job_title", "city"].map(key => <Button key={key} variant="ghost" size="sm" className="h-6 px-1 text-[10px]" onClick={() => update({ m: step.m + `{{${key}}}` })}>{`{{${key}}}`}</Button>)}</div><Button variant="ghost" size="sm" onClick={() => setVariant(!variant)}>Variant B {variant ? "−" : "+"}</Button>{(variant || step.b) && <Textarea aria-label="Variant B" rows={3} maxLength={step.a === "send_invitation" ? 300 : 2000} value={step.b ?? ""} onChange={e => update({ b: e.target.value })} />}</>}
+          {["send_message", "send_invitation", "send_email", "send_whatsapp"].includes(step.a) && <Button variant="outline" onClick={() => openNote(selected, step.m, step.b ?? "")}><MessageCircle className="size-4" />Edit message</Button>}
           {!readOnly && <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteStep(selected)}><Trash2 className="size-4" />Remove step</Button>}
         </div>
       </div>
     </section>}
     <Dialog open={delayEditor !== null} onOpenChange={open => { if (!open) setDelayEditor(null); }}>
-      <DialogContent className="sm:max-w-[410px]" onCloseAutoFocus={event => event.preventDefault()}>
+      <DialogContent className="z-[60] max-h-[90dvh] overflow-y-auto sm:max-w-[410px]" onCloseAutoFocus={event => event.preventDefault()}>
         <DialogHeader><DialogTitle>Delay before the next action:</DialogTitle></DialogHeader>
         <div className="flex items-center gap-4 py-4">
           <Input autoFocus aria-label="Delay amount" className="h-12 w-24" type="number" min={0} max={delayUnit === "days" ? 60 : 1440} step={delayUnit === "days" ? 1 : 24} value={delayValue} onChange={event => setDelayValue(Number(event.target.value))} />
@@ -180,19 +187,19 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
       </DialogContent>
     </Dialog>
     <Dialog open={noteIndex !== null} onOpenChange={open => { if (!open) setNoteIndex(null); }}>
-      <DialogContent className="sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
-        <DialogHeader><DialogTitle>Add a personalized note to your request</DialogTitle></DialogHeader>
-        <div className="border-b pb-3 text-sm font-medium text-primary">Primary message</div>
+      <DialogContent className="z-[60] max-h-[90dvh] overflow-y-auto sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
+        <DialogHeader><DialogTitle>{messageTitle}</DialogTitle></DialogHeader>
+        <div className="flex gap-2 border-b pb-3" role="group" aria-label="Message variant"><Button variant={!variant ? "secondary" : "ghost"} aria-pressed={!variant} onClick={() => setVariant(false)}>Primary message</Button>{messageStep?.a !== "send_whatsapp" && <Button variant={variant ? "secondary" : "ghost"} aria-pressed={variant} onClick={() => setVariant(true)}>Variant B</Button>}</div>
         <div className="flex flex-wrap gap-2 py-2">
-          {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["City", "city"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={readOnly || note.length + (key?.length ?? 0) + 4 > 300} onClick={() => setNote(current => current + `{{${key}}}`)}>{label}</Button>)}
+          {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["City", "city"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={!editableMessages || draft.length + (key?.length ?? 0) + 4 > messageLimit} onClick={() => setDraft(current => current + `{{${key}}}`)}>{label}</Button>)}
         </div>
         <div className="overflow-hidden rounded-lg border border-primary">
-          <Textarea autoFocus aria-label="Invitation note" className="min-h-[180px] resize-none border-0 shadow-none focus-visible:ring-0" placeholder="Message" maxLength={300} value={note} readOnly={readOnly} onChange={event => setNote(event.target.value)} />
-          <div className="border-t px-4 py-3 text-right text-sm tabular-nums text-muted-foreground" aria-live="polite">{300 - note.length} characters remaining</div>
+          <Textarea autoFocus aria-label={invitation ? "Invitation note" : "Message text"} className="min-h-[180px] resize-none border-0 shadow-none focus-visible:ring-0" placeholder={messageStep?.a === "send_email" ? "Subject on first line, then email body" : messageStep?.a === "send_whatsapp" ? "template_name|en_US, then one parameter per line" : "Message"} maxLength={messageLimit} value={draft} readOnly={!editableMessages} onChange={event => setDraft(event.target.value)} />
+          <div className="border-t px-4 py-3 text-right text-sm tabular-nums text-muted-foreground" aria-live="polite">{messageLimit - draft.length} characters remaining</div>
         </div>
         <DialogFooter className="border-t pt-5">
           <Button variant="outline" onClick={() => setNoteIndex(null)}>Cancel</Button>
-          <Button disabled={readOnly || !note.trim()} onClick={() => { if (noteIndex === null) return; setSteps(steps.map((s, i) => i === noteIndex ? { ...s, m: note } : s)); setNoteIndex(null); }}>Save note</Button>
+          <Button disabled={!editableMessages || !note.trim()} onClick={() => { if (noteIndex === null) return; setSteps(steps.map((s, i) => i === noteIndex ? { ...s, m: note, b: alternateNote } : s)); setNoteIndex(null); }}>{invitation ? "Save note" : "Save message"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
