@@ -74,7 +74,7 @@ function buildTree(steps: SequenceStep[], add: NonNullable<FlowData["add"]>, rea
   nodes.forEach(node => graph.setNode(node.id, { width: 260, height: node.data.kind === "add" ? 95 : node.data.kind === "end" ? 50 : 70 }));
   edges.forEach(e => graph.setEdge(e.source, e.target));
   dagre.layout(graph);
-  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } : { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 32 : 45) } }; }), edges };
+  return { nodes: nodes.map(node => { const p = graph.node(node.id); return { ...node, position: node.data.kind === "action" && node.data.index !== undefined ? steps[node.data.index]?.position ?? { x: p.x - 130, y: p.y - 35 } : { x: p.x - 130, y: p.y - (node.data.kind === "add" ? 47 : 35) } }; }), edges };
 }
 
 export function SequenceFlow(props: { steps: SequenceStep[]; setSteps: (steps: SequenceStep[]) => void; readOnly: boolean }) {
