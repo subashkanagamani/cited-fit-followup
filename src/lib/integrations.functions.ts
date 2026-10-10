@@ -8,6 +8,9 @@ type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => Pro
 async function assertManager(context: Ctx) {
   const { data } = await context.supabase.rpc("is_manager", { _user_id: context.userId });
   if (!data) throw new Error("Only the workspace owner or an admin can change connections.");
+  // Provider credentials are still platform-wide; only platform operators may change them.
+  const { data: platform } = await context.supabase.rpc("is_platform_admin", {});
+  if (!platform) throw new Error("Email and WhatsApp sending are managed by the RevoLogic team for now.");
 }
 
 async function admin() {
