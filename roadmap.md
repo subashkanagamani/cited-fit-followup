@@ -1,3 +1,7 @@
+# Product release polish
+- [ ] Improve shared navigation speed, visual hierarchy, and responsive screens/popups; verify signed-in routes and core editing flows before publishing.
+- [ ] Publish the verified UI update; live-provider delivery and payment activation remain separate release limitations.
+
 # SaaS platform conversion
 - [x] Add membership-scoped SaaS billing control plane and backfill existing teammates into the original workspace without removing CRM records or provider accounts.
 - [x] Build screenshot-inspired billing with 15% reduced INR prices, seat/yearly previews and real empty subscription/usage/document states; signed-in flow and eight tests pass.
