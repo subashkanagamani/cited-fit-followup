@@ -190,7 +190,7 @@ function Stat({ rows }: { rows: [string, string, number?][] }) {
   );
 }
 
-function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void }) {
+export function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void }) {
   const { user } = useSession();
   const listU = useServerFn(outreachAccounts);
   const launchCampaign = useServerFn(enrollOutreachContacts);
