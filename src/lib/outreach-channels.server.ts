@@ -1,6 +1,6 @@
 import {loadIntegration,sesClient,sesSend,waSendTemplate,waTemplates} from './providers.server';
 import {personalizeMessage} from './linkedin-rules';
-export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>){
+export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>,workspaceId:string){
  if(action==='send_email'){
   if(!contact['email_opt_in']||typeof contact['email']!=='string'||!contact['email'])throw new Error('Contact has no email consent or address');
   const config=await loadIntegration<{access_key_id:string;secret_access_key:string}>('ses');if(!config)throw new Error('Connect Amazon SES before running email steps');const region=config.config['region'],from=config.config['from_email'];if(!region||!from)throw new Error('Set the SES region and verified sender');
