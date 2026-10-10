@@ -1,5 +1,5 @@
 # Product release polish
-- [ ] Improve shared navigation speed, visual hierarchy, and responsive screens/popups; verify signed-in routes and core editing flows before publishing.
+- [x] Improve shared navigation speed and visual hierarchy; verified 60 signed-in screen checks at 1280px/889px/390px with no page overflow or crashes, 28 popup checks, campaign message/delay save-readback and deletion, and 16 focused tests. Sample in-app navigation took 83–400 ms. No live outreach sent.
 - [ ] Publish the verified UI update; live-provider delivery and payment activation remain separate release limitations.
 
 # SaaS platform conversion
