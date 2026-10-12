@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bot, Handshake, Mail, MessageCircle, Users, Upload, Workflow, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import hero from "@/assets/hero.jpg";
+import hero from "@/assets/workspace.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -30,7 +30,7 @@ function Landing() {
   return (
     <div className="min-h-screen bg-background">
       <section className="relative overflow-hidden bg-ink text-ink-foreground">
-        <img src={hero} alt="" className="absolute inset-0 size-full object-cover opacity-70" width={1600} height={1008} />
+        <img src={hero} alt="Modern sales workspace" className="absolute inset-0 size-full object-cover" width={1536} height={1024} />
         <div className="relative mx-auto max-w-6xl px-6">
           <header className="flex items-center justify-between py-6">
             <span className="flex items-center gap-2 font-display text-lg font-semibold">
@@ -38,9 +38,9 @@ function Landing() {
             </span>
             <Button asChild variant="secondary" size="sm"><Link to="/auth">Sign in</Link></Button>
           </header>
-          <div className="max-w-2xl py-20 md:py-24">
-            <h1 className="text-4xl font-semibold leading-tight md:text-6xl">RevoLogic CRM</h1>
-            <p className="mt-5 max-w-xl text-lg opacity-80">Contacts, deals, tasks and campaigns across email, WhatsApp and LinkedIn — with automations doing the busywork.</p>
+          <div className="max-w-sm py-20 md:py-24">
+            <h1 className="text-4xl font-semibold leading-tight">RevoLogic CRM</h1>
+            <p className="mt-5 max-w-xs text-base">Contacts, deals, tasks and campaigns across email, WhatsApp and LinkedIn.</p>
             <div className="mt-8 flex gap-3">
               <Button asChild size="lg"><Link to="/auth">Get started<ArrowRight /></Link></Button>
             </div>
