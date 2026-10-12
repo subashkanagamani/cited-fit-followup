@@ -19,12 +19,12 @@ export function SaasBilling() {
   return <Tabs defaultValue="plan" className="space-y-6">
     <TabsList className="h-auto flex-wrap justify-start"><TabsTrigger value="plan">Plan</TabsTrigger><TabsTrigger value="credits">Credits</TabsTrigger><TabsTrigger value="invoices">Invoices</TabsTrigger><TabsTrigger value="transactions">Transactions</TabsTrigger></TabsList>
     <TabsContent value="plan" className="space-y-6">
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card px-5 py-5">
+      <section className="flex flex-wrap items-center justify-between gap-4 border-b px-0 py-5">
         <div><p className="text-xs text-muted-foreground">{data?.workspace?.name || 'Workspace'} · Current plan</p><div className="mt-2 flex items-center gap-2"><h2 className="text-base font-semibold">{currentPlan?.name || 'No subscription'}</h2><span className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">{subscription?.status.replaceAll('_', ' ') || 'Not activated'}</span></div><p className="mt-2 text-xs text-muted-foreground">Payments are not enabled. No trial or paid plan has been activated.</p></div>
         <CreditCard className="size-6 text-muted-foreground" />
       </section>
       <div className="flex flex-wrap items-center justify-between gap-3"><Tabs value={interval} onValueChange={v => setInterval(v === 'yearly' ? 'yearly' : 'monthly')}><TabsList><TabsTrigger value="monthly">Monthly</TabsTrigger><TabsTrigger value="yearly">Yearly</TabsTrigger></TabsList></Tabs><span className="rounded border bg-card px-3 py-1.5 text-xs font-medium">INR</span></div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="billing-plans grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {SAAS_PLANS.map(plan => { const price = planPriceMinor(plan.key, interval, plan.key === 'agency' ? seats : 1); return <article key={plan.key} className={`relative flex min-w-0 flex-col rounded-lg border bg-card p-5 ${plan.key === 'multichannel' ? 'border-primary ring-1 ring-primary/15' : ''}`}>
           {plan.key === 'multichannel' && <span className="absolute -top-3 right-4 rounded bg-primary px-2 py-1 text-[10px] font-semibold text-primary-foreground">Multichannel outreach</span>}
           <h3 className="text-sm font-semibold">{plan.name}</h3><p className="mt-3 min-h-12 text-xs leading-relaxed text-muted-foreground">{plan.description}</p>

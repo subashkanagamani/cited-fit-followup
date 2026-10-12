@@ -8,7 +8,7 @@ import { useSession } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import hero from "@/assets/hero.jpg";
+import { ArrowRight, Workflow, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -61,33 +61,28 @@ function AuthPage() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden bg-ink lg:block">
-        <img src={hero} alt="" className="absolute inset-0 size-full object-cover opacity-80" width={1600} height={1008} />
-        <div className="relative flex h-full flex-col justify-end p-12 text-ink-foreground">
-          <h2 className="max-w-md text-4xl font-semibold">Every contact, deal and campaign in one calm place.</h2>
-        </div>
-      </div>
-      <div className="flex items-center justify-center p-6">
-        <div className="w-full max-w-sm space-y-6">
-          <div>
-            <h1 className="text-2xl font-semibold">{mode === "in" ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{mode === "in" ? "Sign in to RevoLogic." : "The first person to sign up becomes the workspace owner."}</p>
+    <div className="relative flex min-h-screen flex-col bg-background">
+      <header className="flex items-center justify-between border-b bg-card px-6 py-5 sm:px-10">
+        <div className="flex items-center gap-3 font-display text-xl font-semibold"><span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic</div>
+        <span className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex"><ShieldCheck className="size-4 text-success" />Your private workspace</span>
+      </header>
+      <main className="flex flex-1 items-center justify-center px-5 py-12">
+        <div className="w-full max-w-md">
+          <div className="mb-8 text-center"><span className="mb-5 inline-grid size-12 place-items-center rounded-lg border border-primary/15 bg-accent text-primary"><Workflow className="size-6" /></span><h1 className="text-3xl font-semibold">{mode === "in" ? "Welcome back" : "Create your account"}</h1><p className="mt-3 text-sm text-muted-foreground">{mode === "in" ? "Sign in to your RevoLogic workspace." : "Your own workspace. Your next opportunity."}</p></div>
+          <div className="rounded-lg border bg-card p-6 shadow-soft sm:p-8">
+            <Button variant="outline" className="w-full" onClick={google}><span className="font-display text-base text-primary">G</span>Continue with Google</Button>
+            <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
+            <form onSubmit={submit} className="space-y-5">
+              {mode === "up" && <div className="space-y-2"><Label htmlFor="auth-name">Full name</Label><Input id="auth-name" autoComplete="name" placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} required /></div>}
+              <div className="space-y-2"><Label htmlFor="auth-email">Email address</Label><Input id="auth-email" autoComplete="email" type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+              <div className="space-y-2"><Label htmlFor="auth-password">Password</Label><Input id="auth-password" autoComplete={mode === "in" ? "current-password" : "new-password"} type="password" placeholder="Enter your password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
+              <Button className="w-full" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}<ArrowRight /></Button>
+            </form>
           </div>
-          <Button variant="outline" className="w-full" onClick={google}>Continue with Google</Button>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-          <form onSubmit={submit} className="space-y-4">
-            {mode === "up" && <div className="space-y-1.5"><Label>Full name</Label><Input value={name} onChange={(e) => setName(e.target.value)} required /></div>}
-            <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-            <div className="space-y-1.5"><Label>Password</Label><Input type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-            <Button className="w-full" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}</Button>
-          </form>
-          <p className="text-center text-sm text-muted-foreground">
-            {mode === "in" ? "New here?" : "Already have an account?"}{" "}
-            <button className="font-medium text-primary" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Create an account" : "Sign in"}</button>
-          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span><Button variant="link" className="h-auto px-1 py-0" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Create an account" : "Sign in"}</Button></div>
         </div>
-      </div>
+      </main>
+      <footer className="px-6 pb-6 text-center text-xs text-muted-foreground">RevoLogic · Your sales workspace</footer>
     </div>
   );
 }
