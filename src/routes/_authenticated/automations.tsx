@@ -12,7 +12,7 @@ export const Route = createFileRoute("/_authenticated/automations")({
 function AutomationsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Automations" description="Build outreach sequences that mix LinkedIn, email, and WhatsApp steps with delays and conditions — plus simple workflow rules." />
+      <PageHeader title="Multichannel outreach (Automation)" />
       <Tabs defaultValue="sequences" className="space-y-6">
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="sequences">Outreach sequences</TabsTrigger>
