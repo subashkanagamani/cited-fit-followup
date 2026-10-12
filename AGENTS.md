@@ -42,6 +42,6 @@
 
 - Inbox shares normalized attendee photos across list, thread and details with initials fallback; narrow screens use a details sheet to keep the composer accessible.
 
-- Keep one sidebar destination per workflow: channels under Campaigns, team/custom fields under Settings, advanced tools under Outreach tools; avoid repetition.
+- Campaigns expands to existing channel/automation routes; team stays under Settings and advanced tools under Outreach tools to avoid duplicate workflows.
 
 - Use shared contact identity normalization for duplicate review; formatting must not hide matches.

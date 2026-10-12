@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
   Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Loader2,
-  Users, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight,
+  Users, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight, Mail, MessageCircle,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,9 +45,19 @@ const NAV = [
   ]},
 ] as const;
 
+const CAMPAIGN_NAV = [
+  { to: '/campaigns', label: 'LinkedIn', icon: Linkedin },
+  { to: '/email', label: 'Email', icon: Mail },
+  { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { to: '/automations', label: 'Multichannel outreach', icon: Workflow },
+] as const;
+
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const path = useRouterState({ select: s => s.location.pathname });
   const [moreOpen, setMoreOpen] = useState(['/lists', '/segments', '/linkedin'].includes(path));
+  const campaignActive = CAMPAIGN_NAV.some(item => item.to === path);
+  const [campaignExpanded, setCampaignExpanded] = useState({ path, open: campaignActive });
+  const campaignsOpen = campaignExpanded.path === path ? campaignExpanded.open : campaignActive;
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <Link to="/dashboard" className="flex items-center gap-3 px-5 py-6 font-display text-xl font-semibold text-sidebar-accent-foreground">
@@ -58,6 +68,16 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           <div key={g.group}>
             {g.group === 'More tools' ? <Button variant="ghost" className="mb-2 h-7 w-full justify-between px-3 text-[10px] uppercase text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}>More tools<ChevronRight className={`size-3 transition-transform ${moreOpen ? 'rotate-90' : ''}`} /></Button> : <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>}
             {(g.group !== 'More tools' || moreOpen) && g.items.map((i) => (
+              i.to === '/campaigns' ? <div key={i.to} className="mb-1">
+                <Button variant="ghost" aria-expanded={campaignsOpen} aria-controls="campaign-navigation" onClick={() => setCampaignExpanded({ path, open: !campaignsOpen })} className={`h-auto min-h-11 w-full justify-start gap-3 rounded-md px-3 py-2 text-[13px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${campaignActive ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground'}`}>
+                  <Send className="size-[18px] shrink-0" /><span className="flex-1 text-left">Campaigns</span><ChevronRight className={`size-4 shrink-0 transition-transform ${campaignsOpen ? 'rotate-90' : ''}`} />
+                </Button>
+                {campaignsOpen && <div id="campaign-navigation" className="ml-5 mt-1 space-y-1 border-l border-sidebar-border pl-2">
+                  {CAMPAIGN_NAV.map(item => <Link key={item.to} to={item.to} preload="intent" onClick={onNavigate} activeOptions={{ exact: true }} className="flex min-h-10 items-center gap-2.5 rounded-md px-3 py-2 text-xs text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" activeProps={{ className: 'bg-sidebar-accent text-sidebar-accent-foreground font-medium' }}>
+                    <item.icon className="size-4 shrink-0" /><span className="min-w-0">{item.label}{item.to === '/automations' && <span className="mt-0.5 block text-[10px] text-sidebar-foreground/60">Automation</span>}</span>
+                  </Link>)}
+                </div>}
+              </div> :
               <Link key={i.to} to={i.to} preload="intent" onClick={onNavigate}
                 className="mb-1 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" }}>
