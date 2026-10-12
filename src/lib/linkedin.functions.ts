@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { inboxIdentity } from "./inbox-identity";
 
 const AccountInput = z.object({ accountId: z.string().uuid(), cursor: z.string().max(3000).optional() });
 
@@ -12,7 +13,7 @@ export const linkedinInbox = createServerFn({ method: "GET" })
     const {db,account,up}=await authorizedAccount(data.accountId,context.userId);
     const result = await up.call(`/chats?account_id=${encodeURIComponent(account.unipile_account_id)}&limit=30${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
     const {data:metadata,error}=await db.from("outreach_conversations").select("*").eq("account_id",account.id);if(error)throw error;
-    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]);return { id: String(chat["id"] ?? ""), name: String(chat["name"] || meta?.name || chat["subject"] || "LinkedIn conversation"), unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",sentiment:meta?.sentiment??"unknown",sentiment_reason:meta?.sentiment_reason??null,assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null };}), cursor: (result["cursor"] ?? null) as string | null };
+    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]); const identity = inboxIdentity(chat); return { id: String(chat["id"] ?? ""), name: identity.name || meta?.name || "LinkedIn conversation", picture: identity.picture || meta?.picture || null, unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",sentiment:meta?.sentiment??"unknown",sentiment_reason:meta?.sentiment_reason??null,assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null };}), cursor: (result["cursor"] ?? null) as string | null };
   });
 
 const ChatInput = AccountInput.extend({ chatId: z.string().min(1).max(500) });
@@ -27,9 +28,10 @@ export const linkedinMessages = createServerFn({ method: "GET" })
     const result = await up.call(`/chats/${encodeURIComponent(data.chatId)}/messages?limit=50${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
     const attendees=await up.call(`/chats/${encodeURIComponent(data.chatId)}/attendees`);
     const people=((attendees["items"]??[]) as Record<string,unknown>[]).filter(a=>!a["is_self"]);
-    const name=String(people.map(a=>a["name"]).filter(Boolean).join(", ")||chat["name"]||"LinkedIn conversation");
-    const {error:metaError}=await db.from("outreach_conversations").upsert({account_id:account.id,chat_id:data.chatId,name,owner_id:account.user_id},{onConflict:"account_id,chat_id"});if(metaError)throw metaError;
-    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((message) => ({ id: String(message["id"] ?? ""), text: String(message["text"] ?? ""), timestamp: String(message["timestamp"] ?? ""), is_sender: !!message["is_sender"] })), cursor: (result["cursor"] ?? null) as string | null, name };
+    const identity = inboxIdentity(chat, people);
+    const name = identity.name || "LinkedIn conversation";
+    const {error:metaError}=await db.from("outreach_conversations").upsert({account_id:account.id,chat_id:data.chatId,name,...(identity.picture ? {picture:identity.picture} : {}),owner_id:account.user_id},{onConflict:"account_id,chat_id"});if(metaError)throw metaError;
+    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((message) => ({ id: String(message["id"] ?? ""), text: String(message["text"] ?? ""), timestamp: String(message["timestamp"] ?? ""), is_sender: !!message["is_sender"] })), cursor: (result["cursor"] ?? null) as string | null, name, picture: identity.picture };
   });
 
 export const replyLinkedinMessage = createServerFn({ method: "POST" })
