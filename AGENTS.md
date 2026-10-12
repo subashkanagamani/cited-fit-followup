@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## CRM architecture
-- Use semantic CSS tokens and shared UI primitives for app-wide styling; screen-specific accents preserve consistency without changing business behavior.
+- Use semantic tokens and shared UI primitives; screen accents must not change business behavior.
 - Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
 - Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
@@ -18,7 +18,7 @@
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials are encrypted server-side and server-readable only; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
-- Automated LinkedIn sequence steps run through Unipile from a scheduled server route that processes a few due tasks per run with per-account daily limits, so actions stay spaced out and survive the browser being closed.
+- Run scheduled LinkedIn steps through Unipile in small batches with account limits, independent of the browser.
 - LinkedIn runner executions share a database lease and use persisted campaign schedules, predecessor completion, acceptance delays, and account spacing; this prevents overlapping runs and premature follow-ups.
 - LinkedIn inbox calls verify account ownership or explicit account-owner grants and chat association server-side, so sharing never grants implicit access.
 - Sequence edits update pending tasks through the database RPC, while launched actions and step counts stay fixed; this keeps saved campaign settings aligned with execution.
@@ -32,7 +32,7 @@
 - All content-bearing sequence actions open a draft message modal on insertion and card click; message editing is independent of launched topology locks, and nested editors sit above campaign overlays to remain clickable.
 - Delay Apply remains editable after launch; the sequence RPC syncs pending tasks and inserted steps inherit empty-path metadata.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
-- Lead finder turns an ideal customer profile into AI-planned LinkedIn searches via Unipile and AI-scored results stored for review; nothing enters the CRM until a teammate adds selected results, so AI never creates contacts on its own.
+- Lead finder plans LinkedIn searches and scores results for review; only teammate selection adds CRM contacts.
 - The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.
 - Workspace onboarding and settings share a persisted workspace form; manager authorization is checked server-side, and discovery/campaign defaults read the same settings.
 - Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
@@ -41,3 +41,7 @@
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 
 - Shared inbox separates list, thread and contact details; narrow screens use a details sheet to keep the composer accessible without extra provider calls.
+
+- Keep one sidebar destination per workflow: channels under Campaigns, team/custom fields under Settings, advanced tools under Outreach tools; avoid repetition.
+
+- Use shared contact identity normalization for duplicate review; formatting must not hide matches.

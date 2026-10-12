@@ -1,5 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LinkedinCampaigns } from '@/components/crm/LinkedinCampaigns';
 import { PageHeader } from '@/components/crm/PageHeader';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CampaignPage } from '@/components/crm/CampaignPage';
+import { EntityPage } from '@/components/crm/EntityPage';
+import { GitBranch, Mail, MessageCircle, Workflow } from 'lucide-react';
 export const Route = createFileRoute('/_authenticated/campaigns')({ head: () => ({ meta: [{ title: 'Campaigns — RevoLogic' }, { name: 'description', content: 'Manage LinkedIn, email and WhatsApp outreach sequences.' }, { property: 'og:title', content: 'Campaigns — RevoLogic' }, { property: 'og:description', content: 'Build and monitor multichannel campaigns.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Campaigns });
-function Campaigns() { return <div className="space-y-6"><PageHeader title="Campaigns" /><LinkedinCampaigns /></div>; }
+function Campaigns() { return <div className="space-y-6"><PageHeader title="Campaigns" /><Tabs defaultValue="sequences" className="space-y-6"><TabsList><TabsTrigger value="sequences"><GitBranch className="mr-2 size-4" />Sequences</TabsTrigger><TabsTrigger value="email"><Mail className="mr-2 size-4" />Email</TabsTrigger><TabsTrigger value="whatsapp"><MessageCircle className="mr-2 size-4" />WhatsApp</TabsTrigger><TabsTrigger value="rules"><Workflow className="mr-2 size-4" />Workflow rules</TabsTrigger></TabsList><TabsContent value="sequences"><LinkedinCampaigns /></TabsContent><TabsContent value="email"><CampaignPage channel="email" description="Email campaigns" /></TabsContent><TabsContent value="whatsapp"><CampaignPage channel="whatsapp" description="WhatsApp campaigns" /></TabsContent><TabsContent value="rules"><EntityPage table="automations" /></TabsContent></Tabs></div>; }
