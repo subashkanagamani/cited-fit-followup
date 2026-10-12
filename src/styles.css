@@ -269,3 +269,8 @@
   .product-content .settings-navigation [role="tab"] { border-bottom: 0; border-radius: 4px; padding: 0.5rem 0.75rem; }
   .product-content .settings-navigation [role="tab"][data-state="active"] { background: var(--accent); }
 }
+
+.campaign-metrics > div { border-top: 3px solid var(--primary); }
+.campaign-metrics > div:nth-child(2) { border-top-color: var(--coral); }
+.campaign-metrics > div:nth-child(3) { border-top-color: var(--success); }
+.campaign-metrics > div:nth-child(4) { border-top-color: var(--warning); }
