@@ -13,6 +13,31 @@ export const linkedinInbox = createServerFn({ method: "GET" })
     const {db,account,up}=await authorizedAccount(data.accountId,context.userId);
     const result = await up.call(`/chats?account_id=${encodeURIComponent(account.unipile_account_id)}&limit=30${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
     const {data:metadata,error}=await db.from("outreach_conversations").select("*").eq("account_id",account.id);if(error)throw error;
+    const rawChats = (result["items"] ?? []) as Record<string, unknown>[];
+    const pending = rawChats.filter(chat => {
+      const meta = metadata?.find(item => item.chat_id === chat["id"]);
+      return !inboxIdentity(chat).picture && !meta?.picture;
+    });
+    // Resolve chat attendees, not full profiles: this does not perform LinkedIn profile views.
+    const resolved: { account_id: string; chat_id: string; name: string; picture: string | null; owner_id: string }[] = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: Math.min(5, pending.length) }, async () => {
+      while (next < pending.length) {
+        const chat = pending[next++];
+        if (!chat?.["id"]) continue;
+        try {
+          const attendees = await up.call(`/chats/${encodeURIComponent(String(chat["id"]))}/attendees`);
+          const identity = inboxIdentity(chat, attendees["items"]);
+          if (identity.name) chat["name"] = identity.name;
+          if (identity.picture) chat["picture"] = identity.picture;
+          if (identity.picture) resolved.push({ account_id: account.id, chat_id: String(chat["id"]), name: identity.name || "LinkedIn conversation", picture: identity.picture, owner_id: account.user_id });
+        } catch (error) { console.error("Inbox attendee lookup failed", error instanceof Error ? error.message : "Unknown error"); }
+      }
+    }));
+    if (resolved.length) {
+      const { error: cacheError } = await db.from("outreach_conversations").upsert(resolved, { onConflict: "account_id,chat_id" });
+      if (cacheError) console.error("Inbox photo cache failed", cacheError.message);
+    }
     return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]); const identity = inboxIdentity(chat); return { id: String(chat["id"] ?? ""), name: identity.name || meta?.name || "LinkedIn conversation", picture: identity.picture || meta?.picture || null, unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",sentiment:meta?.sentiment??"unknown",sentiment_reason:meta?.sentiment_reason??null,assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null };}), cursor: (result["cursor"] ?? null) as string | null };
   });
 
