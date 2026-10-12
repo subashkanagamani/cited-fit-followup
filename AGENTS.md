@@ -42,6 +42,6 @@
 
 - Inbox shares normalized attendee photos across list, thread and details with initials fallback; narrow screens use a details sheet to keep the composer accessible.
 
-- Campaigns expands to existing channel/automation routes; team stays under Settings and advanced tools under Outreach tools to avoid duplicate workflows.
+- Navigation reuses existing workflow screens; Campaigns expands to channel/automation routes and reporting routes reuse OutreachReports to avoid duplicated logic.
 
 - Use shared contact identity normalization for duplicate review; formatting must not hide matches.
