@@ -40,7 +40,7 @@
 - Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 
-- Shared inbox separates list, thread and contact details; narrow screens use a details sheet to keep the composer accessible without extra provider calls.
+- Inbox shares normalized attendee photos across list, thread and details with initials fallback; narrow screens use a details sheet to keep the composer accessible.
 
 - Keep one sidebar destination per workflow: channels under Campaigns, team/custom fields under Settings, advanced tools under Outreach tools; avoid repetition.
 
