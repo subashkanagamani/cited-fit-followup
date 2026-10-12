@@ -41,7 +41,7 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
     const base = origin();
     const byProvider = Object.fromEntries((data ?? []).map((r) => [r.provider, { config: r.config as Record<string, string>, updated_at: r.updated_at }]));
     return {
-      ses: byProvider["ses"] ?? null,
+      resend: byProvider["resend"] ?? null,
       whatsapp: byProvider["whatsapp"] ?? null,
       linkedin: byProvider["linkedin"] ?? null,
       unipile: (await import("./unipile.server")).platformUnipileConfigured() ? { config: {}, updated_at: null } : null,
@@ -55,12 +55,10 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
 // ---------------- Save / remove ----------------
 const SaveInput = z.discriminatedUnion("provider", [
   z.object({
-    provider: z.literal("ses"),
-    region: z.string().min(3).max(30),
+    provider: z.literal("resend"),
     from_email: z.string().email(),
     from_name: z.string().max(100).default(""),
-    access_key_id: z.string().min(10).max(200),
-    secret_access_key: z.string().min(10).max(200),
+    api_key: z.string().regex(/^re_[A-Za-z0-9_]{10,200}$/, "Resend API keys start with re_"),
   }),
   z.object({
     provider: z.literal("whatsapp"),
@@ -93,10 +91,12 @@ export const saveIntegration = createServerFn({ method: "POST" })
     const db = await admin();
     let config: Record<string, unknown>;
     let secret: Record<string, string>;
-    if (data.provider === "ses") {
-      secret = { access_key_id: data.access_key_id, secret_access_key: data.secret_access_key };
-      const acct = await p.sesCheck(secret as never, data.region);
-      config = { region: data.region, from_email: data.from_email, from_name: data.from_name, production: acct.production, daily_quota: acct.dailyQuota };
+    if (data.provider === "resend") {
+      secret = { api_key: data.api_key };
+      const acct = await p.resendCheck(data.api_key);
+      const domain = data.from_email.split("@")[1]!.toLowerCase();
+      if (acct.domains.length && !acct.domains.some((d) => domain === d || domain.endsWith(`.${d}`))) throw new Error(`${domain} isn't a verified domain in your Resend account. Verified: ${acct.domains.join(", ")}`);
+      config = { from_email: data.from_email, from_name: data.from_name, domains: acct.domains.join(", ") };
     } else if (data.provider === "whatsapp") {
       const phone = await p.waCheck(data.access_token, data.phone_number_id);
       const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
@@ -120,7 +120,7 @@ export const saveIntegration = createServerFn({ method: "POST" })
 
 export const removeIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ provider: z.enum(["ses", "whatsapp", "linkedin", "unipile"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ provider: z.enum(["resend", "ses", "whatsapp", "linkedin", "unipile"]) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertManager(context as Ctx);
     if (data.provider === "unipile") throw new Error("LinkedIn automation is managed by the platform.");
@@ -159,8 +159,8 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     if (error || !campRow) throw new Error("Campaign not found");
     const p = await import("./providers.server");
     const db = await admin();
-    const integ = await p.loadIntegration(data.channel === "email" ? "ses" : "whatsapp", camp.workspace_id);
-    if (!integ) throw new Error(data.channel === "email" ? "Connect Amazon SES in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
+    const integ = await p.loadIntegration(data.channel === "email" ? "resend" : "whatsapp", camp.workspace_id);
+    if (!integ) throw new Error(data.channel === "email" ? "Connect Resend in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
     if (data.channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
 
     // First call: build the recipient list.
@@ -189,10 +189,8 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     const { data: people } = await db.from("contacts").select("id, first_name, last_name, email, job_title, email_opt_in, whatsapp_opt_in").in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     const byId = new Map((people ?? []).map((c) => [c.id, c]));
 
-    let aws: ReturnType<typeof p.sesClient> | null = null;
-    if (data.channel === "email") aws = p.sesClient(integ.secret as never, integ.config["region"]!);
     const from = data.channel === "email"
-      ? (camp.from_name || integ.config["from_name"] ? `"${camp.from_name || integ.config["from_name"]}" <${integ.config["from_email"]}>` : integ.config["from_email"]!)
+      ? (camp.from_name || integ.config["from_name"] ? `${String(camp.from_name || integ.config["from_name"]).replace(/[<>"]/g, "")} <${integ.config["from_email"]}>` : integ.config["from_email"]!)
       : "";
 
     for (const r of batch ?? []) {
@@ -201,7 +199,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
       const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
       try {
         const id = data.channel === "email"
-          ? await p.sesSend(aws!, integ.config["region"]!, from, r.address, fill(camp.subject, c), fill(camp.body, c).replace(/\n/g, "<br>"))
+          ? await p.resendSend(integ.secret["api_key"]!, from, r.address, fill(camp.subject, c), fill(camp.body, c).replace(/\n/g, "<br>"))
           : await p.waSendTemplate(integ.secret["access_token"]!, integ.config["phone_number_id"]!, r.address, camp.template_name, camp.template_language,
               /\{\{1\}\}/.test(camp.message || "") || camp.message === "" ? [c["first_name"] ?? "there"] : []);
         await db.from("campaign_recipients").update({ status: "sent", provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);
