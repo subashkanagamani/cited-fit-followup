@@ -19,11 +19,9 @@ import { useMyRole, useSession } from "@/hooks/useAuth";
 import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
 import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
 import { Input } from "@/components/ui/input";
-import { LinkedinCampaigns } from "@/components/crm/LinkedinCampaigns";
-import { LinkedinInbox } from "@/components/crm/LinkedinInbox";
 import { refreshLinkedinAccount, saveLinkedinAccountControls } from "@/lib/linkedin.functions";
 import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
-import { OutreachLeads, OutreachReports, OutreachControls, OutreachSettings } from "@/components/crm/OutreachOperations";
+import { OutreachReports, OutreachControls } from "@/components/crm/OutreachOperations";
 import { reviewFailedTask } from "@/lib/outreach.functions";
 import { Switch } from "@/components/ui/switch";
 
@@ -260,16 +258,16 @@ function LinkedinPage() {
   }, [search.li_connected, search.li_error]);
   return (
     <div className="space-y-6">
-      <PageHeader title="LinkedIn" description="Connected accounts, posts, outreach sequences and the daily task queue." />
-      <Tabs key={search.tab} defaultValue={search.li_connected || search.li_error ? "accounts" : search.tab ?? "campaigns"} className="space-y-6">
+      <PageHeader title="Outreach tools" description="Sending activity, reporting, engagement and account safety." />
+      <Tabs key={search.tab} defaultValue={search.li_connected || search.li_error ? "accounts" : search.tab ?? "tasks"} className="space-y-6">
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="campaigns">Campaigns</TabsTrigger><TabsTrigger value="inbox">Inbox</TabsTrigger><TabsTrigger value="tasks">Activity queue</TabsTrigger>
-          <TabsTrigger value="engagement">Engagement</TabsTrigger><TabsTrigger value="leads">Lead operations</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="settings">Preferences</TabsTrigger><TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="tasks">Activity queue</TabsTrigger>
+          <TabsTrigger value="engagement">Engagement</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
         </TabsList>
-        <TabsContent value="engagement"><OutreachEngagement /></TabsContent><TabsContent value="leads"><OutreachLeads /></TabsContent><TabsContent value="reports"><OutreachReports /></TabsContent><TabsContent value="controls"><OutreachControls /></TabsContent><TabsContent value="settings"><OutreachSettings /></TabsContent>
-        <TabsContent value="inbox"><LinkedinInbox /></TabsContent>
+        <TabsContent value="engagement"><OutreachEngagement /></TabsContent><TabsContent value="reports"><OutreachReports /></TabsContent><TabsContent value="controls"><OutreachControls /></TabsContent>
+        <TabsContent value="inbox"><Button asChild><Link to="/inbox">Open inbox</Link></Button></TabsContent>
         <TabsContent value="tasks"><ActionTasks /></TabsContent>
-        <TabsContent value="campaigns"><LinkedinCampaigns /></TabsContent>
+        <TabsContent value="campaigns"><Button asChild><Link to="/campaigns">Open campaigns</Link></Button></TabsContent>
         <TabsContent value="posts"><Posts /></TabsContent>
         <TabsContent value="accounts" className="space-y-10"><AutomationAccounts /><Accounts /></TabsContent>
       </Tabs>
