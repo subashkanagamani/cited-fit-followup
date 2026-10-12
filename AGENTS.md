@@ -44,4 +44,4 @@
 
 - Keep one sidebar destination per workflow: channels under Campaigns, team/custom fields under Settings, advanced tools under Outreach tools; avoid repetition.
 
-- Use shared contact identity normalization for duplicate review; email and profile formatting must not hide matches.
+- Use shared contact identity normalization for duplicate review; formatting must not hide matches.
