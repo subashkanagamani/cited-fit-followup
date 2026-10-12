@@ -1,4 +1,5 @@
 # Product release polish
+- [ ] Consolidate overlapping navigation and refine the shared visual hierarchy; audit duplicate prospects, companies, campaigns and connected accounts without destructive guesses.
 - [x] Apply Graphite & Cobalt, Sora/Manrope, compact graphite navigation, colorful semantic accents, gradient-free shared tables/forms/dialogs; refine dashboard, campaigns, lead finder, inbox presentation, settings, integrations, billing, sign-in and public page. Public browser checks and 16 focused tests pass; latest preview build OK.
 - [ ] Verify redesigned signed-in screens and dialogs with real workspace data; blocked until the user signs into the preview (managed session minting found multiple users and no requester-matched account). No provider sends or payment activation performed.
 - [ ] Replace the LinkedIn hosted sign-in address with an approved branded authentication subdomain; deferred by the user until they have a domain, then requires DNS CNAME setup and provider SSL/domain approval. Official documentation warns that iframe embedding can break LinkedIn CAPTCHA; preserve the working flow rather than mask it.
