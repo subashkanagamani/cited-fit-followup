@@ -18,13 +18,13 @@ import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/compo
 import {Checkbox} from '@/components/ui/checkbox';
 import {download,toCsv} from '@/lib/csv';
 
-export function OutreachLeads(){
+export function OutreachLeads({defaultTab='searches'}:{defaultTab?:string}={}){
  const qc=useQueryClient();const run=useServerFn(importLinkedinContacts);const enrich=useServerFn(enrichOutreachContact);const accountsFn=useServerFn(outreachAccounts);
  const {data:accounts=[]}=useQuery({queryKey:['outreach-accounts'],queryFn:()=>accountsFn()});
  const {data:contacts=[]}=useRows('contacts');const [busy,setBusy]=useState(false);
  const recalc=async()=>{setBusy(true);try{const {data,error}=await supabase.rpc('recalculate_outreach_scores');if(error)throw error;toast.success(`Scored ${data} contacts`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}};
  const duplicates=contacts.flatMap((c,i)=>contacts.slice(i+1).filter(d=>(c.email&&d.email&&c.email.toLowerCase()===d.email.toLowerCase())||(c.linkedin_url&&d.linkedin_url&&c.linkedin_url.replace(/\/$/,'')===d.linkedin_url.replace(/\/$/,''))).map(d=>({keep:c,remove:d})));
- return <Tabs defaultValue="searches" className="space-y-5"><TabsList className="flex flex-wrap h-auto"><TabsTrigger value="searches">Saved searches</TabsTrigger><TabsTrigger value="exclusions">Exclusions</TabsTrigger><TabsTrigger value="scoring">Scoring</TabsTrigger><TabsTrigger value="duplicates">Duplicates</TabsTrigger><TabsTrigger value="enrich">Enrichment</TabsTrigger><TabsTrigger value="privacy">Privacy</TabsTrigger></TabsList>
+ return <Tabs defaultValue={defaultTab} className="space-y-5"><TabsList className="flex flex-wrap h-auto"><TabsTrigger value="searches">Saved searches</TabsTrigger><TabsTrigger value="exclusions">Exclusions</TabsTrigger><TabsTrigger value="scoring">Scoring</TabsTrigger><TabsTrigger value="duplicates">Duplicates</TabsTrigger><TabsTrigger value="enrich">Enrichment</TabsTrigger><TabsTrigger value="privacy">Privacy</TabsTrigger></TabsList>
  <TabsContent value="searches"><EntityPage table="outreach_searches" rowActions={r=><Button size="icon" variant="ghost" title="Import search results" aria-label="Import search results" disabled={busy} onClick={async()=>{setBusy(true);try{const result=await run({data:{searchUrl:r.search_url,limit:Math.max(1,Math.min(50,r.max_results)),...(r.list_id?{listId:r.list_id}:{}),urls:[]}});toast.success(`Imported ${result.added} new leads; ${result.existing} existing`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Search/></Button>}/></TabsContent>
  <TabsContent value="exclusions"><EntityPage table="outreach_exclusions"/></TabsContent>
  <TabsContent value="scoring"><EntityPage table="outreach_score_rules" headerExtra={<Button variant="outline" disabled={busy} onClick={recalc}><RefreshCw/>Recalculate scores</Button>}/></TabsContent>

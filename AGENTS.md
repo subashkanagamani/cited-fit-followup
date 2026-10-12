@@ -41,3 +41,5 @@
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 
 - Shared inbox separates list, thread and contact details; narrow screens use a details sheet to keep the composer accessible without extra provider calls.
+
+- Keep one primary sidebar destination per workflow; channel campaigns live under Campaigns, team/custom fields under Settings, and advanced outreach tools remain reachable without repeating the main screens.

@@ -252,3 +252,20 @@
   .settings-navigation [role="tab"] { justify-content: flex-start; border-bottom: none; border-left: 2px solid transparent; border-radius: 4px; }
   .settings-navigation [role="tab"][data-state="active"] { border-left-color: var(--primary); background: var(--accent); }
 }
+
+/* Shared workspace finish: restrained surfaces and quiet, compact navigation. */
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: var(--sidebar-border) transparent; }
+.sidebar-scroll::-webkit-scrollbar { width: 4px; }
+.sidebar-scroll::-webkit-scrollbar-thumb { background: var(--sidebar-border); border-radius: 4px; }
+.app-sidebar nav a[aria-current="page"] { box-shadow: var(--shadow-soft); }
+.product-content .page-heading h1 { font-size: 1.75rem; line-height: 1.3; }
+.product-content table tbody td { height: 60px; }
+.product-content table thead th { height: 44px; color: var(--muted-foreground); font-weight: 600; }
+.product-content [role="tablist"] { background: transparent; border-bottom: 1px solid var(--border); border-radius: 0; padding: 0; gap: 1.25rem; }
+.product-content [role="tab"] { min-height: 42px; border-radius: 0; padding: 0 0.25rem; color: var(--muted-foreground); }
+.product-content [role="tab"][data-state="active"] { color: var(--primary); background: transparent; border-bottom: 2px solid var(--primary); box-shadow: none; }
+.product-content .settings-navigation { gap: 0.25rem; }
+@media (min-width: 1024px) {
+  .product-content .settings-navigation [role="tab"] { border-bottom: 0; border-radius: 4px; padding: 0.5rem 0.75rem; }
+  .product-content .settings-navigation [role="tab"][data-state="active"] { background: var(--accent); }
+}

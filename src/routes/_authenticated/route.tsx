@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
-  Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Mail, Loader2,
-  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight,
+  Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Loader2,
+  Users, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,50 +32,42 @@ const NAV = [
     { to: "/campaigns", label: "Campaigns", icon: Send },
     { to: "/inbox", label: "Inbox", icon: Inbox },
     { to: "/integrations", label: "Integrations", icon: Plug },
-    { to: "/settings", label: "Settings", icon: Settings },
   ]},
   { group: "CRM", items: [
     { to: "/companies", label: "Companies", icon: Building2 },
     { to: "/deals", label: "Deals", icon: Handshake },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
   ]},
-  { group: "Audience", items: [
+  { group: "More tools", items: [
     { to: "/lists", label: "Lists", icon: ListChecks },
     { to: "/segments", label: "Segments", icon: Filter },
-  ]},
-  { group: "Outreach", items: [
-    { to: "/email", label: "Email", icon: Mail },
-    { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
-    { to: "/linkedin", label: "LinkedIn", icon: Linkedin },
-    { to: "/automations", label: "Automations", icon: Bot },
-  ]},
-  { group: "Settings", items: [
-    { to: "/connections", label: "Connections", icon: Plug },
-    { to: "/custom-fields", label: "Custom fields", icon: SlidersHorizontal },
-    { to: "/team", label: "Team", icon: UserCog },
+    { to: "/linkedin", label: "Outreach tools", icon: Linkedin },
   ]},
 ] as const;
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+  const path = useRouterState({ select: s => s.location.pathname });
+  const [moreOpen, setMoreOpen] = useState(['/lists', '/segments', '/linkedin'].includes(path));
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <Link to="/dashboard" className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5 font-display text-xl font-semibold text-sidebar-accent-foreground">
+      <Link to="/dashboard" className="flex items-center gap-3 px-5 py-6 font-display text-xl font-semibold text-sidebar-accent-foreground">
         <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic
       </Link>
-      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-5">
+      <nav aria-label="Main navigation" className="sidebar-scroll flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
         {NAV.map((g) => (
           <div key={g.group}>
-            <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>
-            {g.items.map((i) => (
+            {g.group === 'More tools' ? <Button variant="ghost" className="mb-2 h-7 w-full justify-between px-3 text-[10px] uppercase text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}>More tools<ChevronRight className={`size-3 transition-transform ${moreOpen ? 'rotate-90' : ''}`} /></Button> : <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>}
+            {(g.group !== 'More tools' || moreOpen) && g.items.map((i) => (
               <Link key={i.to} to={i.to} preload="intent" onClick={onNavigate}
-                className="mb-1 flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="mb-1 flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" }}>
-                <i.icon className={`size-[18px] shrink-0 ${g.group === 'Outreach' ? 'text-sidebar-foreground' : ''}`} /><span className="flex-1">{i.label}</span>
+                <i.icon className="size-[18px] shrink-0" /><span className="min-w-0 flex-1">{i.label}</span>
               </Link>
             ))}
           </div>
         ))}
       </nav>
+      <div className="shrink-0 border-t border-sidebar-border p-3"><Link to="/settings" preload="intent" onClick={onNavigate} className="flex min-h-11 items-center gap-3 rounded-md px-3 text-[13px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" activeProps={{ className: 'bg-sidebar-accent text-sidebar-accent-foreground' }}><Settings className="size-[18px]" />Settings</Link></div>
     </div>
   );
 }
@@ -87,7 +79,7 @@ function AppLayout() {
   const pending = useRouterState({ select: (s) => s.status === 'pending' });
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className={`app-sidebar sticky top-0 hidden h-screen w-56 shrink-0 border-sidebar-border ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
+      <aside className={`app-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 border-sidebar-border ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="app-sidebar w-64 border-0 p-0"><SidebarNav onNavigate={() => setOpen(false)} /></SheetContent>
       </Sheet>
