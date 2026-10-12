@@ -46,11 +46,12 @@ function AuthPage() {
       if (error) toast.error(error.message);
     } else {
       const inviteToken = target.match(/^\/invite\/([a-f0-9]+)$/)?.[1];
-      const { data, error } = await supabase.auth.signUp({
-        email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: `${window.location.origin}${inviteToken ? "/dashboard" : target}` },
+      const { data, error } = await supabase.auth.signUp({ /* new owners land on onboarding */
+        email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: `${window.location.origin}${inviteToken ? "/dashboard" : "/onboarding"}` },
       });
       if (error) toast.error(error.message);
       else if (!data.session) toast.success("Check your email to confirm your account.");
+      else if (!inviteToken) navigate({ to: "/onboarding", replace: true });
     }
     setBusy(false);
   };
