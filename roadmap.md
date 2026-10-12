@@ -1,4 +1,5 @@
 # Product release polish
+- [ ] Redesign every screen with the chosen Graphite & Cobalt palette, Sora/Manrope typography, compact navigation, colorful semantic accents, and gradient-free shared controls; verify signed-in screens and dialogs.
 - [ ] Replace the LinkedIn hosted sign-in address with an approved branded authentication subdomain; deferred by the user until they have a domain, then requires DNS CNAME setup and provider SSL/domain approval. Official documentation warns that iframe embedding can break LinkedIn CAPTCHA; preserve the working flow rather than mask it.
 - [x] Improve shared navigation speed and visual hierarchy; verified 60 signed-in screen checks at 1280px/889px/390px with no page overflow or crashes, 28 popup checks, campaign message/delay save-readback and deletion, and 16 focused tests. Sample in-app navigation took 83–400 ms. No live outreach sent.
 - [x] Requested publication of the verified UI update; deployment completion is not confirmed.
