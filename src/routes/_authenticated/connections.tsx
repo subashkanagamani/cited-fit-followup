@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/connections")({
   component: ConnectionsPage,
 });
 
-type Provider = "ses" | "whatsapp" | "linkedin" | "unipile";
+type Provider = "resend" | "whatsapp" | "linkedin" | "unipile";
 
 function CopyLine({ label, value }: { label: string; value: string }) {
   return (
@@ -97,22 +97,20 @@ function ConnectionsPage() {
   const status = useServerFn(getIntegrationStatus);
   const { data } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
   if (!data) return <p className="text-muted-foreground">Loading…</p>;
-  const ses = data.ses?.config, wa = data.whatsapp?.config, li = data.linkedin?.config;
+  const rs = data.resend?.config, wa = data.whatsapp?.config, li = data.linkedin?.config;
 
   return (
     <div className="space-y-6">
       <PageHeader title="Connections" description="Connect the accounts your campaigns send from. Secret keys are stored encrypted and never shown again." />
 
       <ProviderCard
-        provider="ses" title="Email — Amazon SES" canEdit={canEdit} connected={!!ses}
-        description="Sends your email campaigns. In the AWS console, verify your sending address or domain in SES, then create an access key for a user allowed to send through SES."
-        summary={ses && <p className="text-sm">Sending as <b>{ses["from_email"]}</b> in {ses["region"]} · {String(ses["production"]) === "true" ? "production access" : "sandbox (only verified recipients)"} · daily limit {ses["daily_quota"]}</p>}
+        provider="resend" title="Email — Resend" canEdit={canEdit} connected={!!rs}
+        description="Sends your bulk email campaigns. In Resend, add and verify your sending domain, then create an API key (Sending access is enough) and paste it here."
+        summary={rs && <p className="text-sm">Sending as <b>{rs["from_email"]}</b>{rs["domains"] ? ` · verified domains: ${rs["domains"]}` : ""}</p>}
         fields={[
-          { key: "region", label: "AWS region", placeholder: "ap-south-1", defaultValue: ses?.["region"] ?? "" },
-          { key: "from_email", label: "From email (verified in SES)", placeholder: "hello@yourdomain.com", defaultValue: ses?.["from_email"] ?? "" },
-          { key: "from_name", label: "From name", placeholder: "RevoLogic", defaultValue: ses?.["from_name"] ?? "" },
-          { key: "access_key_id", label: "Access key ID", secret: true },
-          { key: "secret_access_key", label: "Secret access key", secret: true },
+          { key: "from_email", label: "From email (on a domain verified in Resend)", placeholder: "hello@yourdomain.com", defaultValue: rs?.["from_email"] ?? "" },
+          { key: "from_name", label: "From name", placeholder: "RevoLogic", defaultValue: rs?.["from_name"] ?? "" },
+          { key: "api_key", label: "Resend API key", placeholder: "re_…", secret: true },
         ]}
       />
 
