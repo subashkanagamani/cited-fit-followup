@@ -106,7 +106,7 @@ function AppLayout() {
           <WorkspaceHeader />
         </div>
         {pending && <div role="status" aria-label="Opening page" className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-soft"><Loader2 className="size-4 animate-spin text-primary" />Opening page…</div>}
-        <div className="product-content mx-auto max-w-[1440px] p-4 md:p-7 lg:px-9"><Outlet /></div>
+        <div className="product-content mx-auto max-w-[1440px] p-4 md:p-7 lg:px-9">{path !== '/onboarding' && !path.startsWith('/settings') && (workspace.isPending || (workspace.isSuccess && !workspace.data?.onboarding_completed)) ? <div className="grid min-h-[60vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <Outlet />}</div>
       </main>
     </div>
   );
