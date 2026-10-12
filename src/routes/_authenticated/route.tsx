@@ -1,9 +1,10 @@
-import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useWorkspace } from "@/lib/workspace";
 import {
   Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Loader2,
   Users, Filter, Menu, Plug, Send, Settings, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -88,6 +89,11 @@ function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
   const pending = useRouterState({ select: (s) => s.status === 'pending' });
+  const workspace = useWorkspace();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (workspace.isSuccess && !workspace.data?.onboarding_completed && path !== '/onboarding' && !path.startsWith('/settings')) navigate({ to: '/onboarding', replace: true });
+  }, [workspace.isSuccess, workspace.data?.onboarding_completed, path, navigate]);
   return (
     <div className="flex min-h-screen bg-background">
       <aside className={`app-sidebar sticky top-0 hidden h-dvh w-60 shrink-0 border-sidebar-border ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
@@ -100,7 +106,7 @@ function AppLayout() {
           <WorkspaceHeader />
         </div>
         {pending && <div role="status" aria-label="Opening page" className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-soft"><Loader2 className="size-4 animate-spin text-primary" />Opening page…</div>}
-        <div className="product-content mx-auto max-w-[1440px] p-4 md:p-7 lg:px-9"><Outlet /></div>
+        <div className="product-content mx-auto max-w-[1440px] p-4 md:p-7 lg:px-9">{path !== '/onboarding' && !path.startsWith('/settings') && (workspace.isPending || (workspace.isSuccess && !workspace.data?.onboarding_completed)) ? <div className="grid min-h-[60vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <Outlet />}</div>
       </main>
     </div>
   );
