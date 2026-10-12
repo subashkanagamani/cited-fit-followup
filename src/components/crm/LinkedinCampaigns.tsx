@@ -125,7 +125,7 @@ export function LinkedinCampaigns() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Total leads", enrollments.length, Users], ["Requests sent", campaigns.reduce((n, c) => n + c.requests_sent, 0), UserPlus], ["Connections", enrollments.filter((e) => e.connected_at).length, ShieldCheck], ["Replies", enrollments.filter((e) => e.replied_at).length, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p></div>; })}</div>
+      <div className="campaign-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Total leads", enrollments.length, Users], ["Requests sent", campaigns.reduce((n, c) => n + c.requests_sent, 0), UserPlus], ["Connections", enrollments.filter((e) => e.connected_at).length, ShieldCheck], ["Replies", enrollments.filter((e) => e.replied_at).length, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5 shadow-soft"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p></div>; })}</div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="relative min-w-[200px] flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -138,7 +138,7 @@ export function LinkedinCampaigns() {
       <div className="mt-6 hidden grid-cols-[2fr_1.2fr_1.2fr_auto] gap-6 border-b pb-3 text-sm text-muted-foreground md:grid">
         <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-44">Status</span>
       </div>
-      {!shown.length && <p className="py-16 text-center text-sm text-muted-foreground">No campaigns found.</p>}
+      {!shown.length && <div className="flex flex-col items-center justify-center gap-4 border-b py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-accent text-primary"><GitBranch className="size-7" /></span><p className="text-sm font-semibold">{q || activeOnly ? "No matching campaigns" : "No campaigns yet"}</p><Button variant="outline" onClick={() => setEditing(null)}><Plus />New campaign</Button></div>}
       {shown.map((c) => {
         const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 };
         const total = s.done + s.pending + s.failed || 1;
@@ -148,7 +148,7 @@ export function LinkedinCampaigns() {
             <div className="min-w-0">
               <Button variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground" onClick={() => setDetail(c.id)}>
                 <span className="truncate">{c.name}</span>
-              </Button><div className="mt-1"><Badge variant="secondary">{c.status === "sent" ? "Active" : c.status}</Badge></div>
+              </Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
               <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="bg-success" style={{ width: `${(s.done / total) * 100}%` }} />
                 <div className="bg-destructive" style={{ width: `${(s.failed / total) * 100}%` }} />

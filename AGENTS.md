@@ -10,12 +10,13 @@
 <!-- LOVABLE:END -->
 
 ## CRM architecture
+- Use semantic CSS tokens and shared UI primitives for app-wide styling; screen-specific accents preserve consistency without changing business behavior.
 - Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
 - Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
 - Every sign-up gets its own workspace (or joins via an owner's invite token); every customer table carries workspace_id enforced by a restrictive RLS policy plus the workspace_guard trigger, so tenants can never see or link each other's records, even through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
-- Provider credentials (email, WhatsApp, LinkedIn) are entered in-app on the Connections page, encrypted server-side, and stored in tables only the server can read; never expose them to the browser.
+- Provider credentials are encrypted server-side and server-readable only; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
 - Automated LinkedIn sequence steps run through Unipile from a scheduled server route that processes a few due tasks per run with per-account daily limits, so actions stay spaced out and survive the browser being closed.
 - LinkedIn runner executions share a database lease and use persisted campaign schedules, predecessor completion, acceptance delays, and account spacing; this prevents overlapping runs and premature follow-ups.
@@ -37,6 +38,6 @@
 - Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
 - SaaS billing lives in a separate membership-scoped control plane (`saas_*` tables), with authenticated read-only access and service-only writes; this prevents customers from granting themselves subscriptions, seats or credits.
 - Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
-- Roles come from saas_workspace_members (owner/admin/member) for the user's current workspace; user_roles is legacy and must not grant permissions. Email/WhatsApp provider credentials remain platform-wide and editable only by original-workspace managers until made per-workspace.
+- Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 
 - Shared inbox separates list, thread and contact details; narrow screens use a details sheet to keep the composer accessible without extra provider calls.

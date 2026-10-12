@@ -31,6 +31,10 @@
   --color-highlight: var(--highlight);
   --color-highlight-foreground: var(--highlight-foreground);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -57,46 +61,50 @@
 :root {
   --radius: 0.5rem;
   --overlay: oklch(0.2 0.03 230 / 42%);
-  --background: oklch(0.978 0.003 250);
-  --foreground: oklch(0.2 0.03 230);
+  --background: oklch(0.978 0.003 260);
+  --foreground: oklch(0.25 0.008 270);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.2 0.03 230);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.03 230);
-  --primary: oklch(0.57 0.19 255);
+  --primary: oklch(0.489 0.204 264.5);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.96 0.005 250);
   --secondary-foreground: oklch(0.25 0.03 230);
   --muted: oklch(0.955 0.004 250);
-  --muted-foreground: oklch(0.5 0.025 230);
+  --muted-foreground: oklch(0.51 0.016 260);
   --accent: oklch(0.955 0.025 255);
   --accent-foreground: oklch(0.45 0.15 255);
   --highlight: oklch(0.78 0.15 70);
   --highlight-foreground: oklch(0.22 0.04 60);
-  --success: oklch(0.62 0.15 150);
+  --success: oklch(0.596 0.145 163);
+  --success-soft: oklch(0.956 0.036 163);
+  --warning-soft: oklch(0.974 0.043 85);
+  --coral: oklch(0.63 0.18 27);
+  --coral-soft: oklch(0.964 0.025 27);
   --warning: oklch(0.75 0.15 75);
   --destructive: oklch(0.58 0.22 27);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.01 210);
-  --input: oklch(0.9 0.012 210);
+  --border: oklch(0.915 0.006 260);
+  --input: oklch(0.88 0.009 260);
   --ring: var(--primary);
-  --ink: oklch(0.2 0.035 235);
+  --ink: oklch(0.274 0.006 286);
   --ink-foreground: oklch(0.96 0.01 200);
   --chart-1: oklch(0.52 0.1 190);
   --chart-2: oklch(0.78 0.15 70);
   --chart-3: oklch(0.45 0.08 240);
   --chart-4: oklch(0.65 0.14 150);
   --chart-5: oklch(0.6 0.18 30);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.48 0.015 250);
+  --sidebar: oklch(0.274 0.006 286);
+  --sidebar-foreground: oklch(0.79 0.007 260);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--primary);
-  --sidebar-border: var(--border);
+  --sidebar-accent: oklch(0.37 0.016 265);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(0.36 0.006 286);
   --sidebar-ring: var(--ring);
-  --gradient-hero: linear-gradient(135deg, oklch(0.2 0.035 235), oklch(0.3 0.07 200));
-  --shadow-soft: 0 1px 3px oklch(0.2 0.03 230 / 3%);
+  --shadow-soft: 0 2px 8px oklch(0.2 0.015 260 / 4%);
+  --shadow-elevated: 0 18px 60px oklch(0.2 0.015 260 / 12%);
 }
 
 @layer base {
@@ -149,7 +157,7 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-@utility bg-hero { background-image: var(--gradient-hero); }
+@utility bg-hero { background-color: var(--ink); }
 @utility shadow-soft { box-shadow: var(--shadow-soft); }
 
 .sequence-canvas {
@@ -157,9 +165,9 @@
   --xy-background-pattern-dots-color: var(--border);
   --xy-edge-stroke: var(--muted-foreground);
   --xy-edge-stroke-width: 2;
-  --sequence-accent: oklch(0.62 0.22 290);
-  --sequence-accent-soft: oklch(0.965 0.02 290);
-  --sequence-accent-border: oklch(0.84 0.09 290);
+  --sequence-accent: var(--primary);
+  --sequence-accent-soft: var(--accent);
+  --sequence-accent-border: var(--input);
   background: var(--background);
   --xy-edge-label-color: var(--foreground);
   --xy-edge-label-background-color: var(--card);
@@ -182,3 +190,65 @@
 .sequence-canvas .sequence-plus { color: var(--sequence-accent); border: 1.5px solid currentColor; border-radius: 50%; padding: 2px; }
 .sequence-canvas .sequence-junction { height: 100%; }
 .sequence-canvas .react-flow__edge-path { stroke-width: 1; stroke-dasharray: 3 3; }
+
+.dark {
+  --background: oklch(0.20 0.006 270); --foreground: oklch(0.94 0.005 260);
+  --card: oklch(0.25 0.008 270); --card-foreground: var(--foreground);
+  --popover: var(--card); --popover-foreground: var(--foreground);
+  --primary: oklch(0.70 0.15 260); --primary-foreground: oklch(0.20 0.01 260);
+  --secondary: oklch(0.30 0.012 260); --secondary-foreground: var(--foreground);
+  --muted: var(--secondary); --muted-foreground: oklch(0.72 0.012 260);
+  --accent: oklch(0.32 0.05 260); --accent-foreground: oklch(0.80 0.12 260);
+  --border: oklch(0.35 0.008 260); --input: var(--border);
+  --success: oklch(0.76 0.14 163); --success-soft: oklch(0.30 0.045 163);
+  --warning-soft: oklch(0.32 0.04 85); --coral: oklch(0.76 0.14 27); --coral-soft: oklch(0.32 0.04 27);
+}
+.app-sidebar nav a { position: relative; }
+.app-sidebar nav a[aria-current="page"] { background: var(--primary); color: var(--primary-foreground); }
+.app-sidebar nav a[aria-current="page"] svg, .app-sidebar nav a:hover svg { color: inherit; }
+.app-sidebar nav svg { stroke-width: 1.7; }
+.product-content { padding-top: 1.75rem; padding-bottom: 2.5rem; }
+.product-content h2, .product-content h3 { line-height: 1.45; }
+.product-dialog { box-shadow: var(--shadow-elevated); }
+.product-content table thead th { background: var(--muted); }
+.product-content table tbody tr:hover td { background-color: var(--accent); }
+.product-content [role="tablist"] { max-width: 100%; gap: 1rem; }
+.product-content [role="tab"][data-state="active"] { font-weight: 600; }
+.dashboard-metrics > a { border-top: 3px solid var(--primary); }
+.dashboard-metrics > a:nth-child(2) { border-top-color: var(--success); }
+.dashboard-metrics > a:nth-child(2) .metric-icon { background: var(--success-soft); color: var(--success); }
+.dashboard-metrics > a:nth-child(3) { border-top-color: var(--coral); }
+.dashboard-metrics > a:nth-child(3) .metric-icon { background: var(--coral-soft); color: var(--coral); }
+.dashboard-metrics > a:nth-child(4) { border-top-color: var(--warning); }
+.dashboard-metrics > a:nth-child(4) .metric-icon { background: var(--warning-soft); color: var(--highlight-foreground); }
+.pipeline-stages > a:nth-child(3n+2) progress::-webkit-progress-value { background: var(--success); }
+.pipeline-stages > a:nth-child(3n+3) progress::-webkit-progress-value { background: var(--coral); }
+.pipeline-stages > a:nth-child(3n+2) progress::-moz-progress-bar { background: var(--success); }
+.pipeline-stages > a:nth-child(3n+3) progress::-moz-progress-bar { background: var(--coral); }
+.channel-card:nth-of-type(2) .channel-icon { background: var(--warning-soft); color: var(--highlight-foreground); }
+.channel-card:nth-of-type(3) .channel-icon { background: var(--success-soft); color: var(--success); }
+.inbox-list, .inbox-thread, .inbox-details { box-shadow: none; }
+@media (max-width: 767px) {
+  .product-content { padding-top: 1.25rem; }
+  .product-content [role="tablist"] { gap: 0.25rem; }
+}
+
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.settings-navigation { width: 100%; }
+.settings-layout > [role="tabpanel"] { min-width: 0; margin-top: 0; }
+.campaign-metrics > div:nth-child(2) svg { color: var(--coral); }
+.campaign-metrics > div:nth-child(3) svg { color: var(--success); }
+.campaign-metrics > div:nth-child(4) svg { color: var(--warning); }
+.integration-catalog > button:nth-child(2) .integration-icon { background: var(--warning-soft); color: var(--highlight-foreground); }
+.integration-catalog > button:nth-child(3) .integration-icon { background: var(--success-soft); color: var(--success); }
+.billing-plans > article { border-top-width: 3px; }
+.billing-plans > article:nth-child(1) { border-top-color: var(--success); }
+.billing-plans > article:nth-child(2) { border-top-color: var(--primary); }
+.billing-plans > article:nth-child(3) { border-top-color: var(--warning); }
+.billing-plans > article:nth-child(4) { border-top-color: var(--coral); }
+@media (min-width: 1024px) {
+  .settings-layout { grid-template-columns: 180px minmax(0, 1fr); gap: 2rem; }
+  .product-content .settings-navigation { align-self: start; flex-direction: column; align-items: stretch; gap: 0.25rem; border-bottom: none; padding-right: 1rem; border-right: 1px solid var(--border); }
+  .settings-navigation [role="tab"] { justify-content: flex-start; border-bottom: none; border-left: 2px solid transparent; border-radius: 4px; }
+  .settings-navigation [role="tab"][data-state="active"] { border-left-color: var(--primary); background: var(--accent); }
+}
