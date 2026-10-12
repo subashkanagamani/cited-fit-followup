@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
   Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Loader2,
-  Users, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight, Mail, MessageCircle,
+  Users, Filter, Menu, Plug, Send, Settings, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,21 +27,23 @@ export const Route = createFileRoute("/_authenticated")({
 const NAV = [
   { group: "Workspace", items: [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/contacts", label: "Prospects", icon: Users },
-    { to: "/lead-finder", label: "Intent & lead finder", icon: Sparkles },
+    { to: "/tasks", label: "Tasks", icon: CheckSquare },
+  ]},
+  { group: "Campaigns", items: [
     { to: "/campaigns", label: "Campaigns", icon: Send },
-    { to: "/inbox", label: "Inbox", icon: Inbox },
-    { to: "/integrations", label: "Integrations", icon: Plug },
   ]},
   { group: "CRM", items: [
+    { to: "/contacts", label: "Leads", icon: Users },
     { to: "/companies", label: "Companies", icon: Building2 },
+    { to: "/lists", label: "List", icon: ListChecks },
+    { to: "/segments", label: "Segments", icon: Filter },
     { to: "/deals", label: "Deals", icon: Handshake },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
   ]},
   { group: "More tools", items: [
-    { to: "/lists", label: "Lists", icon: ListChecks },
-    { to: "/segments", label: "Segments", icon: Filter },
-    { to: "/linkedin", label: "Outreach tools", icon: Linkedin },
+    { to: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
+    { to: "/report-builder", label: "Report Builder", icon: FileChartColumn },
+    { to: "/integrations", label: "Integration", icon: Plug },
   ]},
 ] as const;
 
@@ -54,7 +56,6 @@ const CAMPAIGN_NAV = [
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const path = useRouterState({ select: s => s.location.pathname });
-  const [moreOpen, setMoreOpen] = useState(['/lists', '/segments', '/linkedin'].includes(path));
   const campaignActive = CAMPAIGN_NAV.some(item => item.to === path);
   const [campaignExpanded, setCampaignExpanded] = useState({ path, open: campaignActive });
   const campaignsOpen = campaignExpanded.path === path ? campaignExpanded.open : campaignActive;
@@ -65,9 +66,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       <nav aria-label="Main navigation" className="sidebar-scroll flex-1 space-y-6 overflow-y-auto px-3 pb-4 pt-2">
         {NAV.map((g) => (
-          <div key={g.group}>
-            {g.group === 'More tools' ? <Button variant="ghost" className="mb-2 h-7 w-full justify-between px-3 text-[10px] uppercase text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" aria-expanded={moreOpen} onClick={() => setMoreOpen(v => !v)}>More tools<ChevronRight className={`size-3 transition-transform ${moreOpen ? 'rotate-90' : ''}`} /></Button> : <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>}
-            {(g.group !== 'More tools' || moreOpen) && g.items.map((i) => (
+          <div key={g.group} role="group" aria-label={g.group}>
+            {g.group !== 'Campaigns' && <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>}
+            {g.items.map((i) => (
               i.to === '/campaigns' ? <div key={i.to} className="mb-1">
                 <Button variant="ghost" aria-expanded={campaignsOpen} aria-controls="campaign-navigation" onClick={() => setCampaignExpanded({ path, open: !campaignsOpen })} className={`h-auto min-h-11 w-full justify-start gap-3 rounded-md px-3 py-2 text-[13px] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground ${campaignActive ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-sidebar-foreground'}`}>
                   <Send className="size-[18px] shrink-0" /><span className="flex-1 text-left">Campaigns</span><ChevronRight className={`size-4 shrink-0 transition-transform ${campaignsOpen ? 'rotate-90' : ''}`} />
