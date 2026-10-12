@@ -1,1 +1,0 @@
-ALTER TABLE public.linkedin_campaigns ADD COLUMN IF NOT EXISTS lead_filters jsonb NOT NULL DEFAULT '{"team_duplicates": true}'::jsonb;
