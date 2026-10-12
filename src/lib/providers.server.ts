@@ -28,7 +28,30 @@ async function readError(res: Response) {
   }
 }
 
-// ---------- Amazon SES ----------
+// ---------- Resend ----------
+export async function resendCheck(apiKey: string) {
+  const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${apiKey}` } });
+  if (res.ok) {
+    const j = (await res.json()) as { data?: { name: string; status: string }[] };
+    return { domains: (j.data ?? []).filter((d) => d.status === "verified").map((d) => d.name) };
+  }
+  const msg = await readError(res);
+  // Sending-only keys can't list domains but are still valid for sending.
+  if (res.status === 401 && /restricted/i.test(msg)) return { domains: [] as string[] };
+  throw new Error(`Resend rejected this API key: ${msg}`);
+}
+
+export async function resendSend(apiKey: string, from: string, to: string, subject: string, html: string) {
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+    body: JSON.stringify({ from, to: [to], subject, html, text: html.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "") }),
+  });
+  if (!res.ok) throw new Error(`Resend [${res.status}]: ${await readError(res)}`);
+  return ((await res.json()) as { id: string }).id;
+}
+
+// ---------- Amazon SES (legacy) ----------
 export function sesClient(secret: { access_key_id: string; secret_access_key: string }, region: string) {
   return new AwsClient({ accessKeyId: secret.access_key_id, secretAccessKey: secret.secret_access_key, region, service: "ses" });
 }
