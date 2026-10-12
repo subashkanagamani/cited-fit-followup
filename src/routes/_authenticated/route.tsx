@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet, redirect, useRouterState } from "@tanstack/react-router";
 import {
   Bot, Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Mail, Loader2,
-  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings,
+  MessageCircle, SlidersHorizontal, Users, UserCog, Filter, Menu, Plug, Sparkles, Inbox, Send, Settings, Workflow, ChevronRight,
 } from "lucide-react";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -59,18 +59,18 @@ const NAV = [
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <Link to="/dashboard" className="flex items-center gap-2 px-5 py-6 font-display text-2xl font-semibold text-foreground">
-        RevoLogic
+      <Link to="/dashboard" className="flex items-center gap-3 border-b border-sidebar-border px-5 py-5 font-display text-xl font-semibold text-sidebar-accent-foreground">
+        <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic
       </Link>
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+      <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-5">
         {NAV.map((g) => (
           <div key={g.group}>
-            <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider opacity-50">{g.group}</p>
+            <p className="px-3 pb-2 text-[10px] font-semibold uppercase text-sidebar-foreground/60">{g.group}</p>
             {g.items.map((i) => (
               <Link key={i.to} to={i.to} preload="intent" onClick={onNavigate}
-                className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="mb-1 flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 activeProps={{ className: "bg-sidebar-accent text-sidebar-accent-foreground font-medium" }}>
-                <i.icon className="size-4 shrink-0" />{i.label}
+                <i.icon className={`size-[18px] shrink-0 ${g.group === 'Outreach' ? 'text-sidebar-foreground' : ''}`} /><span className="flex-1">{i.label}</span>
               </Link>
             ))}
           </div>
@@ -86,14 +86,14 @@ function AppLayout() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const pending = useRouterState({ select: (s) => s.status === 'pending' });
   return (
-    <div className="flex min-h-screen">
-      <aside className={`sticky top-0 hidden h-screen w-60 shrink-0 ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
+    <div className="flex min-h-screen bg-background">
+      <aside className={`app-sidebar sticky top-0 hidden h-screen w-56 shrink-0 border-sidebar-border ${collapsed || path === '/onboarding' ? '' : 'md:block'}`}><SidebarNav /></aside>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="left" className="w-64 border-0 p-0"><SidebarNav onNavigate={() => setOpen(false)} /></SheetContent>
+        <SheetContent side="left" className="app-sidebar w-64 border-0 p-0"><SidebarNav onNavigate={() => setOpen(false)} /></SheetContent>
       </Sheet>
       <main className="min-w-0 flex-1">
-        <div className={`sticky top-0 z-20 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b bg-card px-4 py-3 md:px-6 ${path === '/onboarding' ? 'hidden' : 'grid'}`}>
-          <Button size="icon" variant="outline" onClick={() => { if (window.innerWidth < 768) setOpen(true); else setCollapsed(!collapsed); }} aria-label="Toggle navigation" title="Toggle navigation"><Menu className="size-5" /></Button>
+        <div className={`sticky top-0 z-20 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b bg-card px-4 py-3 md:px-7 ${path === '/onboarding' ? 'hidden' : 'grid'}`}>
+          <Button size="icon" variant="ghost" onClick={() => { if (window.innerWidth < 768) setOpen(true); else setCollapsed(!collapsed); }} aria-label="Toggle navigation" title="Toggle navigation"><Menu className="size-5 text-muted-foreground" /></Button>
           <WorkspaceHeader />
         </div>
         {pending && <div role="status" aria-label="Opening page" className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-soft"><Loader2 className="size-4 animate-spin text-primary" />Opening page…</div>}

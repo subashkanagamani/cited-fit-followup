@@ -155,15 +155,15 @@ function LeadFinderPage() {
         <div className="space-y-2">
           <Button variant="outline" className="w-full" onClick={() => { setActive("new"); setEditing(true); }}><Plus className="size-4" />New ideal customer</Button>
           {searches.map((s) => (
-            <button key={s.id} onClick={() => { setActive(s.id); setEditing(false); }} className={`w-full rounded-lg border p-3 text-left text-sm transition-colors ${current?.id === s.id && !isNew ? "border-primary bg-accent" : "hover:bg-muted"}`}>
+            <Button variant="ghost" key={s.id} onClick={() => { setActive(s.id); setEditing(false); }} className={`h-auto w-full flex-col items-start gap-2 whitespace-normal rounded-md border p-3 text-left text-sm transition-colors ${current?.id === s.id && !isNew ? "border-primary/30 bg-accent" : "border-transparent hover:bg-muted"}`}>
               <p className="truncate font-medium">{s.name}</p>
               <p className="text-xs text-muted-foreground">{s.status === "done" ? "Results ready" : s.status === "running" ? "Searching…" : s.status === "failed" ? "Needs attention" : "Draft"}</p>
-            </button>
+            </Button>
           ))}
         </div>
         <div className="space-y-6">
           {isNew ? (
-            <Card><CardContent className="p-5"><h3 className="mb-4 font-semibold">Ideal customer profile</h3><IcpForm onSaved={(id) => { qc.invalidateQueries({ queryKey: ["lead_finder_searches"] }); setActive(id); setEditing(false); }} /></CardContent></Card>
+            <section className="min-w-0 border-l border-border pl-0 lg:pl-6"><h3 className="mb-6 flex items-center gap-3 font-semibold"><span className="grid size-9 place-items-center rounded-md bg-success-soft text-success"><Sparkles className="size-5" /></span>Ideal customer profile</h3><IcpForm onSaved={(id) => { qc.invalidateQueries({ queryKey: ["lead_finder_searches"] }); setActive(id); setEditing(false); }} /></section>
           ) : current && <>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="flex-1 text-xl font-semibold">{current.name}</h2>

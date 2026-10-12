@@ -27,7 +27,7 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
   const v = row[f.key];
   if (v == null || v === "") return <span className="text-muted-foreground">—</span>;
   switch (f.type) {
-    case "select": return <Badge variant="secondary">{labelOf(f.options ?? [], v)}</Badge>;
+    case "select": return <Badge variant={['active', 'customer', 'won', 'connected', 'done'].includes(String(v)) ? 'success' : ['lost', 'not_interested', 'failed'].includes(String(v)) ? 'coral' : ['invited', 'pending', 'paused'].includes(String(v)) ? 'warning' : 'secondary'}>{labelOf(f.options ?? [], v)}</Badge>;
     case "bool": return <Badge variant={v ? "default" : "outline"}>{v ? "Yes" : "No"}</Badge>;
     case "ref": return <>{(f.ref ? maps[f.ref]?.get(v) : undefined) ?? "—"}</>;
     case "date": return <>{format(new Date(v), "d MMM yyyy")}</>;
@@ -116,7 +116,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
-      </div><span className="text-sm text-muted-foreground">{rows.length} records</span></div>
+      </div><span className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-success" />{rows.length} records</span></div>
 
       {table === 'contacts' && <ProspectFilters value={prospectFilters} onChange={setProspectFilters} rows={data} lists={contactLists} />}
 
