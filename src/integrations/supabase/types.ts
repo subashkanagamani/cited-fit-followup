@@ -2452,6 +2452,7 @@ export type Database = {
         Returns: string
       }
       current_workspace_id: { Args: never; Returns: string }
+      ensure_current_workspace: { Args: never; Returns: string }
       get_workspace_invite: {
         Args: { _token: string }
         Returns: {
