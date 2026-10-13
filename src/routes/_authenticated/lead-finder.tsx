@@ -148,9 +148,12 @@ function LeadFinderPage() {
   const { data: searches = [] } = useQuery({ queryKey: ["lead_finder_searches"], queryFn: async () => ((await supabase.from("lead_finder_searches").select("*").order("created_at", { ascending: false })).data ?? []) as Search[] });
   const current = searches.find((s) => s.id === active) ?? (active === null ? searches[0] : undefined);
   const isNew = active === "new" || searches.length === 0;
+  const [mode, setMode] = useState<"sn" | "ai">("sn");
   return (
     <div className="space-y-6">
-      <PageHeader title="Lead finder" description="Describe your ideal customer. AI turns it into LinkedIn searches, finds matching companies and decision makers, and scores how well each one fits." />
+      <PageHeader title="Lead finder" description="Search leads with every Sales Navigator filter, or describe your ideal customer and let AI find buyers." />
+      <Tabs value={mode} onValueChange={(v) => setMode(v as "sn")}><TabsList><TabsTrigger value="sn">Sales Navigator search</TabsTrigger><TabsTrigger value="ai">AI ideal-customer finder</TabsTrigger></TabsList></Tabs>
+      {mode === "sn" ? <SalesNavSearch /> :
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <div className="space-y-2">
           <Button variant="outline" className="w-full" onClick={() => { setActive("new"); setEditing(true); }}><Plus className="size-4" />New ideal customer</Button>
