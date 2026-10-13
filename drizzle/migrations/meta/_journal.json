@@ -50,6 +50,13 @@
       "when": 1791875681337,
       "tag": "0006_replace_permissive_true_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791875939185,
+      "tag": "0007_audit_trigger_workspace",
+      "breakpoints": true
     }
   ]
 }
