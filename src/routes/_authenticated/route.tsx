@@ -1,8 +1,8 @@
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
-  Building2, CheckSquare, Handshake, LayoutDashboard, Linkedin, ListChecks, Loader2,
-  Users, Filter, Menu, Plug, Send, Settings, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
+  Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
+  Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,6 +44,7 @@ const NAV = [
     { to: '/email', label: 'Email', icon: Mail },
     { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { to: '/automations', label: 'Multichannel outreach', icon: Workflow },
+    { to: '/inbox', label: 'Inbox', icon: Inbox },
   ]},
   { group: "CRM", icon: Users, items: [
     { to: "/contacts", label: "Leads", icon: Users },
@@ -55,6 +56,7 @@ const NAV = [
   ]},
   { group: "More tools", icon: ChartNoAxesCombined, items: [
     { to: "/analytics", label: "Analytics", icon: ChartNoAxesCombined },
+    { to: "/lead-finder", label: "Lead finder", icon: Sparkles },
     { to: "/report-builder", label: "Report Builder", icon: FileChartColumn },
     { to: "/integrations", label: "Integration", icon: Plug },
   ]},
