@@ -1,0 +1,2 @@
+UPDATE public.linkedin_tasks SET status='done', error=NULL WHERE status='failed' AND action='view_profile' AND error='Workspace required';
+UPDATE public.outreach_action_events SET status='sent', error=NULL WHERE error='Workspace required';
