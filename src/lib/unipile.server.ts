@@ -158,7 +158,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const bucket = Object.entries(LIMIT_KEY).filter(([, value]) => value === lk).map(([key]) => key);
         const { count } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).eq("status", "done").in("action", bucket).gte("done_at", startOfDay.toISOString());
         const { count: views } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).gte("profile_viewed_at", startOfDay.toISOString());
-        if ((count ?? 0) >= acct[lk] || (views ?? 0) >= acct.daily_views) continue;
+        if ((count ?? 0) >= acct[lk]) continue;
         const { data: contact } = await db.from("contacts").select("*").eq("id", t.contact_id ?? "").maybeSingle();
         const slug = contact?.linkedin_url ? slugOf(contact.linkedin_url) : null;
         if (!contact || !slug) { await update({ status: "failed", error: "Contact has no valid LinkedIn profile URL", done_at: now.toISOString() }); continue; }
@@ -166,16 +166,32 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const isInvite = t.action === "send_invitation" || t.action === "send_invitation_plain";
         // Humanized: invitations only go to people whose profile was visited earlier, in a separate session.
         let reuseView = false;
+        let inviteFetch = false;
         if (isInvite) {
-          const { data: lastView } = await db.from("outreach_action_events").select("created_at").eq("account_id", acct.id).eq("contact_id", contact.id).eq("kind", "view").eq("status", "sent").order("created_at", { ascending: false }).limit(1).maybeSingle();
-          const age = lastView ? now.getTime() - new Date(lastView.created_at).getTime() : null;
+          const [{ data: lastView }, { data: priorVisit }] = await Promise.all([
+            db.from("outreach_action_events").select("created_at").eq("account_id", acct.id).eq("contact_id", contact.id).eq("kind", "view").eq("status", "sent").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+            db.from("linkedin_tasks").select("done_at").eq("contact_id", contact.id).eq("action", "view_profile").eq("status", "done").not("done_at", "is", null).order("done_at", { ascending: false }).limit(1).maybeSingle(),
+          ]);
+          const seen = Math.max(lastView ? new Date(lastView.created_at).getTime() : 0, priorVisit?.done_at ? new Date(priorVisit.done_at).getTime() : 0);
+          const age = seen ? now.getTime() - seen : null;
           const minGap = 45 * 60 * 1000;
           if (age !== null && age < minGap) { await update({ due_at: new Date(now.getTime() + minGap - age + Math.random() * 3 * 3600 * 1000).toISOString() }); continue; }
+          // Already visited earlier: send the request now (re-open the profile only if we never stored its id).
           reuseView = age !== null && !!contact.linkedin_provider_id;
+          inviteFetch = age !== null && !contact.linkedin_provider_id;
         }
+        if (!reuseView && !inviteFetch && (views ?? 0) >= acct.daily_views) continue;
+        const releaseReservation = async (reason: string) => { if (eventId) { await db.from("outreach_action_events").update({ status: "failed", error: reason }).eq("id", eventId); eventId = null; } };
         let profile: Record<string, unknown>;
         if (reuseView) {
           profile = { provider_id: contact.linkedin_provider_id, public_identifier: contact.linkedin_public_id ?? slug };
+        } else if (inviteFetch) {
+          // One reservation covers opening the visited profile and clicking Connect, like a person returning to it.
+          const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"invite",_contact:contact.id,_campaign:camp.id,_task:t.id});
+          if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
+          processed++;
+          profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
+          await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
         } else {
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
@@ -183,6 +199,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           await update({ profile_viewed_at: now.toISOString() });
           if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
+          if (t.action === "view_profile") await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
           if (isInvite) {
             // Visit now, invite later (1–4 hours) like a person reviewing the profile first.
             await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
