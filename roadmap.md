@@ -1,4 +1,5 @@
 # Product release polish
+- [ ] Repair missing signup workspace provisioning, restore owner memberships for affected accounts, and verify onboarding save/readback without weakening tenant permissions.
 - [x] Make Workspace, CRM, and More tools expandable like Campaigns; preserve navigation labels, order and active-page visibility. All four groups expand/collapse correctly; active group opens on navigation/reload, no runtime errors, six routing tests pass and preview build OK.
 - [x] Correct sidebar groups/order to the user's Workspace, CRM and More tools lists; keep Campaigns separate and reuse existing reporting for Analytics and Report Builder. Exact group order and three destinations verified signed-in, no runtime errors, six routing tests pass, preview build OK.
 - [x] Add expandable Campaigns navigation with LinkedIn, Email, WhatsApp, and Multichannel outreach (Automation), preserving existing sending behavior. Signed-in navigation, active states and collapse/expand verified; six routing tests pass and preview build OK.

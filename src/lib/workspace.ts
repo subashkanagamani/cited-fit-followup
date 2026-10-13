@@ -13,9 +13,12 @@ export function useWorkspaceRole() {
   return useQuery({ queryKey: ['workspace-role'], queryFn: async () => {
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError) throw userError;
-    const { data, error } = await supabase.from('saas_workspace_members').select('role').eq('user_id', userData.user.id).maybeSingle();
+    const { data: workspaceId, error: workspaceError } = await supabase.rpc('current_workspace_id');
+    if (workspaceError) throw workspaceError;
+    if (!workspaceId) return null;
+    const { data, error } = await supabase.from('saas_workspace_members').select('role').eq('user_id', userData.user.id).eq('workspace_id', workspaceId).maybeSingle();
     if (error) throw error;
-    return (data?.role as string | undefined) ?? 'owner';
+    return data?.role ?? null;
   } });
 }
 
