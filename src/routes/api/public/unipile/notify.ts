@@ -20,6 +20,9 @@ export const Route = createFileRoute("/api/public/unipile/notify")({
         if (!up) return new Response("Not configured", { status: 500 });
         // Confirm the account really exists in our Unipile workspace.
         const acct = await up.call(`/accounts/${encodeURIComponent(account_id)}`);
+        // A reconnect creates a brand-new provider account id, so drop this
+        // user's previous connection rows — only the fresh one should remain.
+        await db.from("unipile_accounts").delete().eq("user_id", st.user_id).neq("unipile_account_id", account_id);
         await db.from("unipile_accounts").upsert({
           user_id: st.user_id, unipile_account_id: account_id, name: String(acct["name"] ?? "LinkedIn account"), status: "ok", updated_at: new Date().toISOString(),
         }, { onConflict: "unipile_account_id" });
