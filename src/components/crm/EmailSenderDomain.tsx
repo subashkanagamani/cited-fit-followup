@@ -21,7 +21,7 @@ function CopyCell({ value }: { value: string }) {
   );
 }
 
-function StatusBadge({ status }: { status?: string }) {
+function StatusBadge({ status }: { status?: string | undefined }) {
   if (status === "verified") return <Badge className="gap-1"><CheckCircle2 className="size-3" />Verified</Badge>;
   if (status === "failed" || status === "temporary_failure") return <Badge variant="destructive" className="gap-1"><XCircle className="size-3" />Failed</Badge>;
   return <Badge variant="secondary" className="gap-1"><Clock className="size-3" />{status === "not_started" ? "Not started" : "Pending"}</Badge>;
