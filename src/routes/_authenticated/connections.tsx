@@ -103,16 +103,7 @@ function ConnectionsPage() {
     <div className="space-y-6">
       <PageHeader title="Connections" description="Connect the accounts your campaigns send from. Secret keys are stored encrypted and never shown again." />
 
-      <ProviderCard
-        provider="resend" title="Email — Resend" canEdit={canEdit} connected={!!rs}
-        description="Sends your bulk email campaigns. In Resend, add and verify your sending domain, then create an API key (Sending access is enough) and paste it here."
-        summary={rs && <p className="text-sm">Sending as <b>{rs["from_email"]}</b>{rs["domains"] ? ` · verified domains: ${rs["domains"]}` : ""}</p>}
-        fields={[
-          { key: "from_email", label: "From email (on a domain verified in Resend)", placeholder: "hello@yourdomain.com", defaultValue: rs?.["from_email"] ?? "" },
-          { key: "from_name", label: "From name", placeholder: "RevoLogic", defaultValue: rs?.["from_name"] ?? "" },
-          { key: "api_key", label: "Resend API key", placeholder: "re_…", secret: true },
-        ]}
-      />
+      <EmailSenderDomain />
 
       <ProviderCard
         provider="whatsapp" title="WhatsApp Business (Meta)" canEdit={canEdit} connected={!!wa}
