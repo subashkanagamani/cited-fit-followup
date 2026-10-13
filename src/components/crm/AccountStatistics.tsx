@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { WithdrawInvitations } from '@/components/crm/WithdrawInvitations';
 
 const DAY = 86_400_000;
 type Range = "today" | "yesterday" | "7" | "30" | "90" | "custom";
@@ -98,6 +99,7 @@ export function AccountStatistics() {
           return <div key={m.key} className="min-w-0"><p className="truncate text-xs text-muted-foreground">{m.label}</p><div className="mt-1 flex items-center gap-2"><span className="font-display text-2xl font-semibold tabular-nums">{isPending ? "—" : cur}</span>{!isPending && <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${pct > 0 ? "bg-success/10 text-success" : pct < 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>{pct > 0 ? <ArrowUp className="size-3" /> : pct < 0 ? <ArrowDown className="size-3" /> : null}{Math.abs(pct)}%</span>}</div></div>;
         })}
       </div>
+      <WithdrawInvitations />
       <div className="mt-6 h-72">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={days} barGap={2}>

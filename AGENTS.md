@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## CRM architecture
-- Use semantic tokens and shared UI primitives; screen accents must not change business behavior.
+- Use semantic tokens and shared UI; accents never change behavior.
 - Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
 - Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
@@ -33,7 +33,7 @@
 - Delay Apply remains editable after launch; the sequence RPC syncs pending tasks and inserted steps inherit empty-path metadata.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder plans LinkedIn searches and scores results for review; only teammate selection adds CRM contacts.
-- Dashboard uses workspace records and the campaign wizard; never duplicate sending or invent activity.
+- Dashboard uses workspace records and the campaign wizard. Bulk withdrawals reuse authorized calls sequentially, stop on failure and never auto-retry uncertain results.
 - Onboarding/settings share persisted settings; check managers server-side. Cache caller-only ensure_current_workspace before protected reads to repair remix provisioning safely; preserve validated invites under a lock.
 - Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
 - SaaS billing lives in a separate membership-scoped control plane (`saas_*` tables), with authenticated read-only access and service-only writes; this prevents customers from granting themselves subscriptions, seats or credits.
