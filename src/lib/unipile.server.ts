@@ -176,7 +176,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           if (error) throw new Error(error.message);
         };
         const filters=(camp.lead_filters??{}) as Record<string,boolean>;
-        const filterReason=leadFilterReason(filters,profile);
+        const filterReason=reuseView?null:leadFilterReason(filters,profile);
         if(filterReason){await skip(`Lead filtered: ${filterReason}`);await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:`Lead filtered: ${filterReason}`}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).in("status",["pending","paused"]);await db.from("linkedin_enrollments").update({status:"stopped"}).eq("id",enr.id);continue;}
         if (connected) {
           await setLi(contact.linkedin_status === "replied" ? undefined : "connected");
