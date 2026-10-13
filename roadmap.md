@@ -57,3 +57,8 @@
 ## Current fixes
 - [x] Fix "Invalid time value" crash when opening the campaign editor's lead lists.
 - [x] Keep the sequence step menu inside the screen on small windows.
+
+# Lead finder
+- [x] Sales Navigator search tab with every Sales Navigator people filter, search-link paste for identical results, total count, paging, add to contacts/list; regular LinkedIn accounts fall back to the filters LinkedIn supports.
+- [ ] Live Sales Navigator test, blocked until a teammate with Sales Navigator connects LinkedIn.
+- [x] Friendly message for sender domain already set up in another email account; hide the provider name on screens.
