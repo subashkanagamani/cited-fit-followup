@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown }> }; userId: string };
-export type DnsRecord = { record: string; name: string; type: string; value: string; ttl?: string; priority?: number; status?: string };
+export type DnsRecord = { record: string; name: string; type: string; value: string; ttl?: string | undefined; priority?: number | undefined; status?: string | undefined };
 export type SenderDomain = { domain: string; domain_id: string; status: string; records: DnsRecord[]; from_email?: string; from_name?: string; checked_at?: string };
 
 const API = "https://api.resend.com";
