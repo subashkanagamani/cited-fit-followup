@@ -36,6 +36,13 @@
       "when": 1791875026198,
       "tag": "0004_mark_completed_profile_views",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791875559540,
+      "tag": "0005_humanized_spacing_no_bypass",
+      "breakpoints": true
     }
   ]
 }
