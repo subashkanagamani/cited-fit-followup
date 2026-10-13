@@ -72,7 +72,7 @@ export const runPeopleSearch = createServerFn({ method: 'POST' }).middleware([re
       const pos = ((i['current_positions'] as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
       const pub = s(i['public_identifier']);
       return {
-        provider_id: s(i['id']), public_id: pub, name: s(i['name']) ?? [i['first_name'], i['last_name']].filter(Boolean).join(' ') || 'LinkedIn member',
+        provider_id: s(i['id']), public_id: pub, name: s(i['name']) ?? ([i['first_name'], i['last_name']].filter(Boolean).join(' ') || 'LinkedIn member'),
         first_name: s(i['first_name']), last_name: s(i['last_name']), headline: s(i['headline']), location: s(i['location']),
         company: s(pos['company']), title: s(pos['role']), picture: s(i['profile_picture_url']),
         linkedin_url: s(i['public_profile_url']) ?? (pub ? `https://www.linkedin.com/in/${pub}` : s(i['profile_url'])),
