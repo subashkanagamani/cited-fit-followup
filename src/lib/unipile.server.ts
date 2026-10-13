@@ -97,7 +97,12 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     for (const c of (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order)) {
       const g = groups.get(c.action) ?? []; g.push(c); groups.set(c.action, g);
     }
-    const lanes = [...groups.values()].sort(() => Math.random() - 0.5);
+    // Alternate deterministically: never repeat the last action type while another type is ready,
+    // and prefer follow-ups (requests, messages) over new profile visits.
+    const { data: lastEvent } = await db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const kindOf = (action: string) => (action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message");
+    const rank = (action: string) => (kindOf(action) === lastEvent?.kind ? 10 : 0) + (action === "view_profile" ? 1 : 0) + Math.random() * 0.5;
+    const lanes = [...groups.entries()].map(([action, items]) => ({ r: rank(action), items })).sort((a, b) => a.r - b.r).map((l) => l.items);
     const ready: NonNullable<typeof candidates> = [];
     const cap = Math.min(25, Math.max(1, max * 4));
     for (let i = 0; ready.length < cap && lanes.some((l) => l.length > i); i++) for (const l of lanes) { const item = l[i]; if (item && ready.length < cap) ready.push(item); }
