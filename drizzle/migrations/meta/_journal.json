@@ -22,6 +22,20 @@
       "when": 1791873775716,
       "tag": "0002_linkedin_safety_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791874908084,
+      "tag": "0003_restore_linkedin_runner_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791875026198,
+      "tag": "0004_mark_completed_profile_views",
+      "breakpoints": true
     }
   ]
 }

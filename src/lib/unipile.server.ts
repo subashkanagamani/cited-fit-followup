@@ -128,7 +128,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
           const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id);
           await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
-          await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id});
+          await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id,workspace_id:camp.workspace_id});
           const {count:remaining}=await db.from('linkedin_tasks').select('id',{count:'exact',head:true}).eq('campaign_id',camp.id).eq('contact_id',contact.id).in('status',['pending','paused','failed']);if(!remaining)await db.from('linkedin_enrollments').update({status:enr.replied_at?'replied':'completed'}).eq('id',enr.id);continue;
         }
         const lk = LIMIT_KEY[t.action];
@@ -198,7 +198,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         await applyBranch();
         await update({ status: "done", error: null, done_at: new Date().toISOString() });
         await db.from("unipile_accounts").update({ last_error: null, last_checked_at: now.toISOString() }).eq("id", acct.id);
-        await db.from("activities").insert({ entity_type: "contact", entity_id: contact.id, kind: `linkedin_${t.action}`, summary: `LinkedIn: ${t.action.replace(/_/g, " ")}`, owner_id: t.owner_id });
+        await db.from("activities").insert({ entity_type: "contact", entity_id: contact.id, kind: `linkedin_${t.action}`, summary: `LinkedIn: ${t.action.replace(/_/g, " ")}`, owner_id: t.owner_id, workspace_id: camp.workspace_id });
         const { count: remaining } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("contact_id", contact.id).in("status", ["pending", "paused", "failed"]);
         if (!remaining) await db.from("linkedin_enrollments").update({ status: enr.replied_at ? "replied" : "completed" }).eq("id", enr.id);
         const { count: sent } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).in("action", ["send_invitation", "send_invitation_plain"]).eq("status", "done");
@@ -208,14 +208,14 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const message = (e as Error).message.slice(0, 500);
         if(eventId)await db.from("outreach_action_events").update({status:actionStarted?"uncertain":"failed",error:message}).eq("id",eventId);
         if(/budget|spacing|vacation|suppressed/i.test(message)&&!actionStarted){await update({due_at:new Date(Date.now()+3600000).toISOString(),error:message});continue;}
-        await db.from("outreach_alerts").insert({title:"Outreach action needs review",message,kind:"error",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id});
+        await db.from("outreach_alerts").insert({title:"Outreach action needs review",message,kind:"error",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id,workspace_id:t.workspace_id});
         const retryable = /error (429|5\d\d):/.test(message);
         if (retryable && t.action === "view_profile" && t.attempts < 3) await update({ due_at: new Date(Date.now() + 3600000).toISOString(), attempts: t.attempts + 1, error: message });
         else await update({ status: "failed", error: message, done_at: new Date().toISOString() });
         if (/limit|too many|restricted|captcha|checkpoint/i.test(message) && /error (4\d\d):/.test(message)) {
           // LinkedIn signalled a limit or security check: rest the account for 24 hours.
           await db.from("unipile_accounts").update({ next_action_at: new Date(Date.now() + 86400000).toISOString(), last_error: message }).eq("id", t.sender_account_id ?? "");
-          await db.from("outreach_alerts").insert({title:"LinkedIn account resting for 24 hours",message:"LinkedIn reported a limit or security check, so all actions on this account are paused for a day.",kind:"warning",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id});
+          await db.from("outreach_alerts").insert({title:"LinkedIn account resting for 24 hours",message:"LinkedIn reported a limit or security check, so all actions on this account are paused for a day.",kind:"warning",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id,workspace_id:t.workspace_id});
           break;
         }
         if (/error (401|403|429):/.test(message) || retryable) {
@@ -273,7 +273,7 @@ async function contactsFor(db: Awaited<ReturnType<typeof admin>>, providerId?: s
 export async function handleUnipileEvent(ev: Record<string, unknown>) {
   const db = await admin();
   const accountId = String(ev["account_id"] ?? "");
-  const { data: acct } = await db.from("unipile_accounts").select("id, user_id").eq("unipile_account_id", accountId).maybeSingle();
+  const { data: acct } = await db.from("unipile_accounts").select("id, user_id, workspace_id").eq("unipile_account_id", accountId).maybeSingle();
   if (!acct) return "unknown account";
   const now = new Date().toISOString();
   const bump = async (campaignId: string) => {
@@ -286,7 +286,7 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
     const contacts = await contactsFor(db, ev["user_provider_id"] as string, ev["user_public_identifier"] as string);
     for (const c of contacts) {
       if (c.linkedin_status !== "replied") await db.from("contacts").update({ linkedin_status: "connected", ...(ev["user_provider_id"] ? { linkedin_provider_id: String(ev["user_provider_id"]) } : {}) }).eq("id", c.id);
-      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_connected", summary: "Accepted your LinkedIn connection request", owner_id: acct.user_id });
+      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_connected", summary: "Accepted your LinkedIn connection request", owner_id: acct.user_id, workspace_id: acct.workspace_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id, status").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("connected_at", null);
       for (const e of enrs ?? []) {
         await db.from("linkedin_enrollments").update({ connected_at: now, status: e.status === "active" ? "connected" : e.status }).eq("id", e.id);
@@ -306,7 +306,7 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
     const text = String(ev["message"] ?? "").slice(0, 200);
     for (const c of contacts) {
       await db.from("contacts").update({ linkedin_status: "replied" }).eq("id", c.id);
-      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_reply", summary: `LinkedIn reply: ${text || "(attachment)"}`, owner_id: acct.user_id });
+      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_reply", summary: `LinkedIn reply: ${text || "(attachment)"}`, owner_id: acct.user_id, workspace_id: acct.workspace_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("replied_at", null).in("status", ["active", "connected", "paused", "completed"]);
       for (const e of enrs ?? []) {
         await db.from("linkedin_enrollments").update({ replied_at: now, status: "replied", connected_at: now }).eq("id", e.id).is("connected_at", null);
