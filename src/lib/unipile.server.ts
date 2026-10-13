@@ -79,10 +79,26 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
   try {
     const u = await loadUnipile();
     if (!u) return { processed: 0, note: "LinkedIn automation not enabled" };
-    let q = db.from("linkedin_tasks").select("*").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").order("step_order").limit(Math.min(25, Math.max(1, max * 4)));
+    // Pick only tasks whose earlier steps are finished, and prefer follow-ups (invites/messages)
+    // over new profile views — otherwise a large queue of visits starves every later step.
+    let q = db.from("linkedin_tasks").select("id,campaign_id,contact_id,step_order,action,due_at").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").limit(1000);
     if (onlyCampaign) q = q.eq("campaign_id", onlyCampaign);
-    const { data: tasks, error } = await q;
+    const { data: candidates, error } = await q;
     if (error) throw new Error(error.message);
+    const contactIds = [...new Set((candidates ?? []).map((c) => c.contact_id).filter(Boolean))] as string[];
+    const blocked = new Map<string, number>();
+    for (let i = 0; i < contactIds.length; i += 200) {
+      const { data: open, error: openError } = await db.from("linkedin_tasks").select("campaign_id,contact_id,step_order").in("contact_id", contactIds.slice(i, i + 200)).not("status", "in", "(done,skipped)");
+      if (openError) throw new Error(openError.message);
+      for (const o of open ?? []) { const k = `${o.campaign_id}:${o.contact_id}`; blocked.set(k, Math.min(blocked.get(k) ?? Infinity, o.step_order)); }
+    }
+    const ready = (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order)
+      .sort((a, b) => Number(a.action === "view_profile") - Number(b.action === "view_profile") || a.due_at.localeCompare(b.due_at))
+      .slice(0, Math.min(25, Math.max(1, max * 4)));
+    const { data: rows, error: rowsError } = ready.length ? await db.from("linkedin_tasks").select("*").in("id", ready.map((r) => r.id)) : { data: [], error: null };
+    if (rowsError) throw new Error(rowsError.message);
+    const order = new Map(ready.map((r, i) => [r.id, i]));
+    const tasks = (rows ?? []).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const startOfDay = new Date(); startOfDay.setUTCHours(0, 0, 0, 0);
     for (const t of tasks ?? []) {
       if (processed >= max) break;
