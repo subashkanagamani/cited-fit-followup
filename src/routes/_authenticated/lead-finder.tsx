@@ -177,7 +177,7 @@ function LeadFinderPage() {
             <Results key={current.id} search={current} />
           </>}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }
