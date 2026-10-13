@@ -1,4 +1,5 @@
 # Product release polish
+- [ ] Investigate why the campaign report lists a third-step profile view absent from the displayed sequence; align reporting with actual saved steps without changing launched actions.
 - [ ] Match dashboard withdrawal reference: quantity popup, Oldest/Recent selection and partial-failure feedback; verify without withdrawing live invitations.
 - [x] Repair missing signup workspace provisioning with a locked caller-only RPC before protected reads/saves; affected accounts receive their own owner workspace on entry, valid invites retain their membership. Reproduced the original denial, then verified authenticated three-step save, owner membership, persisted settings and dashboard redirect; anonymous RPC access denied. No tenant policies weakened.
 - [x] Make Workspace, CRM, and More tools expandable like Campaigns; preserve navigation labels, order and active-page visibility. All four groups expand/collapse correctly; active group opens on navigation/reload, no runtime errors, six routing tests pass and preview build OK.

@@ -79,7 +79,7 @@ export function WithdrawInvitations() {
           <div className="flex flex-wrap items-center gap-5">
             <Input id="withdraw-quantity" type="number" min={1} max={invitations.data?.length || undefined} step={1} value={quantity} disabled={busy} onChange={e => setQuantity(e.target.value)} className="h-11 min-w-0 flex-1 basis-36 border-primary" />
             <RadioGroup aria-label="Invitation order" value={order} onValueChange={setOrder} disabled={busy} className="flex shrink-0 gap-5">
-              {[['oldest', 'Oldest'], ['recent', 'Recent']].map(([value, label]) => <label key={value} className={`flex cursor-pointer items-center gap-2 text-sm ${order === value ? 'text-primary' : 'text-foreground'}`}><RadioGroupItem value={value} />{label}</label>)}
+              {([['oldest', 'Oldest'], ['recent', 'Recent']] as const).map(([value, label]) => <label key={value} className={`flex cursor-pointer items-center gap-2 text-sm ${order === value ? 'text-primary' : 'text-foreground'}`}><RadioGroupItem value={value} />{label}</label>)}
             </RadioGroup>
           </div>
           <div aria-live="polite" className="text-xs text-muted-foreground">
