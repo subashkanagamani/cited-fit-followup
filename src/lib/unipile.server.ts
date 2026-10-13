@@ -40,11 +40,12 @@ async function ensurePlatformUnipile() {
   if (row && cfg["dsn"] === dsn && cfg["platform"] === true) return;
   const { seal, randomToken } = await import("./secure-box.server");
   const token = randomToken(24);
-  const ids = await registerWebhooks(dsn, apiKey, "https://logicbloom-builder.lovable.app/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
-  await db.from("integrations").upsert({
+  const ids = await registerWebhooks(dsn, apiKey, "https://outreach.consultwithprofessionals.com/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
+  const { error } = await db.from("integrations").upsert({
     provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true } as never,
     secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
-  });
+  }, { onConflict: "workspace_id,provider" });
+  if (error) { console.error("Platform LinkedIn setup failed", error); throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly."); }
 }
 
 export async function loadUnipile() {
