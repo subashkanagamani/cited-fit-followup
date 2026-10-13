@@ -76,7 +76,7 @@ function Dashboard() {
     { label: "Not interested", count: new Set(enrollments.filter(e => e.outcome === "not_interested").map(e => e.contact_id)).size },
   ];
   const max = Math.max(1, ...pipeline.map(p => p.count));
-  const steps = parseSteps(campaign?.steps ?? [], campaign?.step_gap_days);
+  const steps = parseSteps(campaign?.steps ?? [], campaign?.step_gap_days).filter(step => !step.conditionOnly);
   const checklist = [
     { label: 'Connect a sending account', done: accounts.some(a => a.status === 'ok'), to: '/settings' as const },
     { label: 'Add or import prospects', done: contacts.length > 0, to: '/contacts' as const },
