@@ -5,16 +5,18 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 export const saveWorkspace = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ company_name: z.string().trim().min(1).max(200), website: z.union([z.string().url(), z.literal('')]), offer: z.string().max(5000), timezone: z.string().max(100), goal: z.string().max(200), ideal_customer: z.string().max(5000), onboarding_completed: z.boolean() }).parse(v))
   .handler(async ({ data, context }) => {
+    const { data: ws, error: workspaceError } = await context.supabase.rpc('ensure_current_workspace');
+    if (workspaceError) throw workspaceError;
+    if (!ws) throw new Error('No workspace');
     const { data: manager, error: roleError } = await context.supabase.rpc('is_manager', { _user_id: context.userId });
     if (roleError) throw roleError;
     if (!manager) throw new Error('Only the workspace owner or an admin can change workspace details');
     try { new Intl.DateTimeFormat('en', { timeZone: data.timezone }).format(); } catch { throw new Error('Choose a valid timezone'); }
-    const { data: ws } = await context.supabase.rpc('current_workspace_id');
-    if (!ws) throw new Error('No workspace');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { error } = await supabaseAdmin.from('outreach_settings').upsert({ ...data, workspace_id: ws as string, updated_by: context.userId }, { onConflict: 'workspace_id' });
-    if (data.company_name) await supabaseAdmin.from('saas_workspaces').update({ name: data.company_name }).eq('id', ws as string);
     if (error) throw error;
+    const { error: nameError } = await supabaseAdmin.from('saas_workspaces').update({ name: data.company_name }).eq('id', ws);
+    if (nameError) throw nameError;
     return { ok: true };
   });
 

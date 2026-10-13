@@ -33,8 +33,8 @@
 - Delay Apply remains editable after launch; the sequence RPC syncs pending tasks and inserted steps inherit empty-path metadata.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder plans LinkedIn searches and scores results for review; only teammate selection adds CRM contacts.
-- The outreach dashboard reads existing workspace records and reuses the campaign wizard; dashboard navigation and summaries must not duplicate sending logic or fabricate provider activity.
-- Workspace onboarding and settings share a persisted workspace form; manager authorization is checked server-side, and discovery/campaign defaults read the same settings.
+- Dashboard uses workspace records and the campaign wizard; never duplicate sending or invent activity.
+- Onboarding/settings share persisted settings; check managers server-side. Cache caller-only ensure_current_workspace before protected reads to repair remix provisioning safely; preserve validated invites under a lock.
 - Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
 - SaaS billing lives in a separate membership-scoped control plane (`saas_*` tables), with authenticated read-only access and service-only writes; this prevents customers from granting themselves subscriptions, seats or credits.
 - Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
