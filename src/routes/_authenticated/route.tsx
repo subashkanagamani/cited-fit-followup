@@ -44,6 +44,7 @@ const NAV = [
     { to: '/email', label: 'Email', icon: Mail },
     { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { to: '/automations', label: 'Multichannel outreach', icon: Workflow },
+    { to: '/inbox', label: 'Inbox', icon: Inbox },
   ]},
   { group: "CRM", icon: Users, items: [
     { to: "/contacts", label: "Leads", icon: Users },
