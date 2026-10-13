@@ -161,6 +161,9 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     const db = await admin();
     const integ = await p.loadIntegration(data.channel === "email" ? "resend" : "whatsapp", camp.workspace_id);
     if (!integ) throw new Error(data.channel === "email" ? "Connect Resend in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
+    if (data.channel === "email" && !integ.config["from_email"]) throw new Error("Verify your sender domain and choose a From email on the Email → Sender domain tab first.");
+    if (data.channel === "email" && integ.config["mode"] === "managed" && integ.config["status"] !== "verified") throw new Error("Your sender domain isn't verified yet.");
+    if (data.channel === "email" && !integ.secret["api_key"]) { const k = process.env["RESEND_API_KEY"]; if (!k) throw new Error("Email sending isn't enabled on this platform yet."); integ.secret["api_key"] = k; }
     if (data.channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
 
     // First call: build the recipient list.
