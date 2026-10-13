@@ -273,7 +273,7 @@ async function contactsFor(db: Awaited<ReturnType<typeof admin>>, providerId?: s
 export async function handleUnipileEvent(ev: Record<string, unknown>) {
   const db = await admin();
   const accountId = String(ev["account_id"] ?? "");
-  const { data: acct } = await db.from("unipile_accounts").select("id, user_id").eq("unipile_account_id", accountId).maybeSingle();
+  const { data: acct } = await db.from("unipile_accounts").select("id, user_id, workspace_id").eq("unipile_account_id", accountId).maybeSingle();
   if (!acct) return "unknown account";
   const now = new Date().toISOString();
   const bump = async (campaignId: string) => {
