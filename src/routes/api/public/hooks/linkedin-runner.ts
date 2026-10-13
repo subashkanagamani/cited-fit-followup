@@ -12,7 +12,10 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const expected = (data?.config as Record<string, string> | undefined)?.["token"];
         if (!expected || expected !== token) return new Response("Unauthorized", { status: 401 });
         const u = await import("@/lib/unipile.server");
-        return Response.json(await u.runDueLinkedinTasks(1));
+        const result = await u.runDueLinkedinTasks(1);
+        // Every 10 minutes, double-check acceptances in case a notification was missed.
+        const accepted = new Date().getUTCMinutes() % 10 === 0 ? await u.syncLinkedinAcceptances().catch(() => 0) : 0;
+        return Response.json({ ...result, accepted });
       },
     },
   },
