@@ -212,6 +212,12 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const retryable = /error (429|5\d\d):/.test(message);
         if (retryable && t.action === "view_profile" && t.attempts < 3) await update({ due_at: new Date(Date.now() + 3600000).toISOString(), attempts: t.attempts + 1, error: message });
         else await update({ status: "failed", error: message, done_at: new Date().toISOString() });
+        if (/limit|too many|restricted|captcha|checkpoint/i.test(message) && /error (4\d\d):/.test(message)) {
+          // LinkedIn signalled a limit or security check: rest the account for 24 hours.
+          await db.from("unipile_accounts").update({ next_action_at: new Date(Date.now() + 86400000).toISOString(), last_error: message }).eq("id", t.sender_account_id ?? "");
+          await db.from("outreach_alerts").insert({title:"LinkedIn account resting for 24 hours",message:"LinkedIn reported a limit or security check, so all actions on this account are paused for a day.",kind:"warning",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id});
+          break;
+        }
         if (/error (401|403|429):/.test(message) || retryable) {
           await db.from("unipile_accounts").update({ ...( /error (401|403):/.test(message) ? { paused: true } : { next_action_at: new Date(Date.now() + 3600000).toISOString() }), last_error: message }).eq("id", t.sender_account_id ?? "");
           break;
