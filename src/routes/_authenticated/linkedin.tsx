@@ -88,7 +88,7 @@ function AutomationAccounts() {
               {([["i", "Requests/day", a.daily_invites], ["v", "Views/day", a.daily_views], ["m", "Messages/day", a.daily_messages]] as const).map(([k, l, v]) => (
                 <label key={k} className="text-xs text-muted-foreground">{l}<Input name={k} type="number" min={0} defaultValue={v} className="mt-1 w-24" /></label>
               ))}
-              <label className="text-xs text-muted-foreground">Spacing (minutes)<Input name="spacing" type="number" min={5} max={120} defaultValue={a.min_interval_minutes} className="mt-1 w-28" /></label><Button size="sm" variant="outline">Save</Button>
+              <label className="text-xs text-muted-foreground">Spacing (minutes)<Input name="spacing" type="number" min={2} max={120} defaultValue={a.min_interval_minutes} className="mt-1 w-28" /></label><Button size="sm" variant="outline">Save</Button>
             </form>
           </CardContent></Card>
         ))}

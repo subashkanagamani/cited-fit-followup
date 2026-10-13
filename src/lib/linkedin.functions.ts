@@ -77,7 +77,7 @@ export const replyLinkedinMessage = createServerFn({ method: "POST" })
 
 export const saveLinkedinAccountControls = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), paused: z.boolean(), min_interval_minutes: z.number().int().min(5).max(120) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ id: z.string().uuid(), paused: z.boolean(), min_interval_minutes: z.number().int().min(2).max(120) }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: manager } = await context.supabase.rpc("is_manager", { _user_id: context.userId });
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
