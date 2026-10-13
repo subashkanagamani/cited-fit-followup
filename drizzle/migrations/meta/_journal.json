@@ -15,6 +15,13 @@
       "when": 1791871665433,
       "tag": "0001_platform_workspace_row",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1791873775716,
+      "tag": "0002_linkedin_safety_rules",
+      "breakpoints": true
     }
   ]
 }
