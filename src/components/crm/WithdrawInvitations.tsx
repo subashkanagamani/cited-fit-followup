@@ -18,7 +18,7 @@ export function WithdrawInvitations() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState('');
   const [quantity, setQuantity] = useState('50');
-  const [order, setOrder] = useState('oldest');
+  const [order, setOrder] = useState('recent');
   const [busy, setBusy] = useState(false);
   const [completed, setCompleted] = useState(0);
   const [failure, setFailure] = useState('');
@@ -69,11 +69,12 @@ export function WithdrawInvitations() {
 
   return <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
     <div><p className="text-xs font-medium uppercase text-muted-foreground">Pending invitations</p><p className="mt-1 text-xl font-semibold tabular-nums">{invitations.data ? invitations.data.length : '—'}</p></div>
-    <Button variant="outline" disabled={!senders.length} onClick={() => { setOpen(true); setFailure(''); setCompleted(0); }}>Withdraw</Button>
+    <Button variant="outline" onClick={() => { setOpen(true); setFailure(''); setCompleted(0); }}>Withdraw</Button>
     <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
       <DialogContent className="max-w-[494px] gap-6 sm:p-9" onEscapeKeyDown={e => { if (busy) e.preventDefault(); }} onInteractOutside={e => { if (busy) e.preventDefault(); }}>
         <DialogHeader className="text-left"><DialogTitle>Withdraw your pending invites in bulk</DialogTitle><DialogDescription>Keep pending invites below 1,500 as a precaution—not a guarantee of account safety.</DialogDescription></DialogHeader>
         {senders.length > 1 && <Select value={accountId} onValueChange={value => { setSelected(value); setFailure(''); }} disabled={busy}><SelectTrigger aria-label="Sending account"><SelectValue /></SelectTrigger><SelectContent>{senders.map(a => <SelectItem key={a.id} value={a.id}>{a.name || 'LinkedIn account'}</SelectItem>)}</SelectContent></Select>}
+        {!senders.length && <p className="text-sm text-muted-foreground">Connect a LinkedIn sending account to manage pending invitations.</p>}
         <form className="space-y-5" onSubmit={e => { e.preventDefault(); void submit(); }}>
           <label htmlFor="withdraw-quantity" className="block text-sm text-muted-foreground">How many invites would you like to withdraw:</label>
           <div className="flex flex-wrap items-center gap-5">
