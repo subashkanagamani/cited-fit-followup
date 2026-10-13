@@ -44,7 +44,7 @@ async function ensurePlatformUnipile() {
   const { error } = await db.from("integrations").upsert({
     provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true } as never,
     secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
-  }, { onConflict: "workspace_id,provider" });
+  }, { onConflict: "provider,workspace_id" });
   if (error) { console.error("Platform LinkedIn setup failed", error); throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly."); }
 }
 
