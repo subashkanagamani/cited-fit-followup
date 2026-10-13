@@ -49,7 +49,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
   const send = useServerFn(sendCampaignBatch);
   const status = useServerFn(getIntegrationStatus);
   const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
-  const connected = channel === "email" ? !!integ?.resend : !!integ?.whatsapp;
+  const connected = channel === "email" ? !!integ?.resend?.config?.["from_email"] : !!integ?.whatsapp;
   const [progress, setProgress] = useState<{ id: string; done: number; total: number } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
 
@@ -77,8 +77,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
     <div className="space-y-4">
       {integ && !connected && (
         <div className="rounded-xl border border-warning bg-card p-4 text-sm">
-          {channel === "email" ? "Resend" : "WhatsApp Business"} isn't connected yet, so campaigns can't be sent.{" "}
-          <Link to="/connections" className="font-medium text-primary">Connect it</Link>
+          {channel === "email" ? <>No verified sender domain yet, so campaigns can't be sent. Open the <b>Sender domain</b> tab to set it up.</> : <>WhatsApp Business isn't connected yet, so campaigns can't be sent.{" "}<Link to="/connections" className="font-medium text-primary">Connect it</Link></>}
         </div>
       )}
       {banner}
