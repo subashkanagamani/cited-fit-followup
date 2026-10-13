@@ -331,7 +331,7 @@ export const updateUnipileLimits = createServerFn({ method: "POST" })
     const db = await admin();
     const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
     const { id, warmup, ...rest } = data;
-    const limits: Record<string, unknown> = { ...rest };
+    const limits: { daily_invites: number; daily_views: number; daily_messages: number; ramp_days?: number; ramp_started_at?: string } = { ...rest };
     if (warmup === false) limits["ramp_days"] = 0;
     if (warmup === true) { limits["ramp_days"] = 14; limits["ramp_started_at"] = new Date().toISOString().slice(0, 10); }
     let q = db.from("unipile_accounts").update(limits).eq("id", id);
