@@ -26,7 +26,7 @@ import { reviewFailedTask } from "@/lib/outreach.functions";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
-  validateSearch: z.object({ li_connected: z.string().optional(), li_error: z.string().optional(), tab: z.enum(["campaigns", "inbox", "tasks", "reports"]).optional() }),
+  validateSearch: z.object({ li_connected: z.coerce.string().optional().catch(undefined), li_error: z.coerce.string().optional().catch(undefined), tab: z.enum(["campaigns", "inbox", "tasks", "reports"]).optional().catch(undefined) }),
   head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LinkedinPage,
 });
