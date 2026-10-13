@@ -397,3 +397,28 @@ export function leadFilterReason(filters: Record<string, boolean>, profile: Reco
   if (filters["free_account"] && profile["is_premium"] === false) return "free LinkedIn account";
   return null;
 }
+
+/** Backup for delayed/missed acceptance notifications: check recent LinkedIn connections directly. */
+export async function syncLinkedinAcceptances() {
+  const db = await admin();
+  const up = await loadUnipile();
+  if (!up) return 0;
+  const { data: accounts } = await db.from("unipile_accounts").select("id, unipile_account_id").eq("status", "ok");
+  let synced = 0;
+  for (const a of accounts ?? []) {
+    const { data: waiting } = await db.from("linkedin_enrollments").select("contact_id").eq("sender_account_id", a.id).is("connected_at", null).limit(2000);
+    if (!waiting?.length) continue;
+    const ids = new Set(waiting.map((w) => w.contact_id));
+    try {
+      const r = await up.call(`/users/relations?account_id=${encodeURIComponent(a.unipile_account_id)}&limit=100`);
+      for (const rel of (r["items"] ?? []) as Record<string, unknown>[]) {
+        const pid = String(rel["member_id"] ?? ""), pub = String(rel["public_identifier"] ?? "");
+        const matches = (await contactsFor(db, pid || undefined, pub || undefined)).filter((c) => ids.has(c.id));
+        if (!matches.length) continue;
+        await handleUnipileEvent({ event: "new_relation", account_id: a.unipile_account_id, user_provider_id: pid, user_public_identifier: pub });
+        synced += matches.length;
+      }
+    } catch (e) { console.error("Acceptance sync failed", e instanceof Error ? e.message : e); }
+  }
+  return synced;
+}
