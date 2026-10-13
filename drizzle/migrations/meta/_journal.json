@@ -8,6 +8,13 @@
       "when": 1791870223932,
       "tag": "0000_ensure_authenticated_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791871665433,
+      "tag": "0001_platform_workspace_row",
+      "breakpoints": true
     }
   ]
 }
