@@ -319,18 +319,21 @@ export const listUnipileAccounts = createServerFn({ method: "GET" })
     const { data: ws } = await ctx.supabase.rpc("current_workspace_id", {});
     if (!ws) return [];
     const db = await admin();
-    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at").eq("workspace_id", ws as string).order("created_at");
+    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at, ramp_days, ramp_started_at").eq("workspace_id", ws as string).order("created_at");
     return data ?? [];
   });
 
 export const updateUnipileLimits = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), daily_invites: z.number().int().min(0).max(100), daily_views: z.number().int().min(0).max(250), daily_messages: z.number().int().min(0).max(150) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), daily_invites: z.number().int().min(0).max(100), daily_views: z.number().int().min(0).max(250), daily_messages: z.number().int().min(0).max(150), warmup: z.boolean().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const db = await admin();
     const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
-    const { id, ...limits } = data;
+    const { id, warmup, ...rest } = data;
+    const limits: { daily_invites: number; daily_views: number; daily_messages: number; ramp_days?: number; ramp_started_at?: string } = { ...rest };
+    if (warmup === false) limits["ramp_days"] = 0;
+    if (warmup === true) { limits["ramp_days"] = 14; limits["ramp_started_at"] = new Date().toISOString().slice(0, 10); }
     let q = db.from("unipile_accounts").update(limits).eq("id", id);
     if (!isMgr) q = q.eq("user_id", ctx.userId);
     await q;
