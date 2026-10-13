@@ -43,6 +43,13 @@
       "when": 1791875559540,
       "tag": "0005_humanized_spacing_no_bypass",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791875681337,
+      "tag": "0006_replace_permissive_true_policies",
+      "breakpoints": true
     }
   ]
 }
