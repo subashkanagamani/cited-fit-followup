@@ -92,9 +92,15 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       if (openError) throw new Error(openError.message);
       for (const o of open ?? []) { const k = `${o.campaign_id}:${o.contact_id}`; blocked.set(k, Math.min(blocked.get(k) ?? Infinity, o.step_order)); }
     }
-    const ready = (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order)
-      .sort((a, b) => Number(a.action === "view_profile") - Number(b.action === "view_profile") || a.due_at.localeCompare(b.due_at))
-      .slice(0, Math.min(25, Math.max(1, max * 4)));
+    // Rotate across action types (invite, message, view…) so the sequence progresses in parallel.
+    const groups = new Map<string, NonNullable<typeof candidates>>();
+    for (const c of (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order)) {
+      const g = groups.get(c.action) ?? []; g.push(c); groups.set(c.action, g);
+    }
+    const lanes = [...groups.values()].sort(() => Math.random() - 0.5);
+    const ready: NonNullable<typeof candidates> = [];
+    const cap = Math.min(25, Math.max(1, max * 4));
+    for (let i = 0; ready.length < cap && lanes.some((l) => l.length > i); i++) for (const l of lanes) if (l[i] && ready.length < cap) ready.push(l[i]);
     const { data: rows, error: rowsError } = ready.length ? await db.from("linkedin_tasks").select("*").in("id", ready.map((r) => r.id)) : { data: [], error: null };
     if (rowsError) throw new Error(rowsError.message);
     const order = new Map(ready.map((r, i) => [r.id, i]));
