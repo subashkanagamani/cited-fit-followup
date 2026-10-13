@@ -100,7 +100,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     const lanes = [...groups.values()].sort(() => Math.random() - 0.5);
     const ready: NonNullable<typeof candidates> = [];
     const cap = Math.min(25, Math.max(1, max * 4));
-    for (let i = 0; ready.length < cap && lanes.some((l) => l.length > i); i++) for (const l of lanes) if (l[i] && ready.length < cap) ready.push(l[i]);
+    for (let i = 0; ready.length < cap && lanes.some((l) => l.length > i); i++) for (const l of lanes) { const item = l[i]; if (item && ready.length < cap) ready.push(item); }
     const { data: rows, error: rowsError } = ready.length ? await db.from("linkedin_tasks").select("*").in("id", ready.map((r) => r.id)) : { data: [], error: null };
     if (rowsError) throw new Error(rowsError.message);
     const order = new Map(ready.map((r, i) => [r.id, i]));
