@@ -360,7 +360,7 @@ export const runLinkedinNow = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ campaignId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data }) => {
     const u = await import("./unipile.server");
-    return u.runDueLinkedinTasks(5, data.campaignId);
+    return u.runDueLinkedinTasks(1, data.campaignId);
   });
 
 // ---------------- Add contacts from LinkedIn ----------------

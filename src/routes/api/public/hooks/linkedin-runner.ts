@@ -12,7 +12,7 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const expected = (data?.config as Record<string, string> | undefined)?.["token"];
         if (!expected || expected !== token) return new Response("Unauthorized", { status: 401 });
         const u = await import("@/lib/unipile.server");
-        return Response.json(await u.runDueLinkedinTasks(5));
+        return Response.json(await u.runDueLinkedinTasks(1));
       },
     },
   },

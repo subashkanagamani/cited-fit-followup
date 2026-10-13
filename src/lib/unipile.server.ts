@@ -141,20 +141,42 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const slug = contact?.linkedin_url ? slugOf(contact.linkedin_url) : null;
         if (!contact || !slug) { await update({ status: "failed", error: "Contact has no valid LinkedIn profile URL", done_at: now.toISOString() }); continue; }
         const aid = encodeURIComponent(acct.unipile_account_id);
-        const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
-        if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
-        processed++;
-        const profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
-        await update({ profile_viewed_at: now.toISOString() });
-        if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
+        const isInvite = t.action === "send_invitation" || t.action === "send_invitation_plain";
+        // Humanized: invitations only go to people whose profile was visited earlier, in a separate session.
+        let reuseView = false;
+        if (isInvite) {
+          const { data: lastView } = await db.from("outreach_action_events").select("created_at").eq("account_id", acct.id).eq("contact_id", contact.id).eq("kind", "view").eq("status", "sent").order("created_at", { ascending: false }).limit(1).maybeSingle();
+          const age = lastView ? now.getTime() - new Date(lastView.created_at).getTime() : null;
+          const minGap = 45 * 60 * 1000;
+          if (age !== null && age < minGap) { await update({ due_at: new Date(now.getTime() + minGap - age + Math.random() * 3 * 3600 * 1000).toISOString() }); continue; }
+          reuseView = age !== null && !!contact.linkedin_provider_id;
+        }
+        let profile: Record<string, unknown>;
+        if (reuseView) {
+          profile = { provider_id: contact.linkedin_provider_id, public_identifier: contact.linkedin_public_id ?? slug };
+        } else {
+          const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
+          if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
+          processed++;
+          profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
+          await update({ profile_viewed_at: now.toISOString() });
+          if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
+          if (isInvite) {
+            // Visit now, invite later (1–4 hours) like a person reviewing the profile first.
+            await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
+            if (isConnectedProfile(profile)) { await skip("Already connected"); continue; }
+            await update({ due_at: new Date(now.getTime() + (1 + Math.random() * 3) * 3600 * 1000).toISOString() });
+            continue;
+          }
+        }
         const providerId = String(profile["provider_id"] ?? "");
-        const connected = isConnectedProfile(profile);
+        const connected = reuseView ? contact.linkedin_status === "connected" : isConnectedProfile(profile);
         const setLi = async (linkedin_status?: string) => {
           const { error } = await db.from("contacts").update({ linkedin_provider_id: providerId || null, linkedin_public_id: String(profile["public_identifier"] ?? slug), ...(linkedin_status ? { linkedin_status } : {}) }).eq("id", contact.id);
           if (error) throw new Error(error.message);
         };
         const filters=(camp.lead_filters??{}) as Record<string,boolean>;
-        const filterReason=leadFilterReason(filters,profile);
+        const filterReason=reuseView?null:leadFilterReason(filters,profile);
         if(filterReason){await skip(`Lead filtered: ${filterReason}`);await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:`Lead filtered: ${filterReason}`}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).in("status",["pending","paused"]);await db.from("linkedin_enrollments").update({status:"stopped"}).eq("id",enr.id);continue;}
         if (connected) {
           await setLi(contact.linkedin_status === "replied" ? undefined : "connected");
