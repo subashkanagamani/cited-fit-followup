@@ -216,7 +216,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         };
         const filters=(camp.lead_filters??{}) as Record<string,boolean>;
         const filterReason=reuseView?null:leadFilterReason(filters,profile);
-        if(filterReason){await skip(`Lead filtered: ${filterReason}`);await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:`Lead filtered: ${filterReason}`}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).in("status",["pending","paused"]);await db.from("linkedin_enrollments").update({status:"stopped"}).eq("id",enr.id);continue;}
+        if(filterReason){await releaseReservation(`Lead filtered: ${filterReason}`);await skip(`Lead filtered: ${filterReason}`);await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:`Lead filtered: ${filterReason}`}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).in("status",["pending","paused"]);await db.from("linkedin_enrollments").update({status:"stopped"}).eq("id",enr.id);continue;}
         if (connected) {
           await setLi(contact.linkedin_status === "replied" ? undefined : "connected");
           if (!enr.connected_at) await db.from("linkedin_enrollments").update({ connected_at: now.toISOString(), status: enr.replied_at ? "replied" : "connected" }).eq("id", enr.id);
@@ -224,15 +224,15 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const matched=conditionMatches(t.condition,connected,!!enr.replied_at);
         const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
         const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:"Branch not selected"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
-        if (!matched) { await skip("Condition not met");await applyBranch(); continue; }
+        if (!matched) { await releaseReservation("Condition not met"); await skip("Condition not met");await applyBranch(); continue; }
         const text = personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
         const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;};
         if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
-          if (connected) { await skip("Already connected"); continue; }
+          if (connected) { await releaseReservation("Already connected"); await skip("Already connected"); continue; }
           if (!providerId) throw new Error("LinkedIn did not return a profile identifier");
           const body: Record<string, string> = { provider_id: providerId, account_id: acct.unipile_account_id };
           if (t.action === "send_invitation" && text.trim()) body["message"] = text.slice(0, 300);
-          await reserveSend("invite");
+          if (eventId) actionStarted = true; else await reserveSend("invite");
           await u.call("/users/invite", { method: "POST", body: JSON.stringify(body) });
           await setLi("invited");
         } else if (t.action === "send_message") {
