@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRows } from "@/lib/crm-data";
 import { addFoundCompanies, addFoundLeads, runLeadFinder } from "@/lib/lead-finder.functions";
 import { useWorkspace } from '@/lib/workspace';
+import { SalesNavSearch } from "@/components/crm/SalesNavSearch";
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
   head: () => ({ meta: [{ title: "Lead finder — RevoLogic" }, { name: "description", content: "Describe your ideal customer and let AI find matching companies and decision makers on LinkedIn." }, { property: "og:title", content: "Lead finder — RevoLogic" }, { property: "og:description", content: "AI-powered company and lead discovery from your ideal customer profile." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -148,9 +149,12 @@ function LeadFinderPage() {
   const { data: searches = [] } = useQuery({ queryKey: ["lead_finder_searches"], queryFn: async () => ((await supabase.from("lead_finder_searches").select("*").order("created_at", { ascending: false })).data ?? []) as Search[] });
   const current = searches.find((s) => s.id === active) ?? (active === null ? searches[0] : undefined);
   const isNew = active === "new" || searches.length === 0;
+  const [mode, setMode] = useState<"sn" | "ai">("sn");
   return (
     <div className="space-y-6">
-      <PageHeader title="Lead finder" description="Describe your ideal customer. AI turns it into LinkedIn searches, finds matching companies and decision makers, and scores how well each one fits." />
+      <PageHeader title="Lead finder" description="Search leads with every Sales Navigator filter, or describe your ideal customer and let AI find buyers." />
+      <Tabs value={mode} onValueChange={(v) => setMode(v as "sn")}><TabsList><TabsTrigger value="sn">Sales Navigator search</TabsTrigger><TabsTrigger value="ai">AI ideal-customer finder</TabsTrigger></TabsList></Tabs>
+      {mode === "sn" ? <SalesNavSearch /> :
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <div className="space-y-2">
           <Button variant="outline" className="w-full" onClick={() => { setActive("new"); setEditing(true); }}><Plus className="size-4" />New ideal customer</Button>
@@ -174,7 +178,7 @@ function LeadFinderPage() {
             <Results key={current.id} search={current} />
           </>}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

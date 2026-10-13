@@ -21,7 +21,8 @@ async function resend<T>(path: string, init: RequestInit = {}): Promise<T> {
     let msg = text;
     try { const j = JSON.parse(text); msg = j.message ?? j.error ?? text; } catch { /* keep text */ }
     console.error(`Email domain request failed [${res.status}]: ${text}`);
-    throw new Error(`Couldn't update the sender domain: ${msg}`);
+    if (/registered to another team|claim/i.test(msg)) throw new Error("This domain is already set up in another email-sending account. Remove it there first, or add a subdomain instead, for example mail.yourdomain.com.");
+    throw new Error(`Couldn't update the sender domain: ${String(msg).replace(/resend(\.com)?/gi, "email provider").replace(/https?:\/\/\S+/g, "").trim()}`);
   }
   return (text ? JSON.parse(text) : {}) as T;
 }
