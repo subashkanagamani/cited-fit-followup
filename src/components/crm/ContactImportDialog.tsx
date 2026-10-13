@@ -67,7 +67,7 @@ export function ContactImportDialog() {
   const [skipDupes, setSkipDupes] = useState(true);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
-  const { data: lists = [] } = useQuery({ queryKey: ["contact_lists"], enabled: open, queryFn: async () => (await supabase.from("contact_lists").select("id, name, contact_ids").order("name")).data ?? [] });
+  const { data: lists = [] } = useQuery({ queryKey: ["contact_lists", "import-picker"], enabled: open, queryFn: async () => (await supabase.from("contact_lists").select("id, name, contact_ids").order("name")).data ?? [] });
 
   const reset = () => { setMode("pick"); setPaste(""); setGrid(null); setMap([]); setListMode("none"); setListId(""); setNewList(""); };
   const load = (g: Grid) => {

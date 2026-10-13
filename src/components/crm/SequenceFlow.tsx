@@ -24,7 +24,7 @@ function AddNodeMenu({ data }: { data: FlowData }) {
   const [ended, setEnded] = useState(false);
   return <div className="flex items-center overflow-hidden rounded-lg border bg-card shadow-soft nodrag nopan">
     <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" className={cn("h-11 gap-2 rounded-none px-5 text-sm", !data.terminal && "h-7 px-1.5")} disabled={data.readOnly} aria-label={data.title}><Plus className="sequence-plus size-5" />{data.terminal && (ended ? "Add step" : "Add")}</Button></DropdownMenuTrigger>
-      <DropdownMenuContent className="w-64 max-h-[min(70vh,600px)] overflow-y-auto p-2" align="center">
+      <DropdownMenuContent className="w-64 max-w-[calc(100vw-1rem)] max-h-[min(var(--radix-dropdown-menu-content-available-height),70vh)] overflow-y-auto overscroll-contain p-2" align="center" side="bottom" collisionPadding={12} avoidCollisions>
         <DropdownMenuLabel>Actions:</DropdownMenuLabel>
         {Object.entries(labels).map(([value, label]) => { const Icon = icons[value as SequenceAction]; return <DropdownMenuItem className="gap-3 py-2.5" key={value} onSelect={() => data.add?.(value, data.source ?? null, data.branch ?? "yes")}><Icon className="size-4" />{label}</DropdownMenuItem>; })}
         {["Sales Navigator InMail", "Endorse skills", "Follow", "Like post", "Find email", "Unfollow"].map(label => <DropdownMenuItem disabled key={label} className="justify-between py-2"><span>{label}</span><span className="text-[10px]">Unavailable</span></DropdownMenuItem>)}

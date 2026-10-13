@@ -30,8 +30,8 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
     case "select": return <Badge variant={['active', 'customer', 'won', 'connected', 'done'].includes(String(v)) ? 'success' : ['lost', 'not_interested', 'failed'].includes(String(v)) ? 'coral' : ['invited', 'pending', 'paused'].includes(String(v)) ? 'warning' : 'secondary'}>{labelOf(f.options ?? [], v)}</Badge>;
     case "bool": return <Badge variant={v ? "default" : "outline"}>{v ? "Yes" : "No"}</Badge>;
     case "ref": return <>{(f.ref ? maps[f.ref]?.get(v) : undefined) ?? "—"}</>;
-    case "date": return <>{format(new Date(v), "d MMM yyyy")}</>;
-    case "datetime": return <>{format(new Date(v), "d MMM yyyy, HH:mm")}</>;
+    case "date":
+    case "datetime": { const d = new Date(v); return Number.isNaN(d.getTime()) ? <span className="text-muted-foreground">—</span> : <>{format(d, f.type === "date" ? "d MMM yyyy" : "d MMM yyyy, HH:mm")}</>; }
     case "tags": return <>{(v as string[]).join(", ")}</>;
     case "number": return <>{f.key === "amount" ? money(v) : v}</>;
     case "textarea": return <span className="line-clamp-1 max-w-xs">{v}</span>;

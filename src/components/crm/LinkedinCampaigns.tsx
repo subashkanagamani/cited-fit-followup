@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
+const safeDate = (value: unknown) => { const d = value ? new Date(value as string) : null; return d && !Number.isNaN(d.getTime()) ? format(d, "MMM d, yyyy") : ""; };
 import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag, ZoomIn, ZoomOut, Maximize2, Hand } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -169,7 +170,7 @@ export function LinkedinCampaigns() {
                 <Button size="icon" variant="ghost" title="Duplicate campaign" aria-label="Duplicate campaign" onClick={() => duplicate(c)}><Copy /></Button>
                 <Button size="icon" variant="ghost" onClick={() => remove(c)} aria-label="Delete campaign"><Trash2 className="size-4" /></Button>
               </div>
-              <span className="text-xs text-muted-foreground">{format(new Date(c.created_at), "MMM d, yyyy")}</span>
+              <span className="text-xs text-muted-foreground">{safeDate(c.created_at)}</span>
             </div>
           </div>
         );
@@ -286,7 +287,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                 <div className="grid gap-3 md:grid-cols-2">
                   {lists.map((l) => (
                     <Button variant="outline" key={l.id} disabled={!!launched} onClick={() => setListId(l.id)} className={cn("h-auto flex-col items-stretch whitespace-normal rounded-lg border p-4 text-left transition-colors disabled:opacity-60", listId === l.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
-                      <div className="flex items-center justify-between gap-3"><span className="font-medium">{l.name}</span><span className="text-xs text-muted-foreground">{format(new Date(l.created_at), "MMM d, yyyy")}</span></div>
+                      <div className="flex items-center justify-between gap-3"><span className="font-medium">{l.name}</span><span className="text-xs text-muted-foreground">{safeDate(l.created_at)}</span></div>
                       <div className="mt-3 text-sm text-muted-foreground">Leads in list: <span className="font-medium text-foreground">{l.contact_ids?.length ?? 0}</span></div>
                     </Button>
                   ))}

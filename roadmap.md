@@ -54,3 +54,6 @@
 - [x] Add a connected LinkedIn inbox and campaign reporting.
 - [x] Verify fourteen authenticated screens, draft save/reopen/delete, connected inbox/message history, and six automated tests.
 - Live sends, scheduled execution, and incoming acceptance/reply events remain unverified; no outreach was sent during verification.
+## Current fixes
+- [x] Fix "Invalid time value" crash when opening the campaign editor's lead lists.
+- [x] Keep the sequence step menu inside the screen on small windows.
