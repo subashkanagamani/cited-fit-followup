@@ -85,7 +85,8 @@ export const verifySenderDomain = createServerFn({ method: "POST" })
     const { ws, db, userId } = await ctx(context, true);
     const cfg = await load(db, ws);
     if (!cfg) throw new Error("Add a sender domain first.");
-    if (cfg.status !== "verified") await resend(`/domains/${cfg.domain_id}/verify`, { method: "POST" });
+    // Re-trigger a check, but always read the latest status even if the trigger is refused (e.g. already verified).
+    if (cfg.status !== "verified") await resend(`/domains/${cfg.domain_id}/verify`, { method: "POST" }).catch((e) => console.error(e));
     const fresh = await resend<ResendDomain>(`/domains/${cfg.domain_id}`);
     const next: SenderDomain = { ...cfg, status: fresh.status, records: normalize(fresh), checked_at: new Date().toISOString() };
     await store(db, ws, userId, next);
