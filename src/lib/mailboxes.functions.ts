@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -17,12 +16,6 @@ async function ws(ctx: Ctx) {
 async function isMgr(ctx: Ctx) {
   return !!(await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId })).data;
 }
-function origin() {
-  const req = getRequest();
-  const url = new URL(req.url);
-  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  return `${proto}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host}`;
-}
 type Prov = "GOOGLE" | "OUTLOOK";
 
 export const mailProvidersAvailable = createServerFn({ method: "GET" })
@@ -38,6 +31,7 @@ export const connectMailboxStart = createServerFn({ method: "POST" })
     const c = m.CONNECTOR[data.provider];
     const clientKey = process.env[c.env];
     if (!clientKey) throw new Error(`${data.provider === "GOOGLE" ? "Google" : "Microsoft"} sign-in isn't set up yet. Use "Any provider" with an app password for now.`);
+    const { getRequest } = await import("@tanstack/react-start/server");
     const request = getRequest();
     const url = new URL(request.url);
     const sandboxHost = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
