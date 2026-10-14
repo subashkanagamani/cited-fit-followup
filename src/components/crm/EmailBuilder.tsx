@@ -80,6 +80,7 @@ function blockHtml(b: Block, s: P): string {
     case "html": return `<tr><td style="${pad}${ff}">${p.html}</td></tr>`;
     case "footer": return `<tr><td style="padding:24px ${s.padding}px;${ff}font-size:12px;line-height:1.6;color:${p.color};text-align:center;">${rich(p.text!)}${p.unsubscribe ? `<br><a href="${esc(p.unsubscribe)}" style="color:${p.color};">Unsubscribe</a>` : ""}</td></tr>`;
   }
+  return "";
 }
 
 export function renderEmail(d: Design) {
@@ -116,6 +117,7 @@ function BlockSettings({ b, set }: { b: Block; set: (k: string, v: string) => vo
     case "html": return text("html", "Custom HTML", 12);
     case "footer": return <>{text("text", "Footer text", 4)}{input("unsubscribe", "Unsubscribe link")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /></>;
   }
+  return null;
 }
 
 export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns" | "email_templates"; row: Row | null; onClose: () => void }) {
@@ -270,7 +272,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
                   <ColorField label="Brand / accent color" value={design.settings.accent!} onChange={(v) => setS("accent", v)} />
                   <ColorField label="Page background" value={design.settings.bg!} onChange={(v) => setS("bg", v)} />
                   <ColorField label="Content background" value={design.settings.content!} onChange={(v) => setS("content", v)} />
-                  <Field label="Font"><Select value={design.settings.font} onValueChange={(v) => setS("font", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{FONTS.map((f) => <SelectItem key={f} value={f}>{f.split(",")[0]!.replace(/'/g, "")}</SelectItem>)}</SelectContent></Select></Field>
+                  <Field label="Font"><Select value={design.settings.font ?? FONTS[0]!} onValueChange={(v) => setS("font", v)}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{FONTS.map((f) => <SelectItem key={f} value={f}>{f.split(",")[0]!.replace(/'/g, "")}</SelectItem>)}</SelectContent></Select></Field>
                   <Field label="Content width (px)"><Input type="number" min={480} max={800} value={design.settings.width} onChange={(e) => setS("width", e.target.value)} /></Field>
                   <Field label="Side padding (px)"><Input type="number" min={0} max={64} value={design.settings.padding} onChange={(e) => setS("padding", e.target.value)} /></Field>
                   <Field label="Preview text (shown after the subject in the inbox)"><Input value={design.settings.preheader} onChange={(e) => setS("preheader", e.target.value)} /></Field>
