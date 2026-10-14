@@ -96,7 +96,7 @@ export async function runDueEmailSequences(max = 5) {
     if (step.type !== "email") {
       if (e.status === "waiting_task" && e.task_id) {
         const { data: t } = await db.from("tasks").select("status").eq("id", e.task_id).maybeSingle();
-        if (!t || ["done", "completed"].includes(String(t.status))) { await log(step.type, "completed"); await advance(); }
+        if (!t || ["done", "completed", "cancelled"].includes(String(t.status))) { await log(step.type, "completed"); await advance(); }
         else await db.from("email_sequence_enrollments").update({ next_due_at: new Date(Date.now() + 30 * 60000).toISOString() }).eq("id", e.id);
         continue;
       }
