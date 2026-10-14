@@ -24,6 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from '@/lib/workspace';
 
 import { SequenceFlow } from "@/components/crm/SequenceFlow";
+import { CampaignStatusBar } from "@/components/crm/CampaignStatusBar";
+import { campaignLeadStatusCounts, type LeadStatusCounts } from "@/lib/campaign-status";
 import { reachableSequenceSteps, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
 type Action = SequenceAction;
 export type Step = SequenceStep;
@@ -94,12 +96,17 @@ export function LinkedinCampaigns() {
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
 
   const stats = useMemo(() => {
-    const m = new Map<string, { leads: number; contacted: Set<string>; accepted: number; replied: number; done: number; pending: number; failed: number }>();
-    const get = (id: string) => { if (!m.has(id)) m.set(id, { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 }); return m.get(id) ?? { leads: 0, contacted: new Set<string>(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 }; };
-    for (const e of enrollments) { const s = get(e.campaign_id); s.leads++; if (e.connected_at) s.accepted++; if (e.replied_at) s.replied++; }
-    for (const t of tasks) { const s = get(t.campaign_id); if (t.status === "done") { s.done++; if (t.contact_id) s.contacted.add(t.contact_id); } else if (t.status === "pending" || t.status === "paused") s.pending++; else if (t.status === "failed") s.failed++; }
+    const m = new Map<string, { leads: number; contacted: Set<string>; accepted: number; replied: number; statuses: LeadStatusCounts }>();
+    for (const campaign of campaigns) {
+      const campaignEnrollments = enrollments.filter(e => e.campaign_id === campaign.id);
+      const campaignTasks = tasks.filter(t => t.campaign_id === campaign.id);
+      const steps = parseSteps(campaign.steps, campaign.step_gap_days);
+      const contacted = new Set(campaignTasks.filter(t => t.status === "done" && t.contact_id && !steps[t.step_order - 1]?.conditionOnly).map(t => t.contact_id).filter((id): id is string => !!id));
+      const statuses = campaignLeadStatusCounts(campaignEnrollments, campaignTasks, steps, campaign.status === "paused", campaign.stop_on_reply);
+      m.set(campaign.id, { leads: Object.values(statuses).reduce((sum, count) => sum + count, 0), contacted, accepted: campaignEnrollments.filter(e => e.connected_at).length, replied: campaignEnrollments.filter(e => e.replied_at).length, statuses });
+    }
     return m;
-  }, [enrollments, tasks]);
+  }, [campaigns, enrollments, tasks]);
 
   const shown = campaigns.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) && (!activeOnly || c.status === "sent"));
   const refresh = () => qc.invalidateQueries();
@@ -136,30 +143,20 @@ export function LinkedinCampaigns() {
         <Button className="ml-auto" onClick={() => setEditing(null)}><Plus className="size-4" />New campaign</Button>
       </div>
 
-      <div className="mt-6 hidden grid-cols-[2fr_1.2fr_1.2fr_auto] gap-6 border-b pb-3 text-sm text-muted-foreground md:grid">
+      <div className="mt-6 hidden grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] gap-6 border-b pb-3 text-sm text-muted-foreground xl:grid">
         <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-44">Status</span>
       </div>
       {!shown.length && <div className="flex flex-col items-center justify-center gap-4 border-b py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-accent text-primary"><GitBranch className="size-7" /></span><p className="text-sm font-semibold">{q || activeOnly ? "No matching campaigns" : "No campaigns yet"}</p><Button variant="outline" onClick={() => setEditing(null)}><Plus />New campaign</Button></div>}
       {shown.map((c) => {
-        const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, done: 0, pending: 0, failed: 0 };
-        const total = s.done + s.pending + s.failed || 1;
+        const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, statuses: { finished: 0, waiting: 0, continuing: 0, queued: 0 } };
         const contacted = s.contacted.size;
         return (
-          <div key={c.id} className="grid gap-4 border-b py-5 md:grid-cols-[2fr_1.2fr_1.2fr_auto] md:gap-6">
+          <div key={c.id} className="grid gap-4 border-b py-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] xl:gap-6">
             <div className="min-w-0">
               <Button variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground" onClick={() => setDetail(c.id)}>
                 <span className="truncate">{c.name}</span>
               </Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
-              <div className="mt-2 flex h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="bg-success" style={{ width: `${(s.done / total) * 100}%` }} />
-                <div className="bg-destructive" style={{ width: `${(s.failed / total) * 100}%` }} />
-                <div className="bg-accent" style={{ width: `${(s.pending / total) * 100}%` }} />
-              </div>
-              <div className="mt-1 flex gap-3 text-xs font-medium">
-                <span className="text-success">{s.done} done</span><span className="text-muted-foreground">{s.pending} waiting</span>
-                {s.failed > 0 && <span className="text-destructive">{s.failed} failed</span>}
-                {c.status === "draft" && <span className="text-muted-foreground">Draft</span>}
-              </div>
+              <CampaignStatusBar counts={s.statuses} />
             </div>
             <Stat rows={[["All leads", String(s.leads)], ["Contacted", String(contacted)]]} />
             <Stat rows={[["Accepted", pct(s.accepted, contacted), s.accepted], ["Replied", pct(s.replied, contacted), s.replied]]} />
