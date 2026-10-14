@@ -1,3 +1,4 @@
+import { AppLogo } from "@/components/crm/AppLogo";
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
@@ -68,7 +69,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <Link to="/dashboard" className="flex items-center gap-3 px-5 py-6 font-display text-xl font-semibold text-sidebar-accent-foreground">
-        <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic
+        <AppLogo />
       </Link>
       <nav aria-label="Main navigation" className="sidebar-scroll flex-1 space-y-2 overflow-y-auto px-3 pb-4 pt-2">
         {NAV.map((g) => {

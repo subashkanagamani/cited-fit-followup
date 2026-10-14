@@ -19,7 +19,10 @@ function Recipients({ campaignId, onClose }: { campaignId: string | null; onClos
   const { data = [] } = useQuery({
     queryKey: ["recipients", campaignId],
     enabled: !!campaignId,
-    queryFn: async () => (await supabase.from("campaign_recipients").select("*").eq("campaign_id", campaignId!).order("created_at").limit(1000)).data ?? [],
+    queryFn: async () => {
+      if (!campaignId) return [];
+      return (await supabase.from("campaign_recipients").select("*").eq("campaign_id", campaignId).order("created_at").limit(1000)).data ?? [];
+    },
   });
   return (
     <Dialog open={!!campaignId} onOpenChange={(o) => !o && onClose()}>
@@ -92,6 +95,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
       <EntityPage
         table={table}
         description={description}
+        onCreate={channel === "email" ? () => setDesigning({ name: "", subject: "", body: "", audience_type: "all_contacts", status: "draft" }) : undefined}
         rowActions={(r) => (
           <>
             {channel === "email" && r.status !== "sent" && <Button size="sm" variant="ghost" onClick={() => setDesigning(r)}><Palette className="size-3.5" />Design</Button>}

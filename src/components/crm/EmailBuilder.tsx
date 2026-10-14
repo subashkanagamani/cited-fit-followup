@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import type { Row } from "@/lib/crm-data";
+import { useRows, type Row } from "@/lib/crm-data";
 
 type Align = "left" | "center" | "right";
 type K = "text" | "size" | "color" | "align" | "src" | "alt" | "href" | "width" | "bg" | "radius" | "thickness" | "height" | "left" | "right" | "linkedin" | "twitter" | "facebook" | "instagram" | "website" | "author" | "items" | "html" | "unsubscribe" | "content" | "font" | "accent" | "preheader" | "padding";
@@ -124,6 +124,10 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
   const qc = useQueryClient();
   const [mode, setMode] = useState<"builder" | "plain">("builder");
   const [subject, setSubject] = useState("");
+  const [name, setName] = useState("");
+  const [audience, setAudience] = useState("all_contacts");
+  const [listId, setListId] = useState("");
+  const { data: lists = [] } = useRows("contact_lists");
   const [plain, setPlain] = useState("");
   const [design, setDesignRaw] = useState<Design>({ version: 1, settings: SETTINGS, blocks: [] });
   const [past, setPast] = useState<Design[]>([]);
@@ -137,6 +141,9 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
   useEffect(() => {
     if (!row) return;
     setSubject(row.subject ?? "");
+    setName(row.name ?? "");
+    setAudience(row.audience_type ?? "all_contacts");
+    setListId(row.list_id ?? "");
     const d = row.design as Design | null;
     if (d?.blocks) { setDesignRaw({ ...d, settings: { ...SETTINGS, ...d.settings } }); setMode("builder"); setPlain(""); }
     else { setPlain(row.body ?? ""); setMode(row.body && !/^\s*</.test(row.body) ? "plain" : "builder"); setDesignRaw({ version: 1, settings: SETTINGS, blocks: PRESETS[1]!.blocks() }); }
@@ -162,13 +169,24 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
   const save = async () => {
     if (!row) return;
     setSaving(true);
-    const values = mode === "builder" ? { subject, design: design as never, body: html } : { subject, design: null, body: plain };
-    const { error } = await supabase.from(table).update(values).eq("id", row.id);
-    setSaving(false);
-    if (error) { toast.error(error.message); return; }
-    toast.success(mode === "builder" ? "Design saved" : "Email saved");
-    qc.invalidateQueries();
-    onClose();
+    try {
+      const content = mode === "builder" ? { subject, design: design as never, body: html } : { subject, design: null, body: plain };
+      const values = { ...content, name: name.trim() };
+      const campaignValues = { ...values, audience_type: audience, list_id: audience === "list" ? listId : null };
+      const result = table === "email_campaigns"
+        ? row.id
+          ? await supabase.from("email_campaigns").update(campaignValues).eq("id", row.id).select("id").single()
+          : await supabase.from("email_campaigns").insert({ ...campaignValues, status: "draft" }).select("id").single()
+        : row.id
+          ? await supabase.from("email_templates").update(values).eq("id", row.id).select("id").single()
+          : await supabase.from("email_templates").insert(values).select("id").single();
+      if (result.error) throw result.error;
+      toast.success(row.id ? "Email saved" : "Campaign draft created");
+      qc.invalidateQueries();
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't save this email. Please try again.");
+    } finally { setSaving(false); }
   };
   const saveAsTemplate = async () => {
     const { error } = await supabase.from("email_templates").insert({ name: `${row?.name ?? "Design"} (template)`, subject, design: design as never, body: html } as never);
@@ -180,12 +198,19 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
   return (
     <Dialog open={!!row} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="flex h-[95vh] max-h-[95vh] w-[98vw] max-w-[98vw] flex-col gap-3 overflow-hidden p-4">
-        <DialogHeader><DialogTitle>Email designer — {row?.name}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{row?.id ? `Email designer — ${row.name}` : "Create email campaign"}</DialogTitle></DialogHeader>
+        <div className="grid shrink-0 gap-3 sm:grid-cols-3">
+          <Field label={table === "email_campaigns" ? "Campaign name" : "Template name"}><Input aria-label="Campaign name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Campaign name" /></Field>
+          {table === "email_campaigns" && <>
+            <Field label="Audience"><Select value={audience} onValueChange={setAudience}><SelectTrigger aria-label="Audience"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all_contacts">All contacts</SelectItem><SelectItem value="list">Contact list</SelectItem></SelectContent></Select></Field>
+            {audience === "list" && <Field label="Contact list"><Select value={listId} onValueChange={setListId}><SelectTrigger aria-label="Contact list"><SelectValue placeholder="Choose list" /></SelectTrigger><SelectContent>{lists.map((list) => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select></Field>}
+          </>}
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1"><Field label="Subject line"><Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. Quick idea for {{first_name}}" /></Field></div>
           <Tabs value={mode} onValueChange={(v) => setMode(v as "builder" | "plain")}><TabsList><TabsTrigger value="builder">Drag & drop builder</TabsTrigger><TabsTrigger value="plain">Simple email</TabsTrigger></TabsList></Tabs>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          <Button onClick={save} disabled={saving || !name.trim() || (table === "email_campaigns" && audience === "list" && !listId)}>{saving ? "Saving…" : row?.id ? "Save" : "Save draft"}</Button>
         </div>
 
         {mode === "plain" ? (
@@ -195,7 +220,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
             <Textarea className="min-h-[50vh]" value={plain} onChange={(e) => setPlain(e.target.value)} placeholder={"Hi {{first_name}},\n\n…"} />
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-[220px_1fr_300px]">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-y-auto lg:grid-cols-[180px_minmax(0,1fr)_240px] lg:overflow-hidden">
             <aside className="min-h-0 space-y-4 overflow-y-auto rounded-lg border bg-card p-3">
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Blocks</p>
@@ -218,7 +243,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
               </div>
             </aside>
 
-            <main className="flex min-h-0 flex-col rounded-lg border bg-muted/40">
+            <main className="flex min-h-[360px] min-w-0 flex-col rounded-lg border bg-muted/40 lg:min-h-0">
               <div className="flex items-center gap-1 border-b bg-card p-2">
                 <Button size="icon" variant="ghost" onClick={undo} disabled={!past.length} aria-label="Undo"><Undo2 className="size-4" /></Button>
                 <Button size="icon" variant="ghost" onClick={redo} disabled={!future.length} aria-label="Redo"><Redo2 className="size-4" /></Button>

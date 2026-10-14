@@ -11,10 +11,10 @@
 
 ## CRM architecture
 - Use semantic tokens and shared UI; accents never change behavior.
-- Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
-- Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
+- Preserve layout/query cache, preload navigation on intent, deduplicate session reads and update auth events immediately.
+- Overlays fit the viewport and scroll internally; campaign actions remain outside scrolling editors.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
-- Every sign-up gets its own workspace (or joins via an owner's invite token); every customer table carries workspace_id enforced by a restrictive RLS policy plus the workspace_guard trigger, so tenants can never see or link each other's records, even through security-definer functions.
+- Sign-ups create separate workspaces or join through owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials are encrypted server-side and server-readable only; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.
@@ -35,7 +35,7 @@
 - Lead finder plans LinkedIn searches and scores results for review; only teammate selection adds CRM contacts.
 - Dashboard uses workspace records and the campaign wizard. Bulk withdrawals reuse authorized calls sequentially, stop on failure and never auto-retry uncertain results.
 - Onboarding/settings share persisted settings; check managers server-side. Cache caller-only ensure_current_workspace before protected reads to repair remix provisioning safely; preserve validated invites under a lock.
-- Dedicated campaign and inbox routes reuse existing outreach components; integration and billing screens must distinguish implemented connections from unavailable capabilities rather than invent seats, trials, tokens or delivery status.
+- Campaign/inbox routes reuse outreach components. Integration/billing screens distinguish available connections; never invent seats, trials, tokens or delivery status.
 - SaaS billing lives in a separate membership-scoped control plane (`saas_*` tables), with authenticated read-only access and service-only writes; this prevents customers from granting themselves subscriptions, seats or credits.
 - Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
@@ -44,4 +44,7 @@
 
 - Navigation reuses existing workflow screens; Campaigns expands to channel/automation routes and reporting routes reuse OutreachReports to avoid duplicated logic.
 
-- Use shared contact identity normalization for duplicate review; formatting must not hide matches.
+- Normalize contact identity for duplicate review; formatting must not hide matches.
+
+- New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
+- AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.

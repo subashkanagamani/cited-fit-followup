@@ -1,3 +1,9 @@
+# Email creation and branding
+- [x] New email campaigns open EmailBuilder directly with campaign name/audience and unsaved draft; Simple email retained, preview build OK.
+- [ ] Signed-in campaign save/reopen verification blocked: current injected account redirects to unfinished onboarding; no customer setup changed or email sent.
+- [x] Uploaded logo applied across sign-in, navigation, landing and onboarding, with matching favicon; browser confirmed logo loading and no page errors.
+- [ ] Google account chooser branding requires a custom Google OAuth application and its approved brand settings; current managed Google sign-in remains unchanged.
+
 # Product release polish
 - [x] Identify third-step profile-view mismatch in saved campaign: conditionOnly acceptance check now labeled as a condition in reports and omitted from dashboard action list; original task indices/counts and launched sequence preserved. Six sequence tests pass, build OK.
 - [ ] Withdrawal popup implemented with quantity 50, Recent/Oldest and partial-failure feedback using existing limits. Live UI verification blocked: injected account redirects to unfinished onboarding and has no sending account; no invitations withdrawn. Existing account pacing may stop a bulk attempt after one withdrawal.
