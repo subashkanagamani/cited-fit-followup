@@ -23,51 +23,78 @@ function origin() {
   const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
   return `${proto}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host}`;
 }
-function publicOrigin() {
-  return origin().replace(/https:\/\/id-preview--([0-9a-f-]+)\.lovable\.app/, "https://project--$1-dev.lovable.app");
-}
+type Prov = "GOOGLE" | "OUTLOOK";
 
-/** Register the new-mail notification once, so replies stop sequences. */
-async function ensureMailWebhook() {
-  const p = await import("./providers.server");
-  const integ = await p.loadIntegration<{ api_key: string; webhook_token: string }>("unipile", p.PLATFORM_WORKSPACE_ID);
-  if (!integ || integ.config["mail_webhook"]) return;
-  const u = await import("./unipile.server");
-  const up = await u.loadUnipile();
-  if (!up) return;
-  const r = await up.call("/webhooks", { method: "POST", body: JSON.stringify({
-    request_url: "https://outreach.consultwithprofessionals.com/api/public/unipile/events", source: "email", name: "RevoLogic email", format: "json",
-    events: ["mail_received"], headers: [{ key: "x-revo-token", value: integ.secret.webhook_token }],
-  }) });
-  const db = await admin();
-  await db.from("integrations").update({ config: { ...integ.config, mail_webhook: String(r["webhook_id"] ?? "1") } as never }).eq("provider", "unipile").eq("workspace_id", p.PLATFORM_WORKSPACE_ID);
-}
+export const mailProvidersAvailable = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => ({ GOOGLE: !!process.env["GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY"], OUTLOOK: !!process.env["MICROSOFT_OUTLOOK_APP_USER_CONNECTOR_CLIENT_API_KEY"], MAIL: true }));
 
 export const connectMailboxStart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ provider: z.enum(["GOOGLE", "OUTLOOK", "MAIL"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ provider: z.enum(["GOOGLE", "OUTLOOK"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
-    const u = await import("./unipile.server");
-    const { randomToken } = await import("./secure-box.server");
-    const up = await u.loadUnipile();
-    if (!up) throw new Error("Email account connections are temporarily unavailable. Please try again shortly.");
-    await ensureMailWebhook().catch((e) => console.error("Mail webhook setup failed", e));
-    const state = randomToken(24);
-    const db = await admin();
-    await db.from("oauth_states").insert({ state, user_id: ctx.userId, return_to: "unipile_mail" });
-    const back = origin();
-    const res = await up.call("/hosted/accounts/link", {
-      method: "POST",
-      body: JSON.stringify({
-        type: "create", providers: [data.provider], api_url: `https://${up.dsn}`,
-        expiresOn: new Date(Date.now() + 30 * 60 * 1000).toISOString(), name: state,
-        notify_url: `${publicOrigin()}/api/public/unipile/notify`,
-        success_redirect_url: `${back}/email-accounts?connected=1`,
-        failure_redirect_url: `${back}/email-accounts?error=1`,
-      }),
+    const m = await import("./mail-senders.server");
+    const c = m.CONNECTOR[data.provider];
+    const clientKey = process.env[c.env];
+    if (!clientKey) throw new Error(`${data.provider === "GOOGLE" ? "Google" : "Microsoft"} sign-in isn't set up yet. Use "Any provider" with an app password for now.`);
+    const request = getRequest();
+    const url = new URL(request.url);
+    const sandboxHost = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
+    const returnUrl = new URL("/api/oauth/mail/return", sandboxHost ? `https://${sandboxHost}` : url.origin).toString();
+    const { authorizeAppUserOAuth } = await import("@/integrations/lovable/appUserConnector");
+    const { authorizationUrl } = await authorizeAppUserOAuth({
+      gatewayBaseUrl: m.GATEWAY_BASE_URL, connectorId: c.id, appUserId: ctx.userId, clientAPIKey: clientKey, returnUrl,
+      credentialsConfiguration: { scopes: c.scopes, ...(data.provider === "OUTLOOK" ? { domain_hint: "none", prompt: "select_account" } : {}) },
     });
-    return { url: String(res["url"]) };
+    return { authorizationUrl };
+  });
+
+export const completeMailboxConnect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ code: z.string().min(4).max(2000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const w = await ws(ctx);
+    const m = await import("./mail-senders.server");
+    const { exchangeAppUserOAuthCode } = await import("@/integrations/lovable/appUserConnector");
+    const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(m.GATEWAY_BASE_URL, data.code);
+    const provider: Prov | null = connectorId === "google_mail" ? "GOOGLE" : connectorId === "microsoft_outlook" ? "OUTLOOK" : null;
+    if (!provider) throw new Error("Unexpected sign-in result");
+    const prof = await m.providerProfile(provider, connectionAPIKey);
+    if (!prof.email) throw new Error("Couldn't read the email address of this account");
+    return saveMailbox(ctx, w, provider, prof.email, prof.name, { kind: "oauth", key: connectionAPIKey });
+  });
+
+async function saveMailbox(ctx: Ctx, w: string, provider: string, email: string, name: string, secret: unknown, settings: Record<string, unknown> = {}) {
+  const { seal } = await import("./secure-box.server");
+  const db = await admin();
+  const cipher = await seal(secret);
+  const { data: existing } = await db.from("mailboxes").select("id, user_id").eq("workspace_id", w).ilike("email", email).maybeSingle();
+  if (existing && existing.user_id !== ctx.userId) throw new Error("This email account is already connected by a teammate");
+  if (existing) {
+    await db.from("mailboxes").update({ provider, secret_ciphertext: cipher, status: "ok", last_error: null, settings: settings as never, updated_at: new Date().toISOString() }).eq("id", existing.id);
+  } else {
+    const { data: prof } = await db.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle();
+    const { error } = await db.from("mailboxes").insert({ workspace_id: w, user_id: ctx.userId, provider, email: email.toLowerCase(), name: name || prof?.full_name || "", secret_ciphertext: cipher, settings: settings as never, status: "ok" });
+    if (error) throw new Error(error.message);
+  }
+  return { ok: true, email, reconnected: !!existing };
+}
+
+export const connectSmtpMailbox = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    email: z.string().email().max(200), name: z.string().max(100).default(""), host: z.string().min(3).max(200).regex(/^[a-z0-9.-]+$/i),
+    port: z.number().int().refine((p) => [465, 587, 2525].includes(p), "Use port 465 or 587"), username: z.string().min(1).max(200), password: z.string().min(1).max(500),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const w = await ws(ctx);
+    const { smtpVerify } = await import("./smtp.server");
+    const cfg = { host: data.host.toLowerCase(), port: data.port, secure: data.port === 465, username: data.username, password: data.password };
+    try { await smtpVerify(cfg); } catch (e) { throw new Error(`Couldn't sign in to ${cfg.host}: ${(e as Error).message}`); }
+    return saveMailbox(ctx, w, "MAIL", data.email, data.name, { kind: "smtp", ...cfg }, { host: cfg.host, port: cfg.port });
   });
 
 export const listMailboxes = createServerFn({ method: "GET" })
@@ -104,8 +131,15 @@ export const disconnectMailbox = createServerFn({ method: "POST" })
     if (!(await isMgr(ctx))) q = q.eq("user_id", ctx.userId);
     const { data: mb } = await q.maybeSingle();
     if (!mb) throw new Error("Email account not found");
-    const up = await (await import("./unipile.server")).loadUnipile();
-    if (up) { try { await up.call(`/accounts/${encodeURIComponent(mb.unipile_account_id)}`, { method: "DELETE" }); } catch { /* gone */ } }
+    if (mb.provider !== "MAIL" && mb.secret_ciphertext) {
+      try {
+        const { open } = await import("./secure-box.server");
+        const sec = await open<{ kind: string; key?: string }>(mb.secret_ciphertext);
+        const m = await import("./mail-senders.server");
+        const { disconnectAppUser } = await import("@/integrations/lovable/appUserConnector");
+        if (sec.key) await disconnectAppUser({ gatewayBaseUrl: m.GATEWAY_BASE_URL, connectionAPIKey: sec.key, connectorId: m.CONNECTOR[mb.provider as Prov].id });
+      } catch (e) { console.error("Mailbox disconnect at provider failed", e); }
+    }
     await db.from("mailboxes").delete().eq("id", mb.id);
     return { ok: true };
   });
@@ -119,9 +153,8 @@ export const sendTestFromMailbox = createServerFn({ method: "POST" })
     const { data: mb } = await db.from("mailboxes").select("*").eq("id", data.id).eq("workspace_id", await ws(ctx)).maybeSingle();
     if (!mb || (mb.user_id !== ctx.userId && !(await isMgr(ctx)))) throw new Error("Email account not found");
     const m = await import("./mailboxes.server");
-    try {
-      await m.sendSingleEmail(mb.unipile_account_id, data.to, "Test email from RevoLogic", "This is a test to confirm your email account is connected and can send.", mb.signature);
-    } catch (e) { throw new Error((e as Error).message.replace(/LinkedIn error/g, "Email error")); }
+    await m.sendSingleEmail(mb, data.to, "Test email from RevoLogic", "This is a test to confirm your email account is connected and can send.");
+    await db.from("mailboxes").update({ status: "ok", last_error: null }).eq("id", mb.id);
     return { ok: true };
   });
 
@@ -163,10 +196,16 @@ export const enrollInSequence = createServerFn({ method: "POST" })
 
 export const setEnrollmentStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["unenroll", "pause", "resume"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), action: z.enum(["unenroll", "pause", "resume", "replied"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const db = await admin();
+    if (data.action === "replied") {
+      const { data: row } = await db.from("email_sequence_enrollments").select("id").eq("id", data.id).eq("workspace_id", await ws(ctx)).maybeSingle();
+      if (!row) throw new Error("Not found");
+      await (await import("./mailboxes.server")).markReplied(row.id);
+      return { ok: true };
+    }
     const status = data.action === "unenroll" ? "unenrolled" : data.action === "pause" ? "paused" : "active";
     const q = db.from("email_sequence_enrollments").update({ status, ...(data.action === "resume" ? { next_due_at: new Date().toISOString(), last_error: null } : {}) }).eq("id", data.id).eq("workspace_id", await ws(ctx));
     const { error } = data.action === "resume" ? await q.in("status", ["paused", "failed"]) : await q;
