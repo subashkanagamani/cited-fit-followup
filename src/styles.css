@@ -48,6 +48,10 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-sequence-finished: var(--sequence-finished);
+  --color-sequence-waiting: var(--sequence-waiting);
+  --color-sequence-continuing: var(--sequence-continuing);
+  --color-sequence-queued: var(--sequence-queued);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -95,6 +99,10 @@
   --chart-3: oklch(0.45 0.08 240);
   --chart-4: oklch(0.65 0.14 150);
   --chart-5: oklch(0.6 0.18 30);
+  --sequence-finished: oklch(0.70 0.18 145);
+  --sequence-waiting: oklch(0.61 0.16 145);
+  --sequence-continuing: oklch(0.69 0.19 33);
+  --sequence-queued: oklch(0.82 0.10 33);
   --sidebar: oklch(0.274 0.006 286);
   --sidebar-foreground: oklch(0.79 0.007 260);
   --sidebar-primary: var(--primary);

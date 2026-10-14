@@ -1,3 +1,6 @@
+# Campaign status display
+- [ ] Replace action-based progress with reference-style finished, waiting, continuing and queued lead counts; verify classification and tooltips.
+
 # Email creation and branding
 - [x] New email campaigns open EmailBuilder directly with campaign name/audience and unsaved draft; Simple email retained, preview build OK.
 - [ ] Signed-in campaign save/reopen verification blocked: current injected account redirects to unfinished onboarding; no customer setup changed or email sent.
