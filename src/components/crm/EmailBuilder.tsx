@@ -17,15 +17,17 @@ import { cn } from "@/lib/utils";
 import type { Row } from "@/lib/crm-data";
 
 type Align = "left" | "center" | "right";
-export type Block = { id: string; type: BlockType; props: Record<string, string> };
+type K = "text" | "size" | "color" | "align" | "src" | "alt" | "href" | "width" | "bg" | "radius" | "thickness" | "height" | "left" | "right" | "linkedin" | "twitter" | "facebook" | "instagram" | "website" | "author" | "items" | "html" | "unsubscribe" | "content" | "font" | "accent" | "preheader" | "padding";
+type P = Partial<Record<K, string>> & Record<string, string | undefined>;
+export type Block = { id: string; type: BlockType; props: P };
 type BlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer" | "columns" | "social" | "quote" | "list" | "html" | "footer";
-export type Design = { version: 1; settings: Record<string, string>; blocks: Block[] };
+export type Design = { version: 1; settings: P; blocks: Block[] };
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 const FONTS = ["Arial, Helvetica, sans-serif", "Georgia, serif", "'Trebuchet MS', sans-serif", "Verdana, sans-serif", "'Courier New', monospace", "Tahoma, sans-serif"];
 const TAGS = ["first_name", "last_name", "email", "job_title"];
 
-const DEFAULTS: Record<BlockType, Record<string, string>> = {
+const DEFAULTS: Record<BlockType, P> = {
   heading: { text: "Your headline here", size: "28", color: "#111827", align: "left" },
   text: { text: "Hi {{first_name}},\n\nWrite your message here. Keep it short and helpful.", size: "15", color: "#374151", align: "left" },
   image: { src: "https://placehold.co/600x260/e5e7eb/6b7280?text=Your+image", alt: "Image", href: "", width: "100", align: "center" },
@@ -47,8 +49,8 @@ const PALETTE: { type: BlockType; label: string; icon: typeof Type }[] = [
   { type: "spacer", label: "Spacer", icon: MoveVertical }, { type: "social", label: "Social", icon: Share2 },
   { type: "html", label: "HTML", icon: Code }, { type: "footer", label: "Footer", icon: FileText },
 ];
-const SETTINGS = { bg: "#f3f4f6", content: "#ffffff", width: "600", font: FONTS[0]!, accent: "#2563eb", preheader: "", padding: "32" };
-const mk = (type: BlockType, p: Record<string, string> = {}): Block => ({ id: uid(), type, props: { ...DEFAULTS[type], ...p } });
+const SETTINGS: P = { bg: "#f3f4f6", content: "#ffffff", width: "600", font: FONTS[0]!, accent: "#2563eb", preheader: "", padding: "32" };
+const mk = (type: BlockType, p: P = {}): Block => ({ id: uid(), type, props: { ...DEFAULTS[type], ...p } });
 
 const PRESETS: { name: string; blocks: () => Block[] }[] = [
   { name: "Blank", blocks: () => [mk("text")] },
@@ -62,7 +64,7 @@ const PRESETS: { name: string; blocks: () => Block[] }[] = [
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\[(.+?)\]\((https?:[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" style="color:inherit">$1</a>').replace(/\n/g, "<br>");
 
-function blockHtml(b: Block, s: Record<string, string>): string {
+function blockHtml(b: Block, s: P): string {
   const p = b.props, pad = `padding:8px ${s.padding}px;`, ff = `font-family:${s.font};`;
   switch (b.type) {
     case "heading": return `<tr><td style="${pad}${ff}text-align:${p.align};"><h1 style="margin:0;font-size:${p.size}px;line-height:1.25;color:${p.color};${ff}">${rich(p.text!)}</h1></td></tr>`;
