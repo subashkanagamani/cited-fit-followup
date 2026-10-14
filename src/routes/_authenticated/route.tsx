@@ -2,7 +2,7 @@ import { AppLogo } from "@/components/crm/AppLogo";
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
-  Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
+  AtSign, Send, Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
   Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -42,7 +42,9 @@ const NAV = [
   ]},
   { group: "Campaigns", icon: Send, items: [
     { to: '/campaigns', label: 'LinkedIn', icon: Linkedin },
-    { to: '/email', label: 'Email', icon: Mail },
+    { to: '/email', label: 'Marketing email', icon: Mail },
+    { to: '/sequences', label: 'Sales sequences', icon: Send },
+    { to: '/email-accounts', label: 'Email accounts', icon: AtSign },
     { to: '/whatsapp', label: 'WhatsApp', icon: MessageCircle },
     { to: '/automations', label: 'Multichannel outreach', icon: Workflow },
     { to: '/inbox', label: 'Inbox', icon: Inbox },
