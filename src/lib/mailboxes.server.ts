@@ -122,7 +122,7 @@ export async function runDueEmailSequences(max = 5) {
       const ref = await sendFromMailbox(mb, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
       await log("email", "sent", { subject, provider_ref: ref });
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "email_sent", summary: `Sequence email sent: ${subject}`.slice(0, 300), owner_id: e.enrolled_by, workspace_id: e.workspace_id });
-      await advance({ last_sent_at: now.toISOString(), thread_ref: e.thread_ref && !step.new_thread ? e.thread_ref : ref || e.thread_ref, last_error: null });
+      await advance({ last_sent_at: now.toISOString(), thread_ref: ref || e.thread_ref, last_error: null });
       await db.from("mailboxes").update({ last_error: null }).eq("id", mb.id);
     } catch (err) {
       const msg = (err as Error).message.slice(0, 300);
