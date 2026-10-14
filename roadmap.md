@@ -1,6 +1,7 @@
 # Campaign status display
-- [ ] Add shared pagination wherever long record lists require it; preserve full filtered exports and existing search/result paging.
-- [ ] Add campaign detail page with lead summary, date-filtered daily statistics, Audience/Sequence/Settings tabs and existing campaign editing; verify navigation and layouts.
+- [x] Add shared pagination to CRM tables, campaigns, audiences, marketing recipients, sales sequences/enrollments, reports, duplicate review, enrichment, activity queues and AI results; preserve full filtered exports and existing inbox/Sales Navigator paging. Paging controls verified; 16 focused tests and build pass. Existing read limits unchanged.
+- [x] Add campaign detail page with lead summary, date-filtered daily statistics, Audience/Sequence/Settings tabs and existing campaign editing; statistics/date controls verified at desktop and narrow widths; build OK.
+- [ ] Verify campaign click, all detail tabs and edit/save on a populated signed-in campaign: preview account redirects to unfinished onboarding.
 - [x] Replace action-based progress with reference-style finished, waiting, continuing and queued lead counts. Eight classification tests pass; standalone bar/tooltips checked at desktop and narrow widths; build OK.
 - [ ] Verify status counts on a populated signed-in campaign: injected account redirects to unfinished onboarding; no customer setup changed or outreach sent.
 
