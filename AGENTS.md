@@ -10,10 +10,10 @@
 <!-- LOVABLE:END -->
 
 ## CRM architecture
-- Semantic tokens and shared UI; accents never change behavior.
+- Shared tokens/UI; accents never change behavior.
 - Preserve layout/cache, intent preloading, deduplicated sessions and immediate auth events.
 - Overlays fit the viewport and scroll internally; campaign actions stay outside scrolling editors.
-- Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
+- Configure CRM tables in `src/lib/crm-config.ts`; share forms/tables and paging in `src/components/crm/`. Filters reset pages; exports/selections span pages.
 - Sign-ups create separate workspaces or join through owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials are encrypted server-side and server-readable only; never expose them to the browser.
@@ -40,8 +40,8 @@
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 - Inbox shares normalized attendee photos across list, thread and details with initials fallback; narrow screens use a details sheet to keep the composer accessible.
 - Navigation reuses existing workflow screens; Campaigns expands to channel/automation routes and reporting routes reuse OutreachReports to avoid duplicated logic.
-- Normalize contact identity for duplicate review; formatting must not hide matches.
+- Normalize duplicate identities; formatting cannot hide matches.
 - New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
-- AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.
+- AppLogo and favicon share the uploaded logo for consistent branding.
 - Sales sequences send 1:1 from directly connected mailboxes (Google/Microsoft sign-in or encrypted SMTP) in the runner cron with per-mailbox caps, not the LinkedIn provider.
-- Campaign progress uses shared client-side lead classification/status bars; count leads once, not actions.
+- Campaign details reuse wizard/audience controls; bars count leads, charts count completed actions and acceptance/reply dates, not conditions.

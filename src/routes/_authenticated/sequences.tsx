@@ -17,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { enrollInSequence, listMailboxes, setEnrollmentStatus } from "@/lib/mailboxes.functions";
+import { usePagination } from "@/hooks/usePagination";
+import { ListPagination } from "@/components/crm/ListPagination";
 import type { Json } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/sequences")({
@@ -51,6 +53,7 @@ function Sequences() {
   const [enrolling, setEnrolling] = useState<Seq | null>(null);
   const [viewing, setViewing] = useState<Seq | null>(null);
 
+  const pagination = usePagination(seqs);
   const stats = (id: string) => {
     const e = enr.filter((x) => x.sequence_id === id);
     const replied = e.filter((x) => x.status === "replied").length;
@@ -75,7 +78,7 @@ function Sequences() {
           <Table>
             <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Steps</TableHead><TableHead>Enrolled</TableHead><TableHead>Active</TableHead><TableHead>Emails sent</TableHead><TableHead>Reply rate</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
-              {seqs.map((s) => { const st = stats(s.id); return (
+              {pagination.pageRows.map((s) => { const st = stats(s.id); return (
                 <TableRow key={s.id}>
                   <TableCell><button className="font-medium hover:text-primary" onClick={() => setEditing(s)}>{s.name}</button></TableCell>
                   <TableCell>{s.steps.length}</TableCell><TableCell>{st.total}</TableCell><TableCell>{st.active}</TableCell><TableCell>{st.sent}</TableCell><TableCell>{st.rate}% <span className="text-xs text-muted-foreground">({st.replied})</span></TableCell>
@@ -93,6 +96,7 @@ function Sequences() {
           </Table>
         </div>
       )}
+      <ListPagination {...pagination} />
       {editing && <SequenceEditor seq={editing} onClose={() => setEditing(null)} />}
       {enrolling && <EnrollDialog seq={enrolling} onClose={() => setEnrolling(null)} />}
       {viewing && <EnrollmentsDialog seq={viewing} rows={enr.filter((e) => e.sequence_id === viewing.id)} onClose={() => setViewing(null)} />}
@@ -218,6 +222,7 @@ const STATUS_LABEL: Record<string, string> = { active: "Active", waiting_task: "
 
 function EnrollmentsDialog({ seq, rows, onClose }: { seq: Seq; rows: ReturnType<typeof useEnrollments>["data"] & object; onClose: () => void }) {
   const qc = useQueryClient();
+  const pagination = usePagination(rows, seq.id);
   const act = useServerFn(setEnrollmentStatus);
   const run = async (id: string, action: "unenroll" | "pause" | "resume" | "replied") => { try { await act({ data: { id, action } }); qc.invalidateQueries({ queryKey: ["email-seq-enrollments"] }); } catch (e) { toast.error((e as Error).message); } };
   return (
@@ -227,7 +232,7 @@ function EnrollmentsDialog({ seq, rows, onClose }: { seq: Seq; rows: ReturnType<
         {rows.length === 0 ? <p className="text-sm text-muted-foreground">No leads enrolled yet.</p> : (
           <Table>
             <TableHeader><TableRow><TableHead>Lead</TableHead><TableHead>Step</TableHead><TableHead>Status</TableHead><TableHead>Next step</TableHead><TableHead /></TableRow></TableHeader>
-            <TableBody>{rows.map((r) => { const c = r.contacts as { first_name?: string; last_name?: string; email?: string } | null; return (
+            <TableBody>{pagination.pageRows.map((r) => { const c = r.contacts as { first_name?: string; last_name?: string; email?: string } | null; return (
               <TableRow key={r.id}>
                 <TableCell><p className="font-medium">{`${c?.first_name ?? ""} ${c?.last_name ?? ""}`.trim() || c?.email}</p><p className="text-xs text-muted-foreground">{c?.email}</p></TableCell>
                 <TableCell>{Math.min(r.current_step + 1, seq.steps.length)} / {seq.steps.length}</TableCell>
@@ -243,6 +248,7 @@ function EnrollmentsDialog({ seq, rows, onClose }: { seq: Seq; rows: ReturnType<
             ); })}</TableBody>
           </Table>
         )}
+        <ListPagination {...pagination} />
       </DialogContent>
     </Dialog>
   );

@@ -23,6 +23,8 @@ import { refreshLinkedinAccount, saveLinkedinAccountControls } from "@/lib/linke
 import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
 import { OutreachReports, OutreachControls } from "@/components/crm/OutreachOperations";
 import { reviewFailedTask } from "@/lib/outreach.functions";
+import { usePagination } from "@/hooks/usePagination";
+import { ListPagination } from "@/components/crm/ListPagination";
 import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
@@ -204,6 +206,7 @@ function ActionTasks() {
   const [filter, setFilter] = useState("pending");
   const { data: tasks = [] } = useQuery({ queryKey: ["linkedin_tasks", "all"], queryFn: async () => (await supabase.from("linkedin_tasks").select("*").order("due_at").limit(1000)).data ?? [] });
   const shown = tasks.filter((t) => filter === "all" || t.status === filter);
+  const pagination = usePagination(shown, filter);
 
   const finish = async (t: Row, status: "done" | "skipped") => {
     await supabase.from("linkedin_tasks").update({ status, done_at: new Date().toISOString() }).eq("id", t.id);
@@ -223,7 +226,7 @@ function ActionTasks() {
         <TabsTrigger value="pending">To do</TabsTrigger><TabsTrigger value="failed">Failed</TabsTrigger><TabsTrigger value="paused">Paused</TabsTrigger><TabsTrigger value="done">Done</TabsTrigger><TabsTrigger value="skipped">Skipped</TabsTrigger><TabsTrigger value="all">All</TabsTrigger>
       </TabsList></Tabs>
       
-      {shown.map((t) => {
+      {pagination.pageRows.map((t) => {
         const c = contacts.find((x) => x.id === t.contact_id);
         const overdue = t.status === "pending" && new Date(t.due_at) < new Date();
         return (
@@ -245,6 +248,7 @@ function ActionTasks() {
           </CardContent></Card>
         );
       })}
+      <ListPagination {...pagination} />
       {shown.length === 0 && <p className="text-sm text-muted-foreground">Nothing here.</p>}
     </div>
   );

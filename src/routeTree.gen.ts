@@ -36,6 +36,7 @@ import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './routes/_authenticated/campaign-details.$campaignId'
 import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authenticated/contacts.index'
 import { Route as AuthenticatedContactsIdRouteImport } from './routes/_authenticated/contacts.$id'
 import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/return'
@@ -185,6 +186,12 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedCampaignDetailsCampaignIdRoute =
+  AuthenticatedCampaignDetailsCampaignIdRouteImport.update({
+    id: '/campaign-details/$campaignId',
+    path: '/campaign-details/$campaignId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedContactsIndexRoute =
   AuthenticatedContactsIndexRouteImport.update({
     id: '/contacts/',
@@ -257,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/team': typeof AuthenticatedTeamRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
@@ -293,6 +301,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
@@ -331,6 +340,7 @@ export interface FileRoutesById {
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/_authenticated/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/_authenticated/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
@@ -369,6 +379,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/whatsapp'
     | '/invite/$token'
+    | '/campaign-details/$campaignId'
     | '/contacts/$id'
     | '/contacts/'
     | '/api/oauth/mail/return'
@@ -405,6 +416,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/whatsapp'
     | '/invite/$token'
+    | '/campaign-details/$campaignId'
     | '/contacts/$id'
     | '/contacts'
     | '/api/oauth/mail/return'
@@ -442,6 +454,7 @@ export interface FileRouteTypes {
     | '/_authenticated/team'
     | '/_authenticated/whatsapp'
     | '/invite/$token'
+    | '/_authenticated/campaign-details/$campaignId'
     | '/_authenticated/contacts/$id'
     | '/_authenticated/contacts/'
     | '/api/oauth/mail/return'
@@ -656,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/campaign-details/$campaignId': {
+      id: '/_authenticated/campaign-details/$campaignId'
+      path: '/campaign-details/$campaignId'
+      fullPath: '/campaign-details/$campaignId'
+      preLoaderRoute: typeof AuthenticatedCampaignDetailsCampaignIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/contacts/': {
       id: '/_authenticated/contacts/'
       path: '/contacts'
@@ -739,6 +759,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
+  AuthenticatedCampaignDetailsCampaignIdRoute: typeof AuthenticatedCampaignDetailsCampaignIdRoute
   AuthenticatedContactsIdRoute: typeof AuthenticatedContactsIdRoute
   AuthenticatedContactsIndexRoute: typeof AuthenticatedContactsIndexRoute
 }
@@ -767,6 +788,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
   AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
+  AuthenticatedCampaignDetailsCampaignIdRoute:
+    AuthenticatedCampaignDetailsCampaignIdRoute,
   AuthenticatedContactsIdRoute: AuthenticatedContactsIdRoute,
   AuthenticatedContactsIndexRoute: AuthenticatedContactsIndexRoute,
 }

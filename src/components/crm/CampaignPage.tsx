@@ -6,6 +6,8 @@ import { Send, Users, Palette } from "lucide-react";
 import { EmailBuilder } from "./EmailBuilder";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { usePagination } from "@/hooks/usePagination";
+import { ListPagination } from "./ListPagination";
 import { EntityPage } from "./EntityPage";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +26,7 @@ function Recipients({ campaignId, onClose }: { campaignId: string | null; onClos
       return (await supabase.from("campaign_recipients").select("*").eq("campaign_id", campaignId).order("created_at").limit(1000)).data ?? [];
     },
   });
+  const pagination = usePagination(data, campaignId ?? "");
   return (
     <Dialog open={!!campaignId} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
@@ -32,7 +35,7 @@ function Recipients({ campaignId, onClose }: { campaignId: string | null; onClos
           <Table>
             <TableHeader><TableRow><TableHead>To</TableHead><TableHead>Status</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
             <TableBody>
-              {data.map((r) => (
+              {pagination.pageRows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>{r.address}</TableCell>
                   <TableCell><Badge variant={r.status === "failed" ? "destructive" : "secondary"}>{r.status}</Badge></TableCell>
@@ -42,6 +45,7 @@ function Recipients({ campaignId, onClose }: { campaignId: string | null; onClos
             </TableBody>
           </Table>
         )}
+        <ListPagination {...pagination} />
       </DialogContent>
     </Dialog>
   );

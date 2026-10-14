@@ -17,6 +17,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useRows } from "@/lib/crm-data";
 import { addFoundCompanies, addFoundLeads, runLeadFinder } from "@/lib/lead-finder.functions";
 import { useWorkspace } from '@/lib/workspace';
+import { usePagination } from "@/hooks/usePagination";
+import { ListPagination } from "@/components/crm/ListPagination";
 import { SalesNavSearch } from "@/components/crm/SalesNavSearch";
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
@@ -72,6 +74,7 @@ function Results({ search }: { search: Search }) {
   const [running, setRunning] = useState(false);
   const { data: results = [] } = useQuery({ queryKey: ["lead_finder_results", search.id], queryFn: async () => (await supabase.from("lead_finder_results").select("*").eq("search_id", search.id).order("fit_score", { ascending: false })).data ?? [] });
   const shown = results.filter((r) => r.kind === kind && r.fit_score >= minScore);
+  const pagination = usePagination(shown, JSON.stringify([kind, minScore, search.id]));
   const plan = search.plan as { summary?: string; ideal_company?: string; company_queries?: string[]; people_queries?: { keywords: string; title: string }[] } | null;
 
   const find = async () => {
@@ -118,7 +121,7 @@ function Results({ search }: { search: Search }) {
           </div>}
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
-          {shown.map((r) => (
+          {pagination.pageRows.map((r) => (
             <Card key={r.id}><CardContent className="flex gap-3 p-4">
               <Checkbox className="mt-1" checked={sel.has(r.id)} disabled={!!r.added_contact_id} onCheckedChange={(c) => setSel((s) => { const n = new Set(s); if (c) n.add(r.id); else n.delete(r.id); return n; })} aria-label={`Select ${r.name}`} />
               {r.picture ? <img src={r.picture} alt="" className="size-10 rounded-full object-cover" /> : <div className="grid size-10 place-items-center rounded-full bg-muted text-sm font-semibold">{r.name[0]}</div>}
@@ -136,6 +139,7 @@ function Results({ search }: { search: Search }) {
             </CardContent></Card>
           ))}
         </div>
+        <ListPagination {...pagination} />
         {shown.length === 0 && <p className="text-sm text-muted-foreground">No matches at this fit level. Lower the filter.</p>}
       </>}
     </div>
