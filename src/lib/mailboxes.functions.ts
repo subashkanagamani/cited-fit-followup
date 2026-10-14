@@ -141,8 +141,8 @@ export const enrollInSequence = createServerFn({ method: "POST" })
     if (!steps.length) throw new Error("Add at least one step before enrolling");
     let ids = data.contactIds ?? [];
     if (data.listId) {
-      const { data: m } = await db.from("contact_list_members").select("contact_id").eq("list_id", data.listId).limit(5000);
-      ids = [...ids, ...(m ?? []).map((r) => r.contact_id as string)];
+      const { data: l } = await db.from("contact_lists").select("contact_ids").eq("id", data.listId).eq("workspace_id", w).maybeSingle();
+      ids = [...ids, ...((l?.contact_ids as string[] | null) ?? [])];
     }
     ids = [...new Set(ids)];
     const { data: contacts } = await db.from("contacts").select("id, email, do_not_contact").eq("workspace_id", w).in("id", ids.slice(0, 5000));
