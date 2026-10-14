@@ -38,7 +38,7 @@ export const getIntegrationStatus = createServerFn({ method: "GET" })
     const ws = await currentWorkspace(context as Ctx);
     const db = await admin();
     const { data } = await db.from("integrations").select("provider, config, updated_at").eq("workspace_id", ws);
-    const base = origin();
+    const base = await origin();
     const byProvider = Object.fromEntries((data ?? []).map((r) => [r.provider, { config: r.config as Record<string, string>, updated_at: r.updated_at }]));
     return {
       resend: byProvider["resend"] ?? null,
@@ -231,7 +231,7 @@ export const linkedinStart = createServerFn({ method: "POST" })
     const li = await p.loadIntegration("linkedin", ws);
     if (!li) throw new Error("An owner or admin needs to add the LinkedIn app details in Settings → Connections first.");
     const state = randomToken(24);
-    const redirect = `${origin()}/api/public/linkedin/callback`;
+    const redirect = `${await origin()}/api/public/linkedin/callback`;
     const db = await admin();
     await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: redirect });
     const url = new URL("https://www.linkedin.com/oauth/v2/authorization");
@@ -288,7 +288,7 @@ export const publishLinkedinPost = createServerFn({ method: "POST" })
 // ---------------- LinkedIn automation (Unipile) ----------------
 function publicOrigin() {
   // Preview hosts sit behind a login; Unipile must reach a public URL.
-  return origin().replace(/https:\/\/id-preview--([0-9a-f-]+)\.lovable\.app/, "https://project--$1-dev.lovable.app");
+  return (await origin()).replace(/https:\/\/id-preview--([0-9a-f-]+)\.lovable\.app/, "https://project--$1-dev.lovable.app");
 }
 
 export const unipileConnectStart = createServerFn({ method: "POST" })
@@ -301,7 +301,7 @@ export const unipileConnectStart = createServerFn({ method: "POST" })
     const state = randomToken(24);
     const db = await admin();
     await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: "unipile" });
-    const back = origin();
+    const back = await origin();
     const res = await up.call("/hosted/accounts/link", {
       method: "POST",
       body: JSON.stringify({
