@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -16,12 +15,6 @@ async function ws(ctx: Ctx) {
 }
 async function isMgr(ctx: Ctx) {
   return !!(await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId })).data;
-}
-function origin() {
-  const req = getRequest();
-  const url = new URL(req.url);
-  const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-  return `${proto}://${req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? url.host}`;
 }
 type Prov = "GOOGLE" | "OUTLOOK";
 
