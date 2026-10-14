@@ -73,4 +73,6 @@
 
 ## Email: marketing + sales sequences
 - [x] Email accounts page (Google/Microsoft/IMAP) and HubSpot-style sales sequences
+- [x] Mailboxes connect directly (no LinkedIn provider): app-password SMTP live
+- [ ] Google/Microsoft buttons: need user to create sign-in apps (setup card declined)
 - [ ] Live test: connect a mailbox and enroll one lead (needs user)

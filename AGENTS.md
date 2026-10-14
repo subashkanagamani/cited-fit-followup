@@ -43,4 +43,4 @@
 - Normalize contact identity for duplicate review; formatting must not hide matches.
 - New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
 - AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.
-- Sales sequences send 1:1 from teammate mailboxes (LinkedIn's hosted sign-in) in the runner cron with per-mailbox caps, stopping on reply; marketing email uses the sender domain.
+- Sales sequences send 1:1 from directly connected mailboxes (Google/Microsoft per-user sign-in, or encrypted SMTP) in the runner cron with per-mailbox caps; never via the LinkedIn provider.
