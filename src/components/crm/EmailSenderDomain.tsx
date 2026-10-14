@@ -125,7 +125,7 @@ export function EmailSenderDomain() {
                   <p className="text-sm text-muted-foreground">
                     Once the records are saved at your provider, come back and click Verify. DNS changes usually show up within a few minutes but can take up to 72 hours — if verification fails, wait a little and try again.
                   </p>
-                  {canEdit && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => act("verify", () => verify(), undefined)}><RefreshCw className={`size-4 ${busy === "verify" ? "animate-spin" : ""}`} />Verify DNS records</Button>}
+                  {canEdit && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => act("verify", async () => { const r = await verify(); const done = r.records.filter((x) => x.status === "verified").length; if (r.status === "verified") toast.success("Domain verified — you can now choose your sender address"); else toast.info(`${done} of ${r.records.length} records verified so far. DNS can take a while — try again in a few minutes.`); }, undefined)}><RefreshCw className={`size-4 ${busy === "verify" ? "animate-spin" : ""}`} />Verify DNS records</Button>}
                 </>
               )}
               {verified && canEdit && <Button variant="outline" size="sm" disabled={!!busy} onClick={() => act("verify", () => verify(), undefined)}><RefreshCw className={`size-4 ${busy === "verify" ? "animate-spin" : ""}`} />Re-check</Button>}
