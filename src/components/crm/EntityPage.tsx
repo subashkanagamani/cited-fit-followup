@@ -39,9 +39,10 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
   }
 }
 
-export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra }: {
+export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate }: {
   table: TableName; description?: string; rowActions?: (r: Row) => ReactNode; onRowClick?: (r: Row) => void;
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
+  onCreate?: () => void;
 }) {
   const cfg = ENTITIES[table];
   const nameKey = cfg.fields[0]?.key ?? 'name';
@@ -110,7 +111,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
           </>
         )}
         <Button variant="outline" onClick={() => download(`${table}.csv`, toCsv(rows, cfg.fields.map((f) => f.key)))}><Download className="size-4" />Export</Button>
-        <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus className="size-4" />New {cfg.singular}</Button>
+        <Button onClick={() => { if (onCreate) { onCreate(); return; } setEditing(null); setOpen(true); }}><Plus className="size-4" />{onCreate ? "Create campaign" : `New ${cfg.singular}`}</Button>
       </PageHeader>
 
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
