@@ -24,6 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from '@/lib/workspace';
 
 import { SequenceFlow } from "@/components/crm/SequenceFlow";
+import { usePagination } from "@/hooks/usePagination";
+import { ListPagination } from "./ListPagination";
 import { CampaignStatusBar } from "@/components/crm/CampaignStatusBar";
 import { campaignLeadStatusCounts, type LeadStatusCounts } from "@/lib/campaign-status";
 import { reachableSequenceSteps, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
@@ -108,6 +110,7 @@ export function LinkedinCampaigns() {
   }, [campaigns, enrollments, tasks]);
 
   const shown = campaigns.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) && (!activeOnly || c.status === "sent"));
+  const pagination = usePagination(shown, JSON.stringify([q, activeOnly]));
   const refresh = () => qc.invalidateQueries();
 
   const toggle = async (c: any, on: boolean) => {
@@ -146,7 +149,7 @@ export function LinkedinCampaigns() {
         <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-44">Status</span>
       </div>
       {!shown.length && <div className="flex flex-col items-center justify-center gap-4 border-b py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-accent text-primary"><GitBranch className="size-7" /></span><p className="text-sm font-semibold">{q || activeOnly ? "No matching campaigns" : "No campaigns yet"}</p><Button variant="outline" onClick={() => setEditing(null)}><Plus />New campaign</Button></div>}
-      {shown.map((c) => {
+      {pagination.pageRows.map((c) => {
         const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, statuses: { finished: 0, waiting: 0, continuing: 0, queued: 0 } };
         const contacted = s.contacted.size;
         return (
@@ -169,6 +172,7 @@ export function LinkedinCampaigns() {
           </div>
         );
       })}
+      <ListPagination {...pagination} />
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
     </div>
   );
@@ -392,6 +396,7 @@ export function CampaignAudience({ campaign, enrollments, tasks }: { campaign: a
   const [busy, setBusy] = useState(false);
   const leads = enrollments.map((enrollment) => ({ ...enrollment, contact: contacts.find((contact) => contact.id === enrollment.contact_id), steps: tasks.filter((task) => task.contact_id === enrollment.contact_id) }));
   const shown = leads.filter((lead) => (filter === "all" || lead.status === filter) && `${lead.contact?.first_name ?? ""} ${lead.contact?.last_name ?? ""}`.toLowerCase().includes(query.toLowerCase()));
+  const pagination = usePagination(shown, JSON.stringify([query, filter, campaign.id]));
   const changeLead = async (lead: any, status: string) => {
     setBusy(true);
     try {
@@ -411,7 +416,8 @@ export function CampaignAudience({ campaign, enrollments, tasks }: { campaign: a
     <div className="flex justify-end"><Button variant="outline" size="sm" onClick={exportResults}><Download />Export audience</Button></div>
     <div className="flex flex-wrap gap-3"><Select value={addList} onValueChange={setAddList}><SelectTrigger className="w-64"><SelectValue placeholder="Select list to enroll"/></SelectTrigger><SelectContent>{lists.map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select><Button disabled={busy||!addList} onClick={async()=>{const list=lists.find(l=>l.id===addList);if(!list)return;setBusy(true);try{const result=await enroll({data:{campaignId:campaign.id,contactIds:list.contact_ids.slice(0,200),senderId:campaign.sender_account_id,reenroll:false}});toast.success(`Added ${result.added} eligible leads`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Plus/>Add leads</Button></div>
     <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search campaign leads" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
-    <div className="divide-y">{shown.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
+    <div className="divide-y">{pagination.pageRows.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
+    <ListPagination {...pagination} />
   </div>;
 }
 
