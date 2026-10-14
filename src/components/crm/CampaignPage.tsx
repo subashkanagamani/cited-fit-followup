@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Send, Users } from "lucide-react";
+import { Send, Users, Palette } from "lucide-react";
+import { EmailBuilder } from "./EmailBuilder";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { EntityPage } from "./EntityPage";
@@ -52,6 +53,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
   const connected = channel === "email" ? !!integ?.resend?.config?.["from_email"] : !!integ?.whatsapp;
   const [progress, setProgress] = useState<{ id: string; done: number; total: number } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [designing, setDesigning] = useState<Row | null>(null);
 
   const run = async (c: Row) => {
     setProgress({ id: c.id, done: 0, total: 0 });
@@ -92,6 +94,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
         description={description}
         rowActions={(r) => (
           <>
+            {channel === "email" && r.status !== "sent" && <Button size="sm" variant="ghost" onClick={() => setDesigning(r)}><Palette className="size-3.5" />Design</Button>}
             <Button size="sm" variant="ghost" onClick={() => setViewing(r.id)}><Users className="size-3.5" />Recipients</Button>
             {r.status !== "sent" && (
               <Button size="sm" variant="outline" onClick={() => run(r)} disabled={!connected || !!progress}>
@@ -101,6 +104,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
           </>
         )}
       />
+      {channel === "email" && <EmailBuilder table="email_campaigns" row={designing} onClose={() => setDesigning(null)} />}
       <Recipients campaignId={viewing} onClose={() => setViewing(null)} />
     </div>
   );

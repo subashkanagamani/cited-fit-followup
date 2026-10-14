@@ -166,7 +166,7 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
     fields: [
       { key: "name", label: "Template name", type: "text", required: true, list: true },
       { key: "subject", label: "Subject", type: "text", list: true },
-      { key: "body", label: "Body", type: "textarea", help: "Use {{first_name}} to personalise." },
+      { key: "body", label: "Body", type: "textarea", help: "Simple email text. Use {{first_name}} to personalise, or click Design for the drag-and-drop builder." },
     ],
   },
   email_campaigns: {
@@ -183,7 +183,7 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
       { key: "failed", label: "Failed", type: "number", default: 0, list: true, readOnly: true },
       { key: "opens", label: "Opens", type: "number", default: 0, list: true, readOnly: true },
       { key: "clicks", label: "Clicks", type: "number", default: 0, list: true, readOnly: true },
-      { key: "body", label: "Body", type: "textarea", help: "Use {{first_name}} to personalise." },
+      { key: "body", label: "Body", type: "textarea", help: "Simple email text. Use {{first_name}} to personalise, or click Design for the drag-and-drop builder." },
     ],
   },
   whatsapp_campaigns: {
