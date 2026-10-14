@@ -88,7 +88,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     const contactIds = [...new Set((candidates ?? []).map((c) => c.contact_id).filter(Boolean))] as string[];
     const blocked = new Map<string, number>();
     for (let i = 0; i < contactIds.length; i += 200) {
-      const { data: open, error: openError } = await db.from("linkedin_tasks").select("campaign_id,contact_id,step_order").in("contact_id", contactIds.slice(i, i + 200)).not("status", "in", "(done,skipped)");
+      const { data: open, error: openError } = await db.from("linkedin_tasks").select("campaign_id,contact_id,step_order").in("contact_id", contactIds.slice(i, i + 200)).not("status", "in", "(done,skipped,not_taken)");
       if (openError) throw new Error(openError.message);
       for (const o of open ?? []) { const k = `${o.campaign_id}:${o.contact_id}`; blocked.set(k, Math.min(blocked.get(k) ?? Infinity, o.step_order)); }
     }
@@ -108,8 +108,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (!camp || camp.status !== "sent") continue;
         const matched = conditionMatches(c.condition, !!e.connected_at, !!e.replied_at);
         const target = branchTarget(matched, c.step_order, (camp.steps as unknown[]).length, full?.branch_true, full?.branch_false);
-        if (target > c.step_order + 1) await db.from("linkedin_tasks").update({ status: "skipped", done_at: nowIso, error: "Branch not selected" }).eq("campaign_id", c.campaign_id).eq("contact_id", c.contact_id!).gt("step_order", c.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
-        await db.from("linkedin_tasks").update(matched ? { status: "done", done_at: nowIso, error: null } : { status: "skipped", done_at: nowIso, error: "Condition not met" }).eq("id", c.id);
+        if (target > c.step_order + 1) await db.from("linkedin_tasks").update({ status: "not_taken", done_at: nowIso, error: "Not on this lead's path" }).eq("campaign_id", c.campaign_id).eq("contact_id", c.contact_id!).gt("step_order", c.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+        await db.from("linkedin_tasks").update(matched ? { status: "done", done_at: nowIso, error: null } : { status: "done", done_at: nowIso, error: "Moved to the No path" }).eq("id", c.id);
         c.action = "__resolved";
       }
     }
@@ -170,7 +170,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (["stopped", "paused"].includes(enr.status)) continue;
         if (enr.replied_at && camp.stop_on_reply) { await skip("Contact replied — sequence stopped"); continue; }
         const { data: earlier } = await db.from("linkedin_tasks").select("status,done_at,step_order").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").lt("step_order", t.step_order).order("step_order", { ascending: false });
-        if ((earlier ?? []).some((p) => !["done", "skipped"].includes(p.status))) continue;
+        if ((earlier ?? []).some((p) => !["done", "skipped", "not_taken"].includes(p.status))) continue;
         const previous = earlier?.[0];
         if (previous?.done_at) {
           const anchor = t.action === "send_message" && enr.connected_at ? Math.max(new Date(previous.done_at).getTime(), new Date(enr.connected_at).getTime()) : new Date(previous.done_at).getTime();
@@ -183,15 +183,30 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (t.action === "view_profile" && t.condition !== "always" && (enr.connected_at || enr.replied_at)) {
           const matched = conditionMatches(t.condition, !!enr.connected_at, !!enr.replied_at);
           const target = branchTarget(matched, t.step_order, camp.steps.length, t.branch_true, t.branch_false);
-          if (target > t.step_order + 1) await db.from("linkedin_tasks").update({ status: "skipped", done_at: now.toISOString(), error: "Branch not selected" }).eq("campaign_id", camp.id).eq("contact_id", t.contact_id ?? "").gt("step_order", t.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
-          if (matched) await update({ status: "done", done_at: now.toISOString(), error: null }); else await skip("Condition not met");
+          if (target > t.step_order + 1) await db.from("linkedin_tasks").update({ status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path" }).eq("campaign_id", camp.id).eq("contact_id", t.contact_id ?? "").gt("step_order", t.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+          await update({ status: "done", done_at: now.toISOString(), error: matched ? null : "Moved to the No path" });
+          continue;
+        }
+        // Not accepted/replied yet: wait on this check for the No-path days, then take the No path.
+        if (t.action === "view_profile" && t.condition !== "always") {
+          let waitDays = 0;
+          try { const def = JSON.parse(String((camp.steps as string[])[t.step_order - 1] ?? "{}")) as { noDelay?: number }; waitDays = Math.max(0, Number(def.noDelay) || 0); } catch { /* legacy step */ }
+          const start = previous?.done_at ? new Date(previous.done_at).getTime() + t.delay_days * DAY : now.getTime();
+          const deadline = start + waitDays * DAY;
+          if (waitDays > 0 && now.getTime() < deadline) {
+            await update({ due_at: new Date(Math.min(deadline, now.getTime() + 6 * 3600000)).toISOString(), error: `Waiting for acceptance until ${new Date(deadline).toISOString().slice(0, 10)}` });
+            continue;
+          }
+          const target = branchTarget(false, t.step_order, camp.steps.length, t.branch_true, t.branch_false);
+          if (target > t.step_order + 1) await db.from("linkedin_tasks").update({ status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path" }).eq("campaign_id", camp.id).eq("contact_id", t.contact_id ?? "").gt("step_order", t.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+          await update({ status: "done", done_at: now.toISOString(), error: waitDays ? `Not accepted within ${waitDays} days — moved to the No path` : "Moved to the No path" });
           continue;
         }
         if(t.action==='send_email'||t.action==='send_whatsapp'){
           const {data:contact}=await db.from('contacts').select('*').eq('id',t.contact_id??'').maybeSingle();if(!contact){await skip('Contact missing');continue;}
           const matched=conditionMatches(t.condition,!!enr.connected_at,!!enr.replied_at);const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
-          if(target>t.step_order+1)await db.from('linkedin_tasks').update({status:'skipped',done_at:now.toISOString(),error:'Branch not selected'}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
-          if(!matched){await skip('Condition not met');continue;}
+          if(target>t.step_order+1)await db.from('linkedin_tasks').update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
+          if(!matched){await update({status:'done',done_at:now.toISOString(),error:'Moved to the No path'});continue;}
           const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
           const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id);
           await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
@@ -270,8 +285,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         }
         const matched=conditionMatches(t.condition,connected,!!enr.replied_at);
         const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
-        const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status:"skipped",done_at:now.toISOString(),error:"Branch not selected"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
-        if (!matched) { await releaseReservation("Condition not met"); await skip("Condition not met");await applyBranch(); continue; }
+        const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
+        if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
         const text = personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
         const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;};
         if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
