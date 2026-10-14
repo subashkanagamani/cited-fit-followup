@@ -165,14 +165,14 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
     const values = mode === "builder" ? { subject, design: design as never, body: html } : { subject, design: null, body: plain };
     const { error } = await supabase.from(table).update(values).eq("id", row.id);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success(mode === "builder" ? "Design saved" : "Email saved");
     qc.invalidateQueries();
     onClose();
   };
   const saveAsTemplate = async () => {
     const { error } = await supabase.from("email_templates").insert({ name: `${row?.name ?? "Design"} (template)`, subject, design: design as never, body: html } as never);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("Saved to your templates"); qc.invalidateQueries();
   };
   const tagBar = (onPick: (t: string) => void) => <div className="flex flex-wrap gap-1">{TAGS.map((t) => <Button key={t} type="button" size="sm" variant="outline" className="h-6 px-2 text-xs" onClick={() => onPick(`{{${t}}}`)}>{`{{${t}}}`}</Button>)}</div>;
