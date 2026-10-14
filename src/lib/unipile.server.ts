@@ -225,6 +225,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           reuseView = age !== null && !!contact.linkedin_provider_id;
           inviteFetch = age !== null && !contact.linkedin_provider_id;
         }
+        // Messages to known, accepted connections go straight out — no extra profile visit that would use up the spacing slot.
+        if (t.action === "send_message" && contact.linkedin_provider_id && (enr.connected_at || contact.linkedin_status === "connected" || contact.linkedin_status === "replied")) reuseView = true;
         if (!reuseView && !inviteFetch && (views ?? 0) >= acct.daily_views) continue;
         const releaseReservation = async (reason: string) => { if (eventId) { await db.from("outreach_action_events").update({ status: "failed", error: reason }).eq("id", eventId); eventId = null; } };
         let profile: Record<string, unknown>;
@@ -254,7 +256,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           }
         }
         const providerId = String(profile["provider_id"] ?? "");
-        const connected = reuseView ? contact.linkedin_status === "connected" : isConnectedProfile(profile);
+        const connected = reuseView ? (!!enr.connected_at || contact.linkedin_status === "connected" || contact.linkedin_status === "replied") : isConnectedProfile(profile);
         const setLi = async (linkedin_status?: string) => {
           const { error } = await db.from("contacts").update({ linkedin_provider_id: providerId || null, linkedin_public_id: String(profile["public_identifier"] ?? slug), ...(linkedin_status ? { linkedin_status } : {}) }).eq("id", contact.id);
           if (error) throw new Error(error.message);
