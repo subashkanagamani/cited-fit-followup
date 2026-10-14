@@ -48,3 +48,4 @@
 
 - New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
 - AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.
+- Sales sequences send 1:1 from teammate mailboxes connected via the same hosted sign-in as LinkedIn, run inside the existing runner cron with per-mailbox caps/gaps, and stop on reply; marketing email stays on the platform sender domain.
