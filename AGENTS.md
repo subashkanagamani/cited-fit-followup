@@ -11,7 +11,7 @@
 
 ## CRM architecture
 - Semantic tokens and shared UI; accents never change behavior.
-- Preserve layout/query cache, preload navigation on intent, deduplicate session reads and update auth events immediately.
+- Preserve layout/cache, intent preloading, deduplicated sessions and immediate auth events.
 - Overlays fit the viewport and scroll internally; campaign actions stay outside scrolling editors.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
 - Sign-ups create separate workspaces or join through owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
@@ -28,7 +28,7 @@
 - Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
 - Sequence editing uses React Flow/Dagre, Add/End endpoints and delay junctions; forward-only acceptance checks fold into invitation blocks for runner-compatible branches.
 - Invitation notes use a modal draft saved only on Save, so dismissing keeps the saved note.
-- All content-bearing sequence actions open a draft message modal on insertion and card click; message editing is independent of launched topology locks, and nested editors sit above campaign overlays to remain clickable.
+- Content-bearing actions open draft modals on insertion/click; editing ignores launched topology locks; nested editors sit above campaign overlays.
 - Delay Apply stays editable after launch; the sequence RPC syncs pending tasks.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
 - Lead finder plans LinkedIn searches and scores results for review; only teammate selection adds CRM contacts.
@@ -44,3 +44,4 @@
 - New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
 - AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.
 - Sales sequences send 1:1 from directly connected mailboxes (Google/Microsoft sign-in or encrypted SMTP) in the runner cron with per-mailbox caps, not the LinkedIn provider.
+- Campaign progress uses shared client-side lead classification/status bars; count leads once, not actions.
