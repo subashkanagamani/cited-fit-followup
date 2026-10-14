@@ -1,0 +1,87 @@
+// Direct mailbox sending (server only): Google, Microsoft and any SMTP provider.
+import { open } from "./secure-box.server";
+import { buildMime, smtpSend, type SmtpConfig } from "./smtp.server";
+
+export const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
+export const GOOGLE_SCOPES = [
+  "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/userinfo.profile",
+  "https://www.googleapis.com/auth/gmail.send",
+  "https://www.googleapis.com/auth/gmail.readonly",
+];
+export const MICROSOFT_SCOPES = ["openid", "profile", "email", "offline_access", "User.Read", "Mail.Send", "Mail.Read"];
+export const CONNECTOR: Record<"GOOGLE" | "OUTLOOK", { id: string; env: string; scopes: string[] }> = {
+  GOOGLE: { id: "google_mail", env: "GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY", scopes: GOOGLE_SCOPES },
+  OUTLOOK: { id: "microsoft_outlook", env: "MICROSOFT_OUTLOOK_APP_USER_CONNECTOR_CLIENT_API_KEY", scopes: MICROSOFT_SCOPES },
+};
+
+export type MailboxRow = { provider: string; email: string; name: string; secret_ciphertext: string | null };
+type Secret = { kind: "oauth"; key: string } | ({ kind: "smtp" } & SmtpConfig);
+
+export class ReconnectNeeded extends Error {}
+
+async function secretOf(mb: MailboxRow) {
+  if (!mb.secret_ciphertext) throw new ReconnectNeeded("This email account needs to be reconnected");
+  return open<Secret>(mb.secret_ciphertext);
+}
+
+async function gw(mb: MailboxRow, key: string, path: string, init?: RequestInit) {
+  const { callAsAppUser, appUserReconnectRequired } = await import("@/integrations/lovable/appUserConnector");
+  const c = CONNECTOR[mb.provider as "GOOGLE" | "OUTLOOK"];
+  const res = await callAsAppUser({ gatewayBaseUrl: GATEWAY_BASE_URL, connectionAPIKey: key, connectorId: c.id, path, ...(init ? { init } : {}), requiredScopes: c.scopes });
+  if (await appUserReconnectRequired(res)) throw new ReconnectNeeded("Your email access needs to be renewed — reconnect this account");
+  if (!res.ok) { const t = await res.text(); console.error(`Mail provider error [${res.status}]: ${t}`); throw new Error(`Email provider error [${res.status}]: ${t.slice(0, 250)}`); }
+  return res;
+}
+
+const b64url = (s: string) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/** Returns a reference used to thread the next email. */
+export async function sendFromMailbox(mb: MailboxRow, to: { email: string; name: string }, subject: string, html: string, thread?: string | null): Promise<string> {
+  const s = await secretOf(mb);
+  const domain = mb.email.split("@")[1] || "mail.local";
+  const messageId = `<${crypto.randomUUID()}@${domain}>`;
+  const prev = thread ? (JSON.parse(thread) as { mid?: string; tid?: string }) : null;
+  if (s.kind === "smtp") {
+    const mime = buildMime({ from: mb.email, fromName: mb.name, to: to.email, subject, html, messageId, inReplyTo: prev?.mid ?? null });
+    await smtpSend(s, mb.email, to.email, mime);
+    return JSON.stringify({ mid: messageId });
+  }
+  if (mb.provider === "GOOGLE") {
+    const mime = buildMime({ from: mb.email, fromName: mb.name, to: to.email, subject, html, messageId, inReplyTo: prev?.mid ?? null });
+    const res = await gw(mb, s.key, "/gmail/v1/users/me/messages/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ raw: b64url(mime), ...(prev?.tid ? { threadId: prev.tid } : {}) }) });
+    const j = (await res.json()) as { threadId?: string };
+    return JSON.stringify({ mid: prev?.mid ?? messageId, tid: j.threadId ?? prev?.tid });
+  }
+  // Microsoft: draft then send, so the conversation stays linked.
+  const res = await gw(mb, s.key, "/me/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, body: { contentType: "HTML", content: html }, toRecipients: [{ emailAddress: { address: to.email, name: to.name || to.email } }] }) });
+  const draft = (await res.json()) as { id: string; conversationId?: string };
+  await gw(mb, s.key, `/me/messages/${encodeURIComponent(draft.id)}/send`, { method: "POST" });
+  return JSON.stringify({ tid: draft.conversationId });
+}
+
+/** True when the contact has emailed this mailbox since `since`. SMTP accounts can't check (use "Mark replied"). */
+export async function contactReplied(mb: MailboxRow, email: string, since: string) {
+  const s = await secretOf(mb).catch(() => null);
+  if (!s || s.kind === "smtp") return false;
+  try {
+    if (mb.provider === "GOOGLE") {
+      const q = encodeURIComponent(`from:${email} after:${Math.floor(new Date(since).getTime() / 1000)}`);
+      const j = (await (await gw(mb, s.key, `/gmail/v1/users/me/messages?maxResults=1&q=${q}`)).json()) as { resultSizeEstimate?: number; messages?: unknown[] };
+      return !!j.messages?.length;
+    }
+    const f = encodeURIComponent(`from/emailAddress/address eq '${email.replace(/'/g, "''")}' and receivedDateTime ge ${new Date(since).toISOString()}`);
+    const j = (await (await gw(mb, s.key, `/me/messages?$top=1&$select=id&$filter=${f}`)).json()) as { value?: unknown[] };
+    return !!j.value?.length;
+  } catch (e) { if (e instanceof ReconnectNeeded) throw e; return false; }
+}
+
+export async function providerProfile(provider: "GOOGLE" | "OUTLOOK", key: string) {
+  const mb = { provider, email: "", name: "", secret_ciphertext: null };
+  if (provider === "GOOGLE") {
+    const j = (await (await gw(mb, key, "/gmail/v1/users/me/profile")).json()) as { emailAddress: string };
+    return { email: j.emailAddress, name: "" };
+  }
+  const j = (await (await gw(mb, key, "/me?$select=mail,userPrincipalName,displayName")).json()) as { mail?: string; userPrincipalName?: string; displayName?: string };
+  return { email: j.mail || j.userPrincipalName || "", name: j.displayName ?? "" };
+}

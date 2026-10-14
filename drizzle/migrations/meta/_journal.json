@@ -85,6 +85,13 @@
       "when": 1791970695948,
       "tag": "0011_email_sequences_mailboxes",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791975609620,
+      "tag": "0012_mailboxes_direct_providers",
+      "breakpoints": true
     }
   ]
 }

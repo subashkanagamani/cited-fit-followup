@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { connectMailboxStart, disconnectMailbox, listMailboxes, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
+import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
 
 export const Route = createFileRoute("/_authenticated/email-accounts")({
   head: () => ({ meta: [{ title: "Email accounts — RevoLogic" }, { name: "description", content: "Connect Gmail, Outlook or any IMAP/SMTP mailbox to send sales sequences from your own inbox." }, { property: "og:title", content: "Email accounts — RevoLogic" }, { property: "og:description", content: "Connect your own mailboxes for 1:1 sales sequences." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -39,17 +39,40 @@ function EmailAccounts() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<Mb | null>(null);
 
-  useEffect(() => {
-    const p = new URLSearchParams(window.location.search);
-    if (p.get("connected")) { toast.success("Email account connected"); qc.invalidateQueries({ queryKey: ["mailboxes"] }); }
-    if (p.get("error")) toast.error("The email account wasn't connected. Please try again.");
-    if (p.size) window.history.replaceState({}, "", "/email-accounts");
-  }, [qc]);
+  const avail = useServerFn(mailProvidersAvailable);
+  const complete = useServerFn(completeMailboxConnect);
+  const { data: available } = useQuery({ queryKey: ["mail-providers"], queryFn: () => avail() });
+  const [smtpOpen, setSmtpOpen] = useState(false);
 
   const connect = async (provider: "GOOGLE" | "OUTLOOK" | "MAIL") => {
+    if (provider === "MAIL") { setAdding(false); setSmtpOpen(true); return; }
+    const connectorId = provider === "GOOGLE" ? "google_mail" : "microsoft_outlook";
+    const popup = window.open("", "mail-oauth", "width=600,height=720");
+    if (!popup) { toast.error("Popup blocked. Allow popups and try again."); return; }
     setBusy(provider);
-    try { window.location.href = (await start({ data: { provider } })).url; }
-    catch (e) { toast.error((e as Error).message); setBusy(null); }
+    try {
+      const { authorizationUrl } = await start({ data: { provider } });
+      const done = new Promise<string | null>((resolve, reject) => {
+        const poll = window.setInterval(() => { if (popup.closed) { cleanup(); reject(new Error("The sign-in window was closed before finishing.")); } }, 500);
+        const onMsg = (ev: MessageEvent) => {
+          const t = ev.data?.type;
+          if (ev.origin !== window.location.origin || ev.source !== popup || ev.data?.connectorId !== connectorId || (t !== "appUserConnectorOAuthComplete" && t !== "appUserConnectorOAuthFailed")) return;
+          cleanup();
+          if (t === "appUserConnectorOAuthComplete") resolve(typeof ev.data?.code === "string" ? ev.data.code : null);
+          else reject(new Error("Sign-in failed. Please try again."));
+        };
+        const cleanup = () => { window.removeEventListener("message", onMsg); window.clearInterval(poll); };
+        window.addEventListener("message", onMsg);
+      });
+      popup.location.href = authorizationUrl;
+      const code = await done;
+      if (!code) throw new Error("Sign-in finished but offline access is off, so the account can't send on its own.");
+      const r = await complete({ data: { code } });
+      toast.success(r.reconnected ? `Reconnected ${r.email}` : `Connected ${r.email}`);
+      setAdding(false);
+      qc.invalidateQueries({ queryKey: ["mailboxes"] });
+    } catch (e) { popup.close(); toast.error((e as Error).message); }
+    finally { setBusy(null); }
   };
 
   return (
@@ -96,16 +119,18 @@ function EmailAccounts() {
           <DialogHeader><DialogTitle>Connect a new email account</DialogTitle><DialogDescription>Pick your email provider. You'll sign in securely — we never see your password.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((p) => (
-              <button key={p.id} disabled={!!busy} onClick={() => connect(p.id)} className="flex flex-col items-center gap-2 rounded-xl border bg-card p-6 text-center transition hover:border-primary disabled:opacity-60">
+              <button key={p.id} disabled={!!busy || (available && !available[p.id])} onClick={() => connect(p.id)} className="flex flex-col items-center gap-2 rounded-xl border bg-card p-6 text-center transition hover:border-primary disabled:opacity-60">
                 <span className="grid size-12 place-items-center rounded-full bg-accent text-primary"><p.icon className="size-6" /></span>
                 <span className="font-semibold">{p.title}</span>
-                <span className="text-xs text-muted-foreground">{busy === p.id ? "Opening…" : p.sub}</span>
+                <span className="text-xs text-muted-foreground">{busy === p.id ? "Waiting for sign-in…" : p.sub}</span>
+                {available && !available[p.id] && <Badge variant="secondary" className="text-[10px]">Coming soon</Badge>}
               </button>
             ))}
           </div>
         </DialogContent>
       </Dialog>
       <MailboxSettings mb={editing} onClose={() => setEditing(null)} />
+      <SmtpDialog open={smtpOpen} onClose={() => setSmtpOpen(false)} />
     </div>
   );
 }
@@ -135,6 +160,49 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
           </div>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={async () => { try { await update({ data: { id: mb.id, ...f } }); toast.success("Saved"); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); } catch (e) { toast.error((e as Error).message); } }}>Save</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const PRESETS = [
+  { id: "gmail", label: "Gmail (app password)", host: "smtp.gmail.com", port: 465, help: "Turn on 2-Step Verification, then create an app password at myaccount.google.com/apppasswords." },
+  { id: "outlook", label: "Outlook / Office 365", host: "smtp.office365.com", port: 587, help: "Use your Microsoft email and password (or an app password if 2-step sign-in is on). Your admin must allow SMTP sending." },
+  { id: "zoho", label: "Zoho Mail", host: "smtp.zoho.com", port: 465, help: "Create an app-specific password in Zoho Accounts → Security." },
+  { id: "yahoo", label: "Yahoo Mail", host: "smtp.mail.yahoo.com", port: 465, help: "Generate an app password in Yahoo Account Security." },
+  { id: "custom", label: "Other provider", host: "", port: 465, help: "Find the SMTP server and port in your email provider's help pages (usually port 465 or 587)." },
+];
+
+function SmtpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const save = useServerFn(connectSmtpMailbox);
+  const [preset, setPreset] = useState(PRESETS[0]!);
+  const [f, setF] = useState({ email: "", name: "", host: PRESETS[0]!.host, port: PRESETS[0]!.port, username: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id)!; setPreset(p); setF({ ...f, host: p.host, port: p.port }); };
+  const submit = async () => {
+    setBusy(true);
+    try { const r = await save({ data: { ...f, username: f.username || f.email } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); setF({ ...f, password: "" }); }
+    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogHeader><DialogTitle>Connect any email provider</DialogTitle><DialogDescription>We sign in to your mail server to check the details, then store them encrypted.</DialogDescription></DialogHeader>
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">{PRESETS.map((p) => <Button key={p.id} size="sm" variant={preset.id === p.id ? "default" : "outline"} onClick={() => pick(p.id)}>{p.label}</Button>)}</div>
+          <p className="rounded-lg bg-accent p-3 text-xs leading-relaxed">{preset.help}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><Label>Email address</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" /></div>
+            <div><Label>Sender name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" /></div>
+            <div><Label>SMTP server</Label><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value.trim() })} placeholder="smtp.example.com" /></div>
+            <div><Label>Port</Label><Input type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></div>
+            <div><Label>Username</Label><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder="Usually your email" /></div>
+            <div><Label>App password</Label><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+          </div>
+          <p className="text-xs text-muted-foreground">Replies aren't detected automatically for these accounts yet — use "Mark replied" on a lead to stop their sequence.</p>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={busy || !f.email || !f.host || !f.password} onClick={submit}>{busy ? "Checking…" : "Connect"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

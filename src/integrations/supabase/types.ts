@@ -1429,11 +1429,13 @@ export type Database = {
           next_send_at: string | null
           paused: boolean
           provider: string
+          secret_ciphertext: string | null
           sent_day: string | null
           sent_today: number
+          settings: Json
           signature: string
           status: string
-          unipile_account_id: string
+          unipile_account_id: string | null
           updated_at: string
           user_id: string
           workspace_id: string
@@ -1449,11 +1451,13 @@ export type Database = {
           next_send_at?: string | null
           paused?: boolean
           provider?: string
+          secret_ciphertext?: string | null
           sent_day?: string | null
           sent_today?: number
+          settings?: Json
           signature?: string
           status?: string
-          unipile_account_id: string
+          unipile_account_id?: string | null
           updated_at?: string
           user_id: string
           workspace_id: string
@@ -1469,11 +1473,13 @@ export type Database = {
           next_send_at?: string | null
           paused?: boolean
           provider?: string
+          secret_ciphertext?: string | null
           sent_day?: string | null
           sent_today?: number
+          settings?: Json
           signature?: string
           status?: string
-          unipile_account_id?: string
+          unipile_account_id?: string | null
           updated_at?: string
           user_id?: string
           workspace_id?: string
