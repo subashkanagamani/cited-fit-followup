@@ -174,7 +174,9 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const previous = earlier?.[0];
         if (previous?.done_at) {
           const anchor = t.action === "send_message" && enr.connected_at ? Math.max(new Date(previous.done_at).getTime(), new Date(enr.connected_at).getTime()) : new Date(previous.done_at).getTime();
-          const due = anchor + t.delay_days * DAY;
+          // Delayed messages become due at the start of their day so they go out first thing in the sending window.
+          const raw = anchor + t.delay_days * DAY;
+          const due = t.action === "send_message" && t.delay_days > 0 ? new Date(new Date(raw).toISOString().slice(0, 10) + "T00:00:00Z").getTime() : raw;
           if (due > now.getTime()) { await update({ due_at: new Date(due).toISOString() }); continue; }
         }
         // Acceptance/reply checks are answered from recorded events without visiting the profile again.
