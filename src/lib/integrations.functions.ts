@@ -202,7 +202,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
       const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
       try {
         const id = data.channel === "email"
-          ? await p.resendSend(integ.secret["api_key"]!, from, r.address, fill(camp.subject, c), fill(camp.body, c).replace(/\n/g, "<br>"))
+          ? await p.resendSend(integ.secret["api_key"]!, from, r.address, fill(camp.subject, c), (/^\s*<(!doctype|html)/i.test(camp.body) ? fill(camp.body, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? v : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")]))) : fill(camp.body, c).replace(/\n/g, "<br>")))
           : await p.waSendTemplate(integ.secret["access_token"]!, integ.config["phone_number_id"]!, r.address, camp.template_name, camp.template_language,
               /\{\{1\}\}/.test(camp.message || "") || camp.message === "" ? [c["first_name"] ?? "there"] : []);
         await db.from("campaign_recipients").update({ status: "sent", provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);

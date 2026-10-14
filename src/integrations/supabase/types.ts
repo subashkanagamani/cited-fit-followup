@@ -538,6 +538,7 @@ export type Database = {
           body: string
           clicks: number
           created_at: string
+          design: Json | null
           failed: number
           from_name: string
           id: string
@@ -558,6 +559,7 @@ export type Database = {
           body?: string
           clicks?: number
           created_at?: string
+          design?: Json | null
           failed?: number
           from_name?: string
           id?: string
@@ -578,6 +580,7 @@ export type Database = {
           body?: string
           clicks?: number
           created_at?: string
+          design?: Json | null
           failed?: number
           from_name?: string
           id?: string
@@ -614,6 +617,7 @@ export type Database = {
         Row: {
           body: string
           created_at: string
+          design: Json | null
           id: string
           name: string
           owner_id: string | null
@@ -624,6 +628,7 @@ export type Database = {
         Insert: {
           body?: string
           created_at?: string
+          design?: Json | null
           id?: string
           name: string
           owner_id?: string | null
@@ -634,6 +639,7 @@ export type Database = {
         Update: {
           body?: string
           created_at?: string
+          design?: Json | null
           id?: string
           name?: string
           owner_id?: string | null
