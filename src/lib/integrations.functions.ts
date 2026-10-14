@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
@@ -23,7 +22,8 @@ async function admin() {
 
 // Stable published address; providers must reach the live app for callbacks.
 
-function origin() {
+async function origin() {
+  const { getRequest } = await import("@tanstack/react-start/server");
   const req = getRequest();
   const url = new URL(req.url);
   const proto = req.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
