@@ -13,8 +13,11 @@ export function CampaignStatusBar({ counts }: { counts: LeadStatusCounts }) {
   const total = statuses.reduce((sum, status) => sum + counts[status.key], 0);
   return <TooltipProvider delayDuration={150}>
     <div role="group" aria-label="Lead status breakdown" className="mt-3">
-      <div className="flex h-1.5 w-full gap-1" aria-hidden="true">
-        {statuses.map(status => counts[status.key] > 0 && <span key={status.key} className={`min-w-1 rounded-full ${status.background}`} style={{ flexGrow: counts[status.key], flexBasis: 0 }} />)}
+      <div className="flex h-1.5 w-full gap-1">
+        {statuses.map(status => counts[status.key] > 0 && <Tooltip key={status.key}>
+          <TooltipTrigger asChild><span aria-label={`${status.label}: ${counts[status.key]} leads`} className={`min-w-1 rounded-full ${status.background}`} style={{ flexGrow: counts[status.key], flexBasis: 0 }} /></TooltipTrigger>
+          <TooltipContent className="max-w-[min(22rem,calc(100vw-2rem))] bg-ink text-ink-foreground p-3 leading-relaxed">{status.description}</TooltipContent>
+        </Tooltip>)}
         {total === 0 && <span className="w-full rounded-full bg-muted" />}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

@@ -1,5 +1,6 @@
 # Campaign status display
-- [ ] Replace action-based progress with reference-style finished, waiting, continuing and queued lead counts; verify classification and tooltips.
+- [x] Replace action-based progress with reference-style finished, waiting, continuing and queued lead counts. Eight classification tests pass; standalone bar/tooltips checked at desktop and narrow widths; build OK.
+- [ ] Verify status counts on a populated signed-in campaign: injected account redirects to unfinished onboarding; no customer setup changed or outreach sent.
 
 # Email creation and branding
 - [x] New email campaigns open EmailBuilder directly with campaign name/audience and unsaved draft; Simple email retained, preview build OK.
