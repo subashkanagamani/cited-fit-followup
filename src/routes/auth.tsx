@@ -1,3 +1,4 @@
+import { AppLogo } from "@/components/crm/AppLogo";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { useSession } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowRight, Workflow, ShieldCheck } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ redirect: z.string().optional() }),
@@ -64,12 +65,12 @@ function AuthPage() {
   return (
     <div className="relative flex min-h-screen flex-col bg-background">
       <header className="flex items-center justify-between border-b bg-card px-6 py-5 sm:px-10">
-        <div className="flex items-center gap-3 font-display text-xl font-semibold"><span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic</div>
+        <div className="flex items-center gap-3 font-display text-xl font-semibold"><AppLogo /></div>
         <span className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex"><ShieldCheck className="size-4 text-success" />Your private workspace</span>
       </header>
       <main className="flex flex-1 items-center justify-center px-5 py-12">
         <div className="w-full max-w-md">
-          <div className="mb-8 text-center"><span className="mb-5 inline-grid size-12 place-items-center rounded-lg border border-primary/15 bg-accent text-primary"><Workflow className="size-6" /></span><h1 className="text-3xl font-semibold">{mode === "in" ? "Welcome back" : "Create your account"}</h1><p className="mt-3 text-sm text-muted-foreground">{mode === "in" ? "Sign in to your RevoLogic workspace." : "Your own workspace. Your next opportunity."}</p></div>
+          <div className="mb-8 text-center"><AppLogo className="mx-auto mb-5" /><h1 className="text-3xl font-semibold">{mode === "in" ? "Welcome back" : "Create your account"}</h1><p className="mt-3 text-sm text-muted-foreground">{mode === "in" ? "Sign in to your RevoLogic workspace." : "Your own workspace. Your next opportunity."}</p></div>
           <div className="rounded-lg border bg-card p-6 shadow-soft sm:p-8">
             <Button variant="outline" className="w-full" onClick={google}><span className="font-display text-base text-primary">G</span>Continue with Google</Button>
             <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>

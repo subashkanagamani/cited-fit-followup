@@ -11,8 +11,8 @@
 
 ## CRM architecture
 - Use semantic tokens and shared UI; accents never change behavior.
-- Navigation retains the shared layout and query cache between pages, preloads on intent, and deduplicates session reads; auth events still update session state immediately.
-- Shared dialogs, sheets, and popovers constrain their size to the available viewport and scroll internally; campaign footers remain outside the scrolling editor so actions stay reachable.
+- Preserve layout/query cache, preload navigation on intent, deduplicate session reads and update auth events immediately.
+- Overlays fit the viewport and scroll internally; campaign actions remain outside scrolling editors.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
 - Every sign-up gets its own workspace (or joins via an owner's invite token); every customer table carries workspace_id enforced by a restrictive RLS policy plus the workspace_guard trigger, so tenants can never see or link each other's records, even through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
@@ -44,4 +44,7 @@
 
 - Navigation reuses existing workflow screens; Campaigns expands to channel/automation routes and reporting routes reuse OutreachReports to avoid duplicated logic.
 
-- Use shared contact identity normalization for duplicate review; formatting must not hide matches.
+- Normalize contact identity for duplicate review; formatting must not hide matches.
+
+- New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
+- AppLogo shares the uploaded asset across branding screens; the same source supplies the local favicon.

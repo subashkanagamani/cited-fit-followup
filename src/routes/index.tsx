@@ -1,5 +1,6 @@
+import { AppLogo } from "@/components/crm/AppLogo";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Bot, Handshake, Mail, MessageCircle, Users, Upload, Workflow, ArrowRight } from "lucide-react";
+import { Bot, Handshake, Mail, MessageCircle, Users, Upload, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/workspace.jpg";
 
@@ -34,7 +35,7 @@ function Landing() {
         <div className="relative mx-auto max-w-6xl px-6">
           <header className="flex items-center justify-between py-6">
             <span className="flex items-center gap-2 font-display text-lg font-semibold">
-              <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><Workflow className="size-5" /></span>RevoLogic
+              <AppLogo />
             </span>
             <Button asChild variant="secondary" size="sm"><Link to="/auth">Sign in</Link></Button>
           </header>

@@ -42,7 +42,7 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
 export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate }: {
   table: TableName; description?: string; rowActions?: (r: Row) => ReactNode; onRowClick?: (r: Row) => void;
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
-  onCreate?: () => void;
+  onCreate?: (() => void) | undefined;
 }) {
   const cfg = ENTITIES[table];
   const nameKey = cfg.fields[0]?.key ?? 'name';

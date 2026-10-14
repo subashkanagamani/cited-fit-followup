@@ -171,10 +171,15 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
     setSaving(true);
     try {
       const content = mode === "builder" ? { subject, design: design as never, body: html } : { subject, design: null, body: plain };
-      const values = { ...content, name: name.trim(), ...(table === "email_campaigns" ? { audience_type: audience, list_id: audience === "list" ? listId : null } : {}) };
-      const result = row.id
-        ? await supabase.from(table).update(values).eq("id", row.id).select("id").single()
-        : await supabase.from(table).insert({ ...values, ...(table === "email_campaigns" ? { status: "draft" } : {}) }).select("id").single();
+      const values = { ...content, name: name.trim() };
+      const campaignValues = { ...values, audience_type: audience, list_id: audience === "list" ? listId : null };
+      const result = table === "email_campaigns"
+        ? row.id
+          ? await supabase.from("email_campaigns").update(campaignValues).eq("id", row.id).select("id").single()
+          : await supabase.from("email_campaigns").insert({ ...campaignValues, status: "draft" }).select("id").single()
+        : row.id
+          ? await supabase.from("email_templates").update(values).eq("id", row.id).select("id").single()
+          : await supabase.from("email_templates").insert(values).select("id").single();
       if (result.error) throw result.error;
       toast.success(row.id ? "Email saved" : "Campaign draft created");
       qc.invalidateQueries();
@@ -197,7 +202,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
         <div className="grid shrink-0 gap-3 sm:grid-cols-3">
           <Field label={table === "email_campaigns" ? "Campaign name" : "Template name"}><Input aria-label="Campaign name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Campaign name" /></Field>
           {table === "email_campaigns" && <>
-            <Field label="Audience"><Select value={audience} onValueChange={setAudience}><SelectTrigger aria-label="Audience"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all_contacts">All contacts</SelectItem><SelectItem value="list">Contact list</SelectItem><SelectItem value="customers">Customers</SelectItem><SelectItem value="leads">Leads</SelectItem></SelectContent></Select></Field>
+            <Field label="Audience"><Select value={audience} onValueChange={setAudience}><SelectTrigger aria-label="Audience"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all_contacts">All contacts</SelectItem><SelectItem value="list">Contact list</SelectItem></SelectContent></Select></Field>
             {audience === "list" && <Field label="Contact list"><Select value={listId} onValueChange={setListId}><SelectTrigger aria-label="Contact list"><SelectValue placeholder="Choose list" /></SelectTrigger><SelectContent>{lists.map((list) => <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>)}</SelectContent></Select></Field>}
           </>}
         </div>
