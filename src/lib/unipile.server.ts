@@ -81,7 +81,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     if (!u) return { processed: 0, note: "LinkedIn automation not enabled" };
     // Pick only tasks whose earlier steps are finished, and prefer follow-ups (invites/messages)
     // over new profile views — otherwise a large queue of visits starves every later step.
-    let q = db.from("linkedin_tasks").select("id,campaign_id,contact_id,step_order,action,due_at").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").limit(1000);
+    let q = db.from("linkedin_tasks").select("id,campaign_id,contact_id,step_order,action,due_at,condition").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").limit(1000);
     if (onlyCampaign) q = q.eq("campaign_id", onlyCampaign);
     const { data: candidates, error } = await q;
     if (error) throw new Error(error.message);
@@ -93,8 +93,28 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       for (const o of open ?? []) { const k = `${o.campaign_id}:${o.contact_id}`; blocked.set(k, Math.min(blocked.get(k) ?? Infinity, o.step_order)); }
     }
     // Rotate across action types (invite, message, view…) so the sequence progresses in parallel.
+    const unblocked = (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order);
+    // Resolve acceptance/reply checks for people who already accepted or replied right away (no LinkedIn action needed),
+    // so their messages unlock immediately instead of waiting behind the visit queue.
+    const checks = unblocked.filter((c) => c.action === "view_profile" && c.condition !== "always" && c.contact_id);
+    if (checks.length) {
+      const { data: enrs } = await db.from("linkedin_enrollments").select("campaign_id,contact_id,connected_at,replied_at").in("contact_id", [...new Set(checks.map((c) => c.contact_id!))]);
+      const nowIso = new Date().toISOString();
+      for (const c of checks) {
+        const e = enrs?.find((x) => x.campaign_id === c.campaign_id && x.contact_id === c.contact_id);
+        if (!e || (!e.connected_at && !e.replied_at)) continue;
+        const { data: full } = await db.from("linkedin_tasks").select("branch_true,branch_false").eq("id", c.id).maybeSingle();
+        const { data: camp } = await db.from("linkedin_campaigns").select("steps,status").eq("id", c.campaign_id).maybeSingle();
+        if (!camp || camp.status !== "sent") continue;
+        const matched = conditionMatches(c.condition, !!e.connected_at, !!e.replied_at);
+        const target = branchTarget(matched, c.step_order, (camp.steps as unknown[]).length, full?.branch_true, full?.branch_false);
+        if (target > c.step_order + 1) await db.from("linkedin_tasks").update({ status: "skipped", done_at: nowIso, error: "Branch not selected" }).eq("campaign_id", c.campaign_id).eq("contact_id", c.contact_id!).gt("step_order", c.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+        await db.from("linkedin_tasks").update(matched ? { status: "done", done_at: nowIso, error: null } : { status: "skipped", done_at: nowIso, error: "Condition not met" }).eq("id", c.id);
+        c.action = "__resolved";
+      }
+    }
     const groups = new Map<string, NonNullable<typeof candidates>>();
-    for (const c of (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order)) {
+    for (const c of unblocked.filter((c) => c.action !== "__resolved")) {
       const g = groups.get(c.action) ?? []; g.push(c); groups.set(c.action, g);
     }
     // Alternate deterministically: never repeat the last action type while another type is ready,
@@ -110,7 +130,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     const share: Record<string, number> = { view: 60, invite: 20, message: 50 };
     const done: Record<string, number> = {};
     for (const e of todayEvents ?? []) done[e.kind] = (done[e.kind] ?? 0) + 1;
-    const rank = (action: string) => { const k = kindOf(action); return ((done[k] ?? 0) + 1) / (share[k] ?? 20) + (k === lastEvent?.kind ? 0.05 : 0) + Math.random() * 0.01; };
+    // Messages to accepted connections (first message and follow-ups) always go first, so they land early in the day.
+    const rank = (action: string) => { const k = kindOf(action); if (k === "message") return -1; return ((done[k] ?? 0) + 1) / (share[k] ?? 20) + (k === lastEvent?.kind ? 0.05 : 0) + Math.random() * 0.01; };
     const lanes = [...groups.entries()].map(([action, items]) => ({ r: rank(action), items })).sort((a, b) => a.r - b.r).map((l) => l.items);
     const ready: NonNullable<typeof candidates> = [];
     const cap = Math.min(25, Math.max(1, max * 4));
@@ -153,8 +174,18 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const previous = earlier?.[0];
         if (previous?.done_at) {
           const anchor = t.action === "send_message" && enr.connected_at ? Math.max(new Date(previous.done_at).getTime(), new Date(enr.connected_at).getTime()) : new Date(previous.done_at).getTime();
-          const due = anchor + t.delay_days * DAY;
+          // Delayed messages become due at the start of their day so they go out first thing in the sending window.
+          const raw = anchor + t.delay_days * DAY;
+          const due = t.action === "send_message" && t.delay_days > 0 ? new Date(new Date(raw).toISOString().slice(0, 10) + "T00:00:00Z").getTime() : raw;
           if (due > now.getTime()) { await update({ due_at: new Date(due).toISOString() }); continue; }
+        }
+        // Acceptance/reply checks are answered from recorded events without visiting the profile again.
+        if (t.action === "view_profile" && t.condition !== "always" && (enr.connected_at || enr.replied_at)) {
+          const matched = conditionMatches(t.condition, !!enr.connected_at, !!enr.replied_at);
+          const target = branchTarget(matched, t.step_order, camp.steps.length, t.branch_true, t.branch_false);
+          if (target > t.step_order + 1) await db.from("linkedin_tasks").update({ status: "skipped", done_at: now.toISOString(), error: "Branch not selected" }).eq("campaign_id", camp.id).eq("contact_id", t.contact_id ?? "").gt("step_order", t.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+          if (matched) await update({ status: "done", done_at: now.toISOString(), error: null }); else await skip("Condition not met");
+          continue;
         }
         if(t.action==='send_email'||t.action==='send_whatsapp'){
           const {data:contact}=await db.from('contacts').select('*').eq('id',t.contact_id??'').maybeSingle();if(!contact){await skip('Contact missing');continue;}
