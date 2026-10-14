@@ -21,6 +21,7 @@ import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authent
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
+import { Route as AuthenticatedEmailAccountsRouteImport } from './routes/_authenticated/email-accounts'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLeadFinderRouteImport } from './routes/_authenticated/lead-finder'
@@ -29,6 +30,7 @@ import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
+import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
@@ -104,6 +106,12 @@ const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
   path: '/email',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedEmailAccountsRoute =
+  AuthenticatedEmailAccountsRouteImport.update({
+    id: '/email-accounts',
+    path: '/email-accounts',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -144,6 +152,11 @@ const AuthenticatedReportBuilderRoute =
 const AuthenticatedSegmentsRoute = AuthenticatedSegmentsRouteImport.update({
   id: '/segments',
   path: '/segments',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSequencesRoute = AuthenticatedSequencesRouteImport.update({
+  id: '/sequences',
+  path: '/sequences',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
@@ -223,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
+  '/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/lead-finder': typeof AuthenticatedLeadFinderRoute
@@ -231,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
+  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -256,6 +271,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
+  '/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/lead-finder': typeof AuthenticatedLeadFinderRoute
@@ -264,6 +280,7 @@ export interface FileRoutesByTo {
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
+  '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
@@ -291,6 +308,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
   '/_authenticated/email': typeof AuthenticatedEmailRoute
+  '/_authenticated/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/lead-finder': typeof AuthenticatedLeadFinderRoute
@@ -299,6 +317,7 @@ export interface FileRoutesById {
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
+  '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
@@ -326,6 +345,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email'
+    | '/email-accounts'
     | '/inbox'
     | '/integrations'
     | '/lead-finder'
@@ -334,6 +354,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/report-builder'
     | '/segments'
+    | '/sequences'
     | '/settings'
     | '/tasks'
     | '/team'
@@ -359,6 +380,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email'
+    | '/email-accounts'
     | '/inbox'
     | '/integrations'
     | '/lead-finder'
@@ -367,6 +389,7 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/report-builder'
     | '/segments'
+    | '/sequences'
     | '/settings'
     | '/tasks'
     | '/team'
@@ -393,6 +416,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deals'
     | '/_authenticated/email'
+    | '/_authenticated/email-accounts'
     | '/_authenticated/inbox'
     | '/_authenticated/integrations'
     | '/_authenticated/lead-finder'
@@ -401,6 +425,7 @@ export interface FileRouteTypes {
     | '/_authenticated/onboarding'
     | '/_authenticated/report-builder'
     | '/_authenticated/segments'
+    | '/_authenticated/sequences'
     | '/_authenticated/settings'
     | '/_authenticated/tasks'
     | '/_authenticated/team'
@@ -513,6 +538,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEmailRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/email-accounts': {
+      id: '/_authenticated/email-accounts'
+      path: '/email-accounts'
+      fullPath: '/email-accounts'
+      preLoaderRoute: typeof AuthenticatedEmailAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox': {
       id: '/_authenticated/inbox'
       path: '/inbox'
@@ -567,6 +599,13 @@ declare module '@tanstack/react-router' {
       path: '/segments'
       fullPath: '/segments'
       preLoaderRoute: typeof AuthenticatedSegmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sequences': {
+      id: '/_authenticated/sequences'
+      path: '/sequences'
+      fullPath: '/sequences'
+      preLoaderRoute: typeof AuthenticatedSequencesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/settings': {
@@ -666,6 +705,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
+  AuthenticatedEmailAccountsRoute: typeof AuthenticatedEmailAccountsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLeadFinderRoute: typeof AuthenticatedLeadFinderRoute
@@ -674,6 +714,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
+  AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
@@ -692,6 +733,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
+  AuthenticatedEmailAccountsRoute: AuthenticatedEmailAccountsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLeadFinderRoute: AuthenticatedLeadFinderRoute,
@@ -700,6 +742,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
+  AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,

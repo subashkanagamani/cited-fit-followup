@@ -70,3 +70,7 @@
 - [x] Sales Navigator search tab with every Sales Navigator people filter, search-link paste for identical results, total count, paging, add to contacts/list; regular LinkedIn accounts fall back to the filters LinkedIn supports.
 - [ ] Live Sales Navigator test, blocked until a teammate with Sales Navigator connects LinkedIn.
 - [x] Friendly message for sender domain already set up in another email account; hide the provider name on screens.
+
+## Email: marketing + sales sequences
+- [x] Email accounts page (Google/Microsoft/IMAP) and HubSpot-style sales sequences
+- [ ] Live test: connect a mailbox and enroll one lead (needs user)

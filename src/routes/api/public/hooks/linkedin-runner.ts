@@ -15,7 +15,8 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const result = await u.runDueLinkedinTasks(1);
         // Every 10 minutes, double-check acceptances in case a notification was missed.
         const accepted = new Date().getUTCMinutes() % 10 === 0 ? await u.syncLinkedinAcceptances().catch(() => 0) : 0;
-        return Response.json({ ...result, accepted });
+        const email = await (await import("@/lib/mailboxes.server")).runDueEmailSequences(5).catch((e) => ({ error: String(e) }));
+        return Response.json({ ...result, accepted, email });
       },
     },
   },

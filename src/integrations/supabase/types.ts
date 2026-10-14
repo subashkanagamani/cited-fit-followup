@@ -613,6 +613,171 @@ export type Database = {
           },
         ]
       }
+      email_sequence_enrollments: {
+        Row: {
+          contact_id: string
+          created_at: string
+          current_step: number
+          enrolled_by: string
+          id: string
+          last_error: string | null
+          last_sent_at: string | null
+          mailbox_id: string
+          next_due_at: string
+          replied_at: string | null
+          sequence_id: string
+          status: string
+          task_id: string | null
+          thread_ref: string | null
+          workspace_id: string
+        }
+        Insert: {
+          contact_id: string
+          created_at?: string
+          current_step?: number
+          enrolled_by: string
+          id?: string
+          last_error?: string | null
+          last_sent_at?: string | null
+          mailbox_id: string
+          next_due_at?: string
+          replied_at?: string | null
+          sequence_id: string
+          status?: string
+          task_id?: string | null
+          thread_ref?: string | null
+          workspace_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          current_step?: number
+          enrolled_by?: string
+          id?: string
+          last_error?: string | null
+          last_sent_at?: string | null
+          mailbox_id?: string
+          next_due_at?: string
+          replied_at?: string | null
+          sequence_id?: string
+          status?: string
+          task_id?: string | null
+          thread_ref?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sequence_enrollments_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sequence_enrollments_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_sequence_enrollments_sequence_id_fkey"
+            columns: ["sequence_id"]
+            isOneToOne: false
+            referencedRelation: "email_sequences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_sequence_messages: {
+        Row: {
+          contact_id: string | null
+          created_at: string
+          enrollment_id: string
+          error: string | null
+          id: string
+          kind: string
+          provider_ref: string | null
+          sequence_id: string
+          status: string
+          step: number
+          subject: string | null
+          workspace_id: string
+        }
+        Insert: {
+          contact_id?: string | null
+          created_at?: string
+          enrollment_id: string
+          error?: string | null
+          id?: string
+          kind: string
+          provider_ref?: string | null
+          sequence_id: string
+          status: string
+          step: number
+          subject?: string | null
+          workspace_id: string
+        }
+        Update: {
+          contact_id?: string | null
+          created_at?: string
+          enrollment_id?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          provider_ref?: string | null
+          sequence_id?: string
+          status?: string
+          step?: number
+          subject?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_sequence_messages_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "email_sequence_enrollments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_sequences: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+          settings: Json
+          status: string
+          steps: Json
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          owner_id?: string
+          settings?: Json
+          status?: string
+          steps?: Json
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          settings?: Json
+          status?: string
+          steps?: Json
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       email_templates: {
         Row: {
           body: string
@@ -1251,6 +1416,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      mailboxes: {
+        Row: {
+          created_at: string
+          daily_limit: number
+          email: string
+          id: string
+          last_error: string | null
+          min_gap_minutes: number
+          name: string
+          next_send_at: string | null
+          paused: boolean
+          provider: string
+          sent_day: string | null
+          sent_today: number
+          signature: string
+          status: string
+          unipile_account_id: string
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          daily_limit?: number
+          email?: string
+          id?: string
+          last_error?: string | null
+          min_gap_minutes?: number
+          name?: string
+          next_send_at?: string | null
+          paused?: boolean
+          provider?: string
+          sent_day?: string | null
+          sent_today?: number
+          signature?: string
+          status?: string
+          unipile_account_id: string
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          daily_limit?: number
+          email?: string
+          id?: string
+          last_error?: string | null
+          min_gap_minutes?: number
+          name?: string
+          next_send_at?: string | null
+          paused?: boolean
+          provider?: string
+          sent_day?: string | null
+          sent_today?: number
+          signature?: string
+          status?: string
+          unipile_account_id?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
       }
       notes: {
         Row: {
