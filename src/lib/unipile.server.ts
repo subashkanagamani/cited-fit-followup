@@ -379,7 +379,6 @@ async function contactsFor(db: Awaited<ReturnType<typeof admin>>, providerId?: s
 }
 
 export async function handleUnipileEvent(ev: Record<string, unknown>) {
-  if (ev["event"] === "mail_received") return (await import("./mailboxes.server")).handleMailReceived(ev);
   const db = await admin();
   const accountId = String(ev["account_id"] ?? "");
   const { data: acct } = await db.from("unipile_accounts").select("id, user_id, workspace_id").eq("unipile_account_id", accountId).maybeSingle();

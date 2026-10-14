@@ -1,5 +1,5 @@
 // Sales sequences: 1:1 emails sent from each teammate's own connected mailbox (server only).
-import { loadUnipile } from "./unipile.server";
+import { contactReplied, ReconnectNeeded, sendFromMailbox, type MailboxRow } from "./mail-senders.server";
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -36,33 +36,8 @@ export function inWindow(s: SeqSettings, d = new Date()) {
   return s.days.includes(wd) && hour >= s.start_hour && hour < s.end_hour;
 }
 
-async function sendViaMailbox(accountId: string, to: { email: string; name: string }, subject: string, html: string, replyTo?: string | null) {
-  const up = await loadUnipile();
-  if (!up) throw new Error("Email accounts are temporarily unavailable");
-  const fd = new FormData();
-  fd.set("account_id", accountId);
-  fd.set("subject", subject);
-  fd.set("body", html);
-  fd.set("to", JSON.stringify([{ identifier: to.email, display_name: to.name || to.email }]));
-  if (replyTo) fd.set("reply_to", replyTo);
-  const r = await up.call("/emails", { method: "POST", body: fd });
-  return String(r["provider_id"] ?? r["tracking_id"] ?? "");
-}
-
-export async function sendSingleEmail(accountId: string, to: string, subject: string, body: string, signature = "") {
-  return sendViaMailbox(accountId, { email: to, name: to }, subject, toHtml(body, signature));
-}
-
-/** Backup reply check, in case a new-mail notification was missed. */
-async function hasReplied(accountId: string, email: string, since: string) {
-  try {
-    const up = await loadUnipile();
-    if (!up) return false;
-    const q = new URLSearchParams({ account_id: accountId, any_email: email, after: since, limit: "10" });
-    const r = await up.call(`/emails?${q}`);
-    const items = (r["items"] as Record<string, unknown>[] | undefined) ?? [];
-    return items.some((m) => String(((m["from_attendee"] ?? {}) as Record<string, unknown>)["identifier"] ?? "").toLowerCase() === email.toLowerCase());
-  } catch { return false; }
+export async function sendSingleEmail(mb: MailboxRow, to: string, subject: string, body: string) {
+  return sendFromMailbox(mb, { email: to, name: to }, subject, toHtml(body, (mb as MailboxRow & { signature?: string }).signature ?? ""));
 }
 
 const DAY = 86400000;
@@ -128,7 +103,7 @@ export async function runDueEmailSequences(max = 5) {
       continue;
     }
     // Stop if they already replied (backup check).
-    if (settings.stop_on_reply && e.last_sent_at && (await hasReplied(mb.unipile_account_id, c.email, e.created_at))) {
+    if (settings.stop_on_reply && e.last_sent_at && (await contactReplied(mb, c.email, e.created_at).catch(() => false))) {
       await markReplied(e.id);
       continue;
     }
@@ -144,17 +119,17 @@ export async function runDueEmailSequences(max = 5) {
     const prevSubject = threaded ? (await db.from("email_sequence_messages").select("subject").eq("enrollment_id", e.id).eq("kind", "email").eq("status", "sent").order("created_at").limit(1).maybeSingle()).data?.subject : null;
     const subject = threaded && prevSubject ? (prevSubject.startsWith("Re:") ? prevSubject : `Re: ${prevSubject}`) : fillTokens(step.subject || "(no subject)", contact, sender);
     try {
-      const ref = await sendViaMailbox(mb.unipile_account_id, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
+      const ref = await sendFromMailbox(mb, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
       await log("email", "sent", { subject, provider_ref: ref });
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "email_sent", summary: `Sequence email sent: ${subject}`.slice(0, 300), owner_id: e.enrolled_by, workspace_id: e.workspace_id });
       await advance({ last_sent_at: now.toISOString(), thread_ref: e.thread_ref && !step.new_thread ? e.thread_ref : ref || e.thread_ref, last_error: null });
       await db.from("mailboxes").update({ last_error: null }).eq("id", mb.id);
     } catch (err) {
-      const msg = (err as Error).message.replace(/LinkedIn error/g, "Email error").slice(0, 300);
+      const msg = (err as Error).message.slice(0, 300);
       await log("email", "failed", { subject, error: msg });
       // Never auto-resend an uncertain send: pause for review.
       await db.from("email_sequence_enrollments").update({ status: "failed", last_error: msg }).eq("id", e.id);
-      await db.from("mailboxes").update({ last_error: msg, ...(/401|403|auth|credential/i.test(msg) ? { status: "error" } : {}) }).eq("id", mb.id);
+      await db.from("mailboxes").update({ last_error: msg, ...(err instanceof ReconnectNeeded || /Login failed/i.test(msg) ? { status: "error" } : {}) }).eq("id", mb.id);
     }
     processed++;
   }
@@ -170,17 +145,3 @@ export async function markReplied(enrollmentId: string) {
   await db.from("activities").insert({ entity_type: "contact", entity_id: e.contact_id, kind: "email_reply", summary: "Replied to a sales sequence email — sequence stopped", owner_id: e.enrolled_by, workspace_id: e.workspace_id });
 }
 
-/** New-mail notification: stop sequences for anyone who wrote back to this mailbox. */
-export async function handleMailReceived(ev: Record<string, unknown>) {
-  const db = await admin();
-  const { data: mb } = await db.from("mailboxes").select("id, email").eq("unipile_account_id", String(ev["account_id"] ?? "")).maybeSingle();
-  if (!mb) return "unknown mailbox";
-  const from = String(((ev["from_attendee"] ?? {}) as Record<string, unknown>)["identifier"] ?? "").toLowerCase();
-  if (!from || from === mb.email.toLowerCase()) return "own mail";
-  const { data: contacts } = await db.from("contacts").select("id").ilike("email", from).limit(5);
-  for (const c of contacts ?? []) {
-    const { data: enrs } = await db.from("email_sequence_enrollments").select("id").eq("mailbox_id", mb.id).eq("contact_id", c.id).in("status", ["active", "waiting_task", "completed"]);
-    for (const e of enrs ?? []) await markReplied(e.id);
-  }
-  return "ok";
-}
