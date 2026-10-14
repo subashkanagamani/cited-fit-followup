@@ -99,9 +99,18 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     }
     // Alternate deterministically: never repeat the last action type while another type is ready,
     // and prefer follow-ups (requests, messages) over new profile visits.
-    const { data: lastEvent } = await db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
+    const [{ data: lastEvent }, { data: todayEvents }] = await Promise.all([
+      db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).gte("created_at", dayStart.toISOString()).limit(5000),
+    ]);
     const kindOf = (action: string) => (action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message");
-    const rank = (action: string) => (kindOf(action) === lastEvent?.kind ? 10 : 0) + (action === "view_profile" ? 1 : 0) + Math.random() * 0.5;
+    // Spread the day proportionally across action types (by their usual daily share), so views,
+    // requests and messages interleave all day instead of one type finishing before the next starts.
+    const share: Record<string, number> = { view: 60, invite: 20, message: 50 };
+    const done: Record<string, number> = {};
+    for (const e of todayEvents ?? []) done[e.kind] = (done[e.kind] ?? 0) + 1;
+    const rank = (action: string) => { const k = kindOf(action); return ((done[k] ?? 0) + 1) / (share[k] ?? 20) + (k === lastEvent?.kind ? 0.05 : 0) + Math.random() * 0.01; };
     const lanes = [...groups.entries()].map(([action, items]) => ({ r: rank(action), items })).sort((a, b) => a.r - b.r).map((l) => l.items);
     const ready: NonNullable<typeof candidates> = [];
     const cap = Math.min(25, Math.max(1, max * 4));
