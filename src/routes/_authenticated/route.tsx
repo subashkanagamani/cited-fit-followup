@@ -2,7 +2,7 @@ import { AppLogo } from "@/components/crm/AppLogo";
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
-  AtSign, Send, Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
+  AtSign, Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
   Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn,
 } from "lucide-react";
 import { useEffect, useState } from "react";

@@ -109,14 +109,14 @@ function SequenceEditor({ seq, onClose }: { seq: Seq; onClose: () => void }) {
   const set = (i: number, p: Partial<Step>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
   const add = (type: StepType) => setSteps([...steps, { type, delay_days: steps.length ? 2 : 0, ...(type === "email" ? { subject: "", body: "" } : { title: "", body: "" }) }]);
   const save = async () => {
-    if (!name.trim()) return toast.error("Give the sequence a name");
+    if (!name.trim()) { toast.error("Give the sequence a name"); return; }
     const bad = steps.findIndex((s) => s.type === "email" && (!s.body?.trim() || ((!s.subject?.trim()) && (s.new_thread || !steps.slice(0, steps.indexOf(s)).some((p) => p.type === "email")))));
-    if (bad >= 0) return toast.error(`Step ${bad + 1}: add a subject and message`);
+    if (bad >= 0) { toast.error(`Step ${bad + 1}: add a subject and message`); return; }
     setSaving(true);
     const row = { name: name.trim(), steps: steps as unknown as Json, settings: settings as unknown as Json, updated_at: new Date().toISOString() };
     const { error } = seq.id ? await supabase.from("email_sequences").update(row).eq("id", seq.id) : await supabase.from("email_sequences").insert(row);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     toast.success("Sequence saved");
     qc.invalidateQueries({ queryKey: ["email-sequences"] });
     onClose();

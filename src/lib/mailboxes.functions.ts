@@ -87,7 +87,7 @@ export const updateMailbox = createServerFn({ method: "POST" })
     const ctx = context as Ctx;
     const db = await admin();
     const { id, ...patch } = data;
-    let q = db.from("mailboxes").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", await ws(ctx));
+    let q = db.from("mailboxes").update({ ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", await ws(ctx));
     if (!(await isMgr(ctx))) q = q.eq("user_id", ctx.userId);
     const { error } = await q;
     if (error) throw new Error(error.message);
