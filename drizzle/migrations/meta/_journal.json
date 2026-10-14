@@ -71,6 +71,13 @@
       "when": 1791895292447,
       "tag": "0009_linkedin_spacing_2_to_5_min",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791965359998,
+      "tag": "0010_email_builder_design",
+      "breakpoints": true
     }
   ]
 }
