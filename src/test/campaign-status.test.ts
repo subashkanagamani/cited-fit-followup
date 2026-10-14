@@ -37,7 +37,8 @@ describe("campaign lead statuses", () => {
     expect(classifyCampaignLead(replied, [task(1, "done"), task(3)], steps, false, false)).toBe("continuing");
   });
   it("puts reply checks in waiting", () => {
-    expect(classifyCampaignLead(lead, [task(1, "done"), task(2)], [{ ...steps[0] }, { ...steps[1], condition: "replied" }])).toBe("waiting");
+    const replySteps: SequenceStep[] = [{ a: "send_invitation_plain", d: 0, m: "" }, { a: "view_profile", d: 0, m: "", conditionOnly: true, condition: "replied" }];
+    expect(classifyCampaignLead(lead, [task(1, "done"), task(2)], replySteps)).toBe("waiting");
   });
   it("counts each enrolled lead once and ignores orphan tasks", () => {
     expect(campaignLeadStatusCounts([lead, lead, { ...lead, contact_id: "second", status: "completed" }], [task(1), { ...task(1, "done"), contact_id: "orphan" }], steps)).toEqual({ finished: 1, waiting: 0, continuing: 0, queued: 1 });
