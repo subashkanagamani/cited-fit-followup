@@ -219,7 +219,7 @@ const STATUS_LABEL: Record<string, string> = { active: "Active", waiting_task: "
 function EnrollmentsDialog({ seq, rows, onClose }: { seq: Seq; rows: ReturnType<typeof useEnrollments>["data"] & object; onClose: () => void }) {
   const qc = useQueryClient();
   const act = useServerFn(setEnrollmentStatus);
-  const run = async (id: string, action: "unenroll" | "pause" | "resume") => { try { await act({ data: { id, action } }); qc.invalidateQueries({ queryKey: ["email-seq-enrollments"] }); } catch (e) { toast.error((e as Error).message); } };
+  const run = async (id: string, action: "unenroll" | "pause" | "resume" | "replied") => { try { await act({ data: { id, action } }); qc.invalidateQueries({ queryKey: ["email-seq-enrollments"] }); } catch (e) { toast.error((e as Error).message); } };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[88vh] max-w-4xl overflow-y-auto">
@@ -236,6 +236,7 @@ function EnrollmentsDialog({ seq, rows, onClose }: { seq: Seq; rows: ReturnType<
                 <TableCell className="whitespace-nowrap text-right">
                   {["active", "waiting_task"].includes(r.status) && <Button size="sm" variant="ghost" onClick={() => run(r.id, "pause")}>Pause</Button>}
                   {["paused", "failed"].includes(r.status) && <Button size="sm" variant="ghost" onClick={() => run(r.id, "resume")}>Resume</Button>}
+                  {["active", "waiting_task", "completed"].includes(r.status) && <Button size="sm" variant="ghost" onClick={() => run(r.id, "replied")}>Mark replied</Button>}
                   {!["unenrolled", "completed", "replied"].includes(r.status) && <Button size="sm" variant="ghost" onClick={() => run(r.id, "unenroll")}>Unenroll</Button>}
                 </TableCell>
               </TableRow>
