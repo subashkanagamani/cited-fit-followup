@@ -17,6 +17,8 @@ import { EntityForm } from "./EntityForm";
 import { PageHeader } from "./PageHeader";
 import { ProspectFilters, emptyProspectFilters, filterProspect } from './ProspectFilters';
 import { LIFECYCLE } from '@/lib/crm-config';
+import { usePagination } from '@/hooks/usePagination';
+import { ListPagination } from './ListPagination';
 
 function useRefMap(field: FieldDef["ref"]) {
   const { data = [] } = useRows(field ?? "contacts");
@@ -72,10 +74,12 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
     .filter((r) => !q || cfg.searchKeys.some((k) => String(r[k] ?? "").toLowerCase().includes(q.toLowerCase())) || table === 'contacts' && String(maps.companies.get(r.company_id) ?? '').toLowerCase().includes(q.toLowerCase()))
     .filter(r => table !== 'contacts' || filterProspect(r, prospectFilters, contactLists));
 
-  const visibleIds = rows.map((r) => r.id as string);
-  const selIds = visibleIds.filter((id) => selected.has(id));
-  const allSel = visibleIds.length > 0 && selIds.length === visibleIds.length;
-  const toggleAll = () => setSelected(allSel ? new Set() : new Set(visibleIds));
+  const pagination = usePagination(rows, JSON.stringify([q, prospectFilters, table, view]));
+  const visibleIds = pagination.pageRows.map((r) => r.id as string);
+  const selIds = rows.map(r => r.id as string).filter(id => selected.has(id));
+  const allSel = visibleIds.length > 0 && visibleIds.every(id => selected.has(id));
+  const pageSelected = visibleIds.some(id => selected.has(id));
+  const toggleAll = () => setSelected(current => { const next = new Set(current); visibleIds.forEach(id => allSel ? next.delete(id) : next.add(id)); return next; });
   const toggleOne = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const onImport = async (file: File) => {
@@ -133,7 +137,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10"><Checkbox checked={allSel ? true : selIds.length ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select all" /></TableHead>
+              <TableHead className="w-10"><Checkbox checked={allSel ? true : pageSelected ? "indeterminate" : false} onCheckedChange={toggleAll} aria-label="Select current page" /></TableHead>
               {cols.map((c) => <TableHead key={c.key}>{c.label}</TableHead>)}
               <TableHead className="sticky right-0 w-0 border-l bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]">Actions</TableHead>
             </TableRow>
@@ -143,7 +147,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
             {!isLoading && rows.length === 0 && (
               <TableRow><TableCell colSpan={cols.length + 2} className="py-16 text-center text-muted-foreground"><Users className="mx-auto mb-4 size-9 opacity-40" /><p className="font-medium text-foreground">{data.length ? 'No matching records' : `No ${table === 'contacts' ? 'prospects' : cfg.title.toLowerCase()} yet`}</p></TableCell></TableRow>
             )}
-            {rows.map((r) => (
+            {pagination.pageRows.map((r) => (
               <TableRow key={r.id} className={onRowClick ? "cursor-pointer" : ""} onClick={() => onRowClick?.(r)}>
                 <TableCell onClick={(e) => e.stopPropagation()}><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /></TableCell>
                 {cols.map((c) => <TableCell key={c.key}><Cell f={c} row={r} maps={maps} /></TableCell>)}
@@ -160,6 +164,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         </Table>
       </div>}
 
+      {(table !== 'contacts' || view !== 'board') && <ListPagination {...pagination} />}
       <EntityForm
         open={open} onOpenChange={setOpen} fields={cfg.fields} initial={editing} extraFields={extraFields} listPicker={table === "contacts"}
         title={editing ? `Edit ${cfg.singular}` : `New ${cfg.singular}`} saving={save.isPending}

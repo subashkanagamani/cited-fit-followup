@@ -1,4 +1,6 @@
 # Campaign status display
+- [ ] Add shared pagination wherever long record lists require it; preserve full filtered exports and existing search/result paging.
+- [ ] Add campaign detail page with lead summary, date-filtered daily statistics, Audience/Sequence/Settings tabs and existing campaign editing; verify navigation and layouts.
 - [x] Replace action-based progress with reference-style finished, waiting, continuing and queued lead counts. Eight classification tests pass; standalone bar/tooltips checked at desktop and narrow widths; build OK.
 - [ ] Verify status counts on a populated signed-in campaign: injected account redirects to unfinished onboarding; no customer setup changed or outreach sent.
 

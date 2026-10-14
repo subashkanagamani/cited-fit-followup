@@ -92,7 +92,6 @@ export function LinkedinCampaigns() {
   const { campaigns, enrollments, tasks, lists } = useCampaignData();
   const [q, setQ] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
 
   const stats = useMemo(() => {
@@ -153,9 +152,7 @@ export function LinkedinCampaigns() {
         return (
           <div key={c.id} className="grid gap-4 border-b py-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] xl:gap-6">
             <div className="min-w-0">
-              <Button variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground" onClick={() => setDetail(c.id)}>
-                <span className="truncate">{c.name}</span>
-              </Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
+              <Button asChild variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground"><Link to="/campaign-details/$campaignId" params={{ campaignId: c.id }}><span className="truncate">{c.name}</span></Link></Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
               <CampaignStatusBar counts={s.statuses} />
             </div>
             <Stat rows={[["All leads", String(s.leads)], ["Contacted", String(contacted)]]} />
@@ -172,7 +169,6 @@ export function LinkedinCampaigns() {
           </div>
         );
       })}
-      {detail && <CampaignDetail campaign={campaigns.find((c) => c.id === detail)} enrollments={enrollments.filter((e) => e.campaign_id === detail)} tasks={tasks.filter((t) => t.campaign_id === detail)} onClose={() => { setDetail(null); refresh(); }} />}
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
     </div>
   );
@@ -385,7 +381,7 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
   );
 }
 
-function CampaignDetail({ campaign, enrollments, tasks, onClose }: { campaign: any; enrollments: any[]; tasks: any[]; onClose: () => void }) {
+export function CampaignAudience({ campaign, enrollments, tasks }: { campaign: any; enrollments: any[]; tasks: any[] }) {
   const qc = useQueryClient();
   const { data: contacts = [] } = useQuery({ queryKey: ["contacts"], queryFn: async () => { const { data, error } = await supabase.from("contacts").select("*").limit(2000); if (error) throw error; return data ?? []; } });
   const enroll=useServerFn(enrollOutreachContacts);
@@ -411,14 +407,11 @@ function CampaignDetail({ campaign, enrollments, tasks, onClose }: { campaign: a
     const rows = leads.map((lead) => ({ first_name: lead.contact?.first_name, last_name: lead.contact?.last_name, linkedin_url: lead.contact?.linkedin_url, status: lead.status, connected_at: lead.connected_at, replied_at: lead.replied_at, completed_steps: lead.steps.filter((task: any) => task.status === "done").length }));
     download(`${campaign.name}-results.csv`, toCsv(rows, ["first_name", "last_name", "linkedin_url", "status", "connected_at", "replied_at", "completed_steps"]));
   };
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto"><DialogTitle>{campaign?.name || "Campaign results"}</DialogTitle>
-    <div className="flex flex-wrap items-center justify-between gap-3"><Badge variant="secondary">{campaign?.status === "sent" ? "Active" : campaign?.status}</Badge><Button variant="outline" size="sm" onClick={exportResults}><Download />Export results</Button></div>
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{[["Leads", leads.length], ["Connected", leads.filter((lead) => lead.connected_at).length], ["Replied", leads.filter((lead) => lead.replied_at).length], ["Failed steps", tasks.filter((task) => task.status === "failed").length]].map(([label, value]) => <div key={String(label)} className="border-b py-4"><p className="text-xs text-muted-foreground">{String(label)}</p><p className="mt-1 text-2xl font-semibold">{String(value)}</p></div>)}</div>
-    <h3 className="mt-3 flex items-center gap-2 text-sm font-semibold"><BarChart3 className="size-4 text-primary" />Step performance</h3>
-    <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Step</th><th className="p-2">Done</th><th className="p-2">Waiting</th><th className="p-2">Skipped</th><th className="p-2">Other path</th><th className="p-2">Failed</th></tr></thead><tbody>{parseSteps(campaign?.steps).map((step, index) => <tr className="border-b" key={index}><td className="p-2">{index + 1}. {step.conditionOnly ? ({ connected: 'Check invitation accepted', not_connected: 'Check invitation not accepted', no_reply: 'Check no reply', replied: 'Check reply received', always: 'Condition check' }[step.condition ?? 'always']) : ACTIONS[step.a].label}{step.conditionOnly && <span className="ml-2 text-xs text-muted-foreground">Condition</span>}</td>{["done", "pending", "skipped", "not_taken", "failed"].map((status) => <td key={status} className="p-2 tabular-nums">{tasks.filter((task) => task.step_order === index + 1 && (status === "pending" ? ["pending", "paused"].includes(task.status) : task.status === status)).length}</td>)}</tr>)}</tbody></table></div>
+  return <div className="space-y-5">
+    <div className="flex justify-end"><Button variant="outline" size="sm" onClick={exportResults}><Download />Export audience</Button></div>
     <div className="flex flex-wrap gap-3"><Select value={addList} onValueChange={setAddList}><SelectTrigger className="w-64"><SelectValue placeholder="Select list to enroll"/></SelectTrigger><SelectContent>{lists.map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select><Button disabled={busy||!addList} onClick={async()=>{const list=lists.find(l=>l.id===addList);if(!list)return;setBusy(true);try{const result=await enroll({data:{campaignId:campaign.id,contactIds:list.contact_ids.slice(0,200),senderId:campaign.sender_account_id,reenroll:false}});toast.success(`Added ${result.added} eligible leads`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Plus/>Add leads</Button></div>
     <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search campaign leads" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
     <div className="divide-y">{shown.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
-  </DialogContent></Dialog>;
+  </div>;
 }
 
