@@ -286,7 +286,7 @@ export const publishLinkedinPost = createServerFn({ method: "POST" })
   });
 
 // ---------------- LinkedIn automation (Unipile) ----------------
-function publicOrigin() {
+async function publicOrigin() {
   // Preview hosts sit behind a login; Unipile must reach a public URL.
   return (await origin()).replace(/https:\/\/id-preview--([0-9a-f-]+)\.lovable\.app/, "https://project--$1-dev.lovable.app");
 }
@@ -307,7 +307,7 @@ export const unipileConnectStart = createServerFn({ method: "POST" })
       body: JSON.stringify({
         type: "create", providers: ["LINKEDIN"], api_url: `https://${up.dsn}`,
         expiresOn: new Date(Date.now() + 30 * 60 * 1000).toISOString(), name: state,
-        notify_url: `${publicOrigin()}/api/public/unipile/notify`,
+        notify_url: `${await publicOrigin()}/api/public/unipile/notify`,
         success_redirect_url: `${back}/linkedin?li_connected=1`,
         failure_redirect_url: `${back}/linkedin?li_error=${encodeURIComponent("LinkedIn connection was not completed")}`,
       }),
