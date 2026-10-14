@@ -12,7 +12,7 @@
 ## CRM architecture
 - Semantic tokens and shared UI; accents never change behavior.
 - Preserve layout/query cache, preload navigation on intent, deduplicate session reads and update auth events immediately.
-- Overlays fit the viewport and scroll internally; campaign actions remain outside scrolling editors.
+- Overlays fit the viewport and scroll internally; campaign actions stay outside scrolling editors.
 - Describe CRM tables in `src/lib/crm-config.ts` and render shared `src/components/crm/` tables/forms for consistent screens.
 - Sign-ups create separate workspaces or join through owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
@@ -27,7 +27,7 @@
 - Multichannel sequence steps use encrypted workspace senders and recheck contact consent before delivery; WhatsApp uses approved templates rather than unrestricted text.
 - Sequence branches only point forward and launched topology stays fixed; duplicating campaigns preserves enrollment history for fresh outreach.
 - Sequence editing uses React Flow/Dagre, Add/End endpoints and delay junctions; forward-only acceptance checks fold into invitation blocks for runner-compatible branches.
-- Invitation notes use a modal draft committed to the existing step message only on Save, so dismissing the editor preserves the saved note.
+- Invitation notes use a modal draft saved only on Save, so dismissing keeps the saved note.
 - All content-bearing sequence actions open a draft message modal on insertion and card click; message editing is independent of launched topology locks, and nested editors sit above campaign overlays to remain clickable.
 - Delay Apply stays editable after launch; the sequence RPC syncs pending tasks.
 - Outreach assistance streams structured drafts server-side and never sends automatically; provider denials persist until restored access and explicit manager resume.
