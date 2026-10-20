@@ -81,9 +81,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     if (!u) return { processed: 0, note: "LinkedIn automation not enabled" };
     // Pick only tasks whose earlier steps are finished, and prefer follow-ups (invites/messages)
     // over new profile views — otherwise a large queue of visits starves every later step.
-    let q = db.from("linkedin_tasks").select("id,campaign_id,contact_id,step_order,action,due_at,condition").eq("status", "pending").eq("automated", true).lte("due_at", new Date().toISOString()).order("due_at").limit(1000);
-    if (onlyCampaign) q = q.eq("campaign_id", onlyCampaign);
-    const { data: candidates, error } = await q;
+    const { data: candidates, error } = await db.rpc('fair_linkedin_candidates', onlyCampaign ? { _campaign: onlyCampaign } : {});
     if (error) throw new Error(error.message);
     const contactIds = [...new Set((candidates ?? []).map((c) => c.contact_id).filter(Boolean))] as string[];
     const blocked = new Map<string, number>();
@@ -208,7 +206,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           if(target>t.step_order+1)await db.from('linkedin_tasks').update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
           if(!matched){await update({status:'done',done_at:now.toISOString(),error:'Moved to the No path'});continue;}
           const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
-          const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id);
+          const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id,camp.id);
           await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
           await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id,workspace_id:camp.workspace_id});
           const {count:remaining}=await db.from('linkedin_tasks').select('id',{count:'exact',head:true}).eq('campaign_id',camp.id).eq('contact_id',contact.id).in('status',['pending','paused','failed']);if(!remaining)await db.from('linkedin_enrollments').update({status:enr.replied_at?'replied':'completed'}).eq('id',enr.id);continue;
@@ -307,7 +305,9 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           if (!text.trim() || !providerId) throw new Error("Message or recipient is missing");
           const fd = new FormData(); fd.append("account_id", acct.unipile_account_id); fd.append("attendees_ids", providerId); fd.append("text", text);
           await reserveSend("message");
-          await u.call("/chats", { method: "POST", body: fd });
+          const chat = await u.call("/chats", { method: "POST", body: fd });
+          const chatId = chat["chat_id"] ?? chat["id"];
+          if (typeof chatId === "string") await update({ provider_chat_id: chatId });
           await setLi(contact.linkedin_status === "replied" ? undefined : "messaged");
         } else if (t.action === "withdraw_invitation") {
           if (connected) { await skip("Invitation already accepted"); continue; }
@@ -431,12 +431,24 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
       await db.from("contacts").update({ linkedin_status: "replied" }).eq("id", c.id);
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_reply", summary: `LinkedIn reply: ${text || "(attachment)"}`, owner_id: acct.user_id, workspace_id: acct.workspace_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("replied_at", null).in("status", ["active", "connected", "paused", "completed"]);
+      const chatId = ev["chat_id"];
+      const { data: messages, error: messageError } = await db.from('linkedin_tasks').select('campaign_id,provider_chat_id,done_at').eq('contact_id', c.id).eq('sender_account_id', acct.id).eq('action', 'send_message').eq('status', 'done').order('done_at', { ascending: false });
+      if (messageError) throw messageError;
+      // Only explicit chat identity or an unambiguous outbound campaign earns reply credit.
+      const matches = typeof chatId === 'string' ? (messages ?? []).filter(m => m.provider_chat_id === chatId) : [];
+      const campaignIds = [...new Set((matches.length ? matches : messages ?? []).map(m => m.campaign_id))];
+      const attributed = campaignIds.length === 1 ? campaignIds[0] : null;
       for (const e of enrs ?? []) {
-        await db.from("linkedin_enrollments").update({ replied_at: now, status: "replied", connected_at: now }).eq("id", e.id).is("connected_at", null);
-        await db.from("linkedin_enrollments").update({ replied_at: now, status: "replied" }).eq("id", e.id);
         const { data: campaign } = await db.from("linkedin_campaigns").select("stop_on_reply").eq("id", e.campaign_id).maybeSingle();
-        if (campaign?.stop_on_reply) await db.from("linkedin_tasks").update({ status: "skipped", error: "Contact replied — sequence stopped", done_at: now }).eq("campaign_id", e.campaign_id).eq("contact_id", c.id).in("status", ["pending", "paused"]);
-        await bump(e.campaign_id);
+        // Stop all related outreach for safety, but don't count a reply in unrelated campaigns.
+        if (campaign?.stop_on_reply) {
+          await db.from("linkedin_tasks").update({ status: "skipped", error: "Contact replied — sequence stopped", done_at: now }).eq("campaign_id", e.campaign_id).eq("contact_id", c.id).in("status", ["pending", "paused"]);
+          await db.from('linkedin_enrollments').update({ status: 'replied' }).eq('id', e.id);
+        }
+        if (e.campaign_id === attributed) {
+          await db.from("linkedin_enrollments").update({ replied_at: now, status: "replied" }).eq("id", e.id);
+          await bump(e.campaign_id);
+        }
       }
     }
     return "ok";

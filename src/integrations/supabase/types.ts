@@ -132,6 +132,7 @@ export type Database = {
           provider_message_id: string | null
           sent_at: string | null
           status: string
+          unsubscribe_token_hash: string | null
           updated_at: string
           workspace_id: string
         }
@@ -146,6 +147,7 @@ export type Database = {
           provider_message_id?: string | null
           sent_at?: string | null
           status?: string
+          unsubscribe_token_hash?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -160,6 +162,7 @@ export type Database = {
           provider_message_id?: string | null
           sent_at?: string | null
           status?: string
+          unsubscribe_token_hash?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -1394,6 +1397,7 @@ export type Database = {
           message: string
           owner_id: string | null
           profile_viewed_at: string | null
+          provider_chat_id: string | null
           provider_result_id: string | null
           sender_account_id: string | null
           status: string
@@ -1421,6 +1425,7 @@ export type Database = {
           message?: string
           owner_id?: string | null
           profile_viewed_at?: string | null
+          provider_chat_id?: string | null
           provider_result_id?: string | null
           sender_account_id?: string | null
           status?: string
@@ -1448,6 +1453,7 @@ export type Database = {
           message?: string
           owner_id?: string | null
           profile_viewed_at?: string | null
+          provider_chat_id?: string | null
           provider_result_id?: string | null
           sender_account_id?: string | null
           status?: string
@@ -2192,6 +2198,39 @@ export type Database = {
           },
         ]
       }
+      people_search_history: {
+        Row: {
+          account_id: string
+          config: Json
+          created_at: string
+          id: string
+          label: string
+          result_count: number | null
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          account_id: string
+          config: Json
+          created_at?: string
+          id?: string
+          label: string
+          result_count?: number | null
+          user_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          account_id?: string
+          config?: Json
+          created_at?: string
+          id?: string
+          label?: string
+          result_count?: number | null
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       platform_administrators: {
         Row: {
           created_at: string
@@ -2896,6 +2935,43 @@ export type Database = {
       }
       current_workspace_id: { Args: never; Returns: string }
       ensure_current_workspace: { Args: never; Returns: string }
+      fair_linkedin_candidates: {
+        Args: { _campaign?: string }
+        Returns: {
+          action: string
+          alternate_message: string
+          attempts: number
+          automated: boolean
+          branch_false: number | null
+          branch_true: number | null
+          campaign_id: string
+          condition: string
+          contact_id: string | null
+          created_at: string
+          delay_days: number
+          done_at: string | null
+          due_at: string
+          error: string | null
+          id: string
+          message: string
+          owner_id: string | null
+          profile_viewed_at: string | null
+          provider_chat_id: string | null
+          provider_result_id: string | null
+          sender_account_id: string | null
+          status: string
+          step_order: number
+          updated_at: string
+          variant: string
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "linkedin_tasks"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       get_workspace_invite: {
         Args: { _token: string }
         Returns: {
@@ -2953,6 +3029,10 @@ export type Database = {
         Returns: undefined
       }
       remove_workspace_member: { Args: { _user: string }; Returns: undefined }
+      reserve_mailbox_send: {
+        Args: { _mailbox: string; _workspace: string }
+        Returns: boolean
+      }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
         Args: {
@@ -2968,6 +3048,10 @@ export type Database = {
         Returns: undefined
       }
       switch_workspace: { Args: { _workspace: string }; Returns: string }
+      unsubscribe_marketing_recipient: {
+        Args: { _hash: string }
+        Returns: boolean
+      }
       update_linkedin_sequence: {
         Args: { _campaign: string; _steps: string[] }
         Returns: undefined

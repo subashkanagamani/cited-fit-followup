@@ -41,11 +41,11 @@ export async function resendCheck(apiKey: string) {
   throw new Error(`Resend rejected this API key: ${msg}`);
 }
 
-export async function resendSend(apiKey: string, from: string, to: string, subject: string, html: string) {
+export async function resendSend(apiKey: string, from: string, to: string, subject: string, html: string, headers?: Record<string, string>) {
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject, html, text: html.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "") }),
+    body: JSON.stringify({ from, to: [to], subject, html, headers, text: html.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "") }),
   });
   if (!res.ok) throw new Error(`Resend [${res.status}]: ${await readError(res)}`);
   return ((await res.json()) as { id: string }).id;

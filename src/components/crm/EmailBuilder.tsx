@@ -39,7 +39,7 @@ const DEFAULTS: Record<BlockType, P> = {
   quote: { text: "“This changed how our team works.”", author: "Happy customer", color: "#374151" },
   list: { items: "First benefit\nSecond benefit\nThird benefit", color: "#374151" },
   html: { html: "<p>Custom HTML</p>" },
-  footer: { text: "You're receiving this because you opted in to updates.\nYour Company · Address", unsubscribe: "mailto:unsubscribe@example.com", color: "#9ca3af" },
+  footer: { text: "You're receiving this because you opted in to updates.\nYour Company · Address", unsubscribe: "{{unsubscribe_url}}", color: "#9ca3af" },
 };
 const PALETTE: { type: BlockType; label: string; icon: typeof Type }[] = [
   { type: "heading", label: "Heading", icon: Heading1 }, { type: "text", label: "Text", icon: Type },

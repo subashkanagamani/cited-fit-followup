@@ -1,3 +1,9 @@
+# Launch audit fixes
+- [ ] Implement verified marketing unsubscribe and consent enforcement.
+- [ ] Fix active-workspace billing, queue fairness, mailbox safety and reply attribution.
+- [ ] Add automatic search history, selectable report metrics and campaign-scoped dashboard rates.
+- [ ] Verify tests and signed-in flows without outreach; external signing key and delivery tests remain blocked.
+
 # Checklist gap completion
 - [x] Audit uploaded feature checklist and add confirmed gaps: public pages/recovery, workspace selector, saved views/reports, WhatsApp history, email events, automation conditions/update trigger, platform-admin controls and usage events. Existing workflows preserved; details in CHECKLIST_AUDIT.md.
 - [x] Verify public pages, recovery form, saved report/view readback, unauthorized workspace/admin access, report mobile layout and focused tests; latest build OK. Temporary definitions removed; no outreach sent.

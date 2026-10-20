@@ -102,16 +102,22 @@ export async function runDueEmailSequences(max = 5) {
       await db.from("email_sequence_enrollments").update({ status: "unenrolled", last_error: !c?.email ? "Contact has no email address" : "Contact is marked do-not-contact" }).eq("id", e.id);
       continue;
     }
-    // Stop if they already replied (backup check).
-    if (settings.stop_on_reply && e.last_sent_at && (await contactReplied(mb, c.email, e.created_at).catch(() => false))) {
-      await markReplied(e.id);
-      continue;
+    // A missing reply check is not evidence of no reply.
+    if (settings.stop_on_reply && e.last_sent_at) {
+      try {
+        if (await contactReplied(mb, c.email, e.last_sent_at)) { await markReplied(e.id); continue; }
+      } catch (error) {
+        await db.from("email_sequence_enrollments").update({ status: "paused", last_error: `Reply check unavailable: ${(error as Error).message}`.slice(0, 300) }).eq("id", e.id);
+        continue;
+      }
     }
-    // Reserve the mailbox slot before sending so concurrent runs can't double-send.
-    const gap = (mb.min_gap_minutes + Math.random() * mb.min_gap_minutes) * 60000;
-    const { data: reserved } = await db.from("mailboxes").update({ next_send_at: new Date(Date.now() + gap).toISOString(), sent_day: today, sent_today: sentToday + 1 })
-      .eq("id", mb.id).or(`next_send_at.is.null,next_send_at.lte.${now.toISOString()}`).select("id");
-    if (!reserved?.length) { busy.add(mb.id); continue; }
+    const { data: reserved, error: reservationError } = await db.rpc('reserve_mailbox_send', { _mailbox: mb.id, _workspace: e.workspace_id });
+    if (reservationError) throw reservationError;
+    if (!reserved) { busy.add(mb.id); continue; }
+    // Persist delivery review before network dispatch, so an interrupted send cannot be repeated.
+    const { data: claimed, error: claimError } = await db.from('email_sequence_enrollments').update({ status: 'failed', last_error: 'Delivery reserved — verify before resuming' }).eq('id', e.id).eq('status', 'active').select('id').maybeSingle();
+    if (claimError) throw claimError;
+    if (!claimed) continue;
     busy.add(mb.id);
     const contact = { ...c, company_name: (c as { companies?: { name?: string } | null }).companies?.name ?? "" } as Record<string, unknown>;
     const sender = { name: mb.name, signature: mb.signature };
@@ -139,7 +145,7 @@ export async function runDueEmailSequences(max = 5) {
 export async function markReplied(enrollmentId: string) {
   const db = await admin();
   const now = new Date().toISOString();
-  const { data: e } = await db.from("email_sequence_enrollments").update({ status: "replied", replied_at: now }).eq("id", enrollmentId).in("status", ["active", "waiting_task", "completed"]).select("*").maybeSingle();
+  const { data: e } = await db.from("email_sequence_enrollments").update({ status: "replied", replied_at: now }).eq("id", enrollmentId).in("status", ["active", "waiting_task", "completed", "paused"]).select("*").maybeSingle();
   if (!e) return;
   await db.from("email_sequence_messages").insert({ workspace_id: e.workspace_id, enrollment_id: e.id, sequence_id: e.sequence_id, contact_id: e.contact_id, step: e.current_step, kind: "reply", status: "replied" });
   await db.from("activities").insert({ entity_type: "contact", entity_id: e.contact_id, kind: "email_reply", summary: "Replied to a sales sequence email — sequence stopped", owner_id: e.enrolled_by, workspace_id: e.workspace_id });

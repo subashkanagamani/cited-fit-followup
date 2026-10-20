@@ -60,10 +60,10 @@ export async function sendFromMailbox(mb: MailboxRow, to: { email: string; name:
   return JSON.stringify({ tid: draft.conversationId });
 }
 
-/** True when the contact has emailed this mailbox since `since`. SMTP accounts can't check (use "Mark replied"). */
+/** Fail closed when reply detection is unsupported or unavailable. */
 export async function contactReplied(mb: MailboxRow, email: string, since: string) {
-  const s = await secretOf(mb).catch(() => null);
-  if (!s || s.kind === "smtp") return false;
+  const s = await secretOf(mb);
+  if (s.kind === "smtp") throw new Error("Automatic reply checks are unavailable for SMTP. Review the inbox and mark replies, or disable automatic reply checking explicitly.");
   try {
     if (mb.provider === "GOOGLE") {
       const q = encodeURIComponent(`from:${email} after:${Math.floor(new Date(since).getTime() / 1000)}`);
@@ -73,7 +73,7 @@ export async function contactReplied(mb: MailboxRow, email: string, since: strin
     const f = encodeURIComponent(`from/emailAddress/address eq '${email.replace(/'/g, "''")}' and receivedDateTime ge ${new Date(since).toISOString()}`);
     const j = (await (await gw(mb, s.key, `/me/messages?$top=1&$select=id&$filter=${f}`)).json()) as { value?: unknown[] };
     return !!j.value?.length;
-  } catch (e) { if (e instanceof ReconnectNeeded) throw e; return false; }
+  } catch (e) { throw e; }
 }
 
 export async function providerProfile(provider: "GOOGLE" | "OUTLOOK", key: string) {
