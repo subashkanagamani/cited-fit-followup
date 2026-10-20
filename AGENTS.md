@@ -16,3 +16,7 @@
 - Email callbacks verify Svix signatures and deduplicate event IDs; suppress bounced/complained contacts before further sends.
 - Platform administrators use a separate service-managed role table; verify its role server-side before privileged operations.
 - Public pages share navigation and metadata helpers; pricing uses the existing minor-unit catalog.
+- Marketing emails include recipient-bound hashed unsubscribe tokens; public GET confirms and POST withdraws workspace-scoped consent to prevent link scanners opting users out.
+- Mailbox slots reserve atomically in a service-only RPC before dispatch; missing reply verification pauses follow-ups to prevent unsafe sends.
+- LinkedIn due candidates use campaign/action lanes before limiting; chat-linked or unambiguous outbound evidence alone earns reply credit.
+- Search history stores caller-owned filters in the active workspace; reports count distinct recipient events and preserve selected metrics on save.
