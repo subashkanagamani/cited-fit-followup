@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useRows } from "@/lib/crm-data";
+import { SearchHistory } from "./SearchHistory";
 import { SavedConfigurations } from "@/components/crm/SavedConfigurations";
 import type { Json } from "@/integrations/supabase/types";
 import { addSearchPeople, listSearchAccounts, lookupSearchParam, runPeopleSearch, type SearchPerson } from "@/lib/sales-nav.functions";
@@ -63,7 +64,7 @@ export function SalesNavSearch() {
   const { data: accounts = [], isLoading: accLoading } = useQuery({ queryKey: ["sn-accounts"], queryFn: () => listAcc(), staleTime: 300_000 });
   const { data: lists = [] } = useRows("contact_lists");
   const [accountId, setAccountId] = useState("");
-  useEffect(() => { if (!accountId && accounts.length) setAccountId((accounts.find((a) => a.salesNav) ?? accounts[0])!.id); }, [accounts, accountId]);
+  useEffect(() => { if (!accountId && accounts.length) { const firstAccount = accounts.find((a) => a.salesNav) ?? accounts[0]; if (firstAccount) setAccountId(firstAccount.id); } }, [accounts, accountId]);
   const acct = accounts.find((a) => a.id === accountId); const sn = !!acct?.salesNav;
 
   const [url, setUrl] = useState("");
@@ -101,11 +102,15 @@ export function SalesNavSearch() {
     return b;
   }, [sn, kw, first, last, tok, ranges, seniority, ctype, dist, langs, spot]);
 
+  const filterConfig = { url, kw, first, last, tok, ranges, seniority, ctype, dist, langs, spot };
+  const applySearch = (v: Json) => { const c = v as { url?: string; kw?: string; first?: string; last?: string; tok?: Record<string, Tok[]>; ranges?: Record<string, string[]>; seniority?: Tok[]; ctype?: string[]; dist?: (number | string)[]; langs?: string[]; spot?: string[] }; setUrl(c.url ?? ""); setKw(c.kw ?? ""); setFirst(c.first ?? ""); setLast(c.last ?? ""); setTok(c.tok ?? {}); setRanges(c.ranges ?? {}); setSeniority(c.seniority ?? []); setCtype(c.ctype ?? []); setDist(c.dist ?? []); setLangs(c.langs ?? []); setSpot(c.spot ?? []); toast.success("Saved search loaded — click Search"); };
+
   const run = async (more = false) => {
     if (!accountId) return;
     setBusy(true);
     try {
-      const r = await search({ data: more && cursor ? { accountId, cursor, limit: 25 } : url.trim() ? { accountId, url: url.trim(), limit: 25 } : { accountId, body, limit: 25 } });
+      const r = await search({ data: more && cursor ? { accountId, cursor, limit: 25 } : url.trim() ? { accountId, url: url.trim(), limit: 25, filterConfig } : { accountId, body, limit: 25, filterConfig } });
+      if (!more) { qc.invalidateQueries({ queryKey: ['people-search-history'] }); if (!r.historySaved) toast.warning('Search succeeded, but history could not be saved.'); }
       setRows((p) => more ? [...p, ...r.items] : r.items); setTotal(r.total); setCursor(r.cursor); if (!more) setSel(new Set());
     } catch (e) { toast.error((e as Error).message); }
     setBusy(false);
@@ -122,7 +127,8 @@ export function SalesNavSearch() {
 
   return <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
     <aside className="space-y-3">
-      <SavedConfigurations kind="view" entity="lead_finder_search" config={{ url, kw, first, last, tok, ranges, seniority, ctype, dist, langs, spot } as unknown as Json} onApply={(v) => { const c = v as { url?: string; kw?: string; first?: string; last?: string; tok?: Record<string, Tok[]>; ranges?: Record<string, string[]>; seniority?: Tok[]; ctype?: string[]; dist?: (number | string)[]; langs?: string[]; spot?: string[] }; setUrl(c.url ?? ""); setKw(c.kw ?? ""); setFirst(c.first ?? ""); setLast(c.last ?? ""); setTok(c.tok ?? {}); setRanges(c.ranges ?? {}); setSeniority(c.seniority ?? []); setCtype(c.ctype ?? []); setDist(c.dist ?? []); setLangs(c.langs ?? []); setSpot(c.spot ?? []); toast.success("Saved search loaded — click Search"); }} />
+      <SearchHistory onApply={applySearch} />
+      <SavedConfigurations kind="view" entity="lead_finder_search" config={{ url, kw, first, last, tok, ranges, seniority, ctype, dist, langs, spot } as unknown as Json} onApply={applySearch} />
       <Select value={accountId} onValueChange={(v) => { setAccountId(v); setRows([]); setTotal(null); }}><SelectTrigger><SelectValue /></SelectTrigger>
         <SelectContent>{accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name} · {a.salesNav ? "Sales Navigator" : "LinkedIn"}</SelectItem>)}</SelectContent></Select>
       {!sn && <p className="rounded-md bg-warning-soft p-2.5 text-xs">This account has no Sales Navigator, so only regular LinkedIn filters are shown, and you'll get fewer results. Pick an account with Sales Navigator to get every filter and the same results.</p>}

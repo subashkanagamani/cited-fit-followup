@@ -120,6 +120,20 @@
       "when": 1792480520035,
       "tag": "0016_usage_and_email_engagement_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1792487941191,
+      "tag": "0017_launch_sending_safety",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1792488028753,
+      "tag": "0018_fair_linkedin_queue_and_chat_attribution",
+      "breakpoints": true
     }
   ]
 }

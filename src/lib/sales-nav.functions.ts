@@ -52,6 +52,7 @@ export const runPeopleSearch = createServerFn({ method: 'POST' }).middleware([re
     body: z.record(z.string(), z.unknown()).optional(),
     cursor: z.string().max(4000).optional(),
     limit: z.number().int().min(10).max(100).default(25),
+    filterConfig: z.record(z.string(), z.unknown()).optional(),
   }).parse(v))
   .handler(async ({ data, context }) => {
     const acct = await ownAccount(context.userId, data.accountId);
@@ -80,7 +81,13 @@ export const runPeopleSearch = createServerFn({ method: 'POST' }).middleware([re
       };
     });
     const paging = (r['paging'] ?? {}) as Record<string, unknown>;
-    return { items, total: typeof paging['total_count'] === 'number' ? paging['total_count'] : null, cursor: s(r['cursor']), salesNav };
+    const total = typeof paging['total_count'] === 'number' ? paging['total_count'] : null;
+    let historySaved = true;
+    if (!data.cursor) {
+      const { error: historyError } = await context.supabase.from('people_search_history').insert({ account_id: data.accountId, label: data.url ? 'LinkedIn search link' : String(data.body?.['keywords'] ?? 'People search').slice(0, 100), config: (data.filterConfig ?? { url: data.url ?? '', body: data.body ?? {} }) as import('@/integrations/supabase/types').Json, result_count: total });
+      historySaved = !historyError;
+    }
+    return { items, total, cursor: s(r['cursor']), salesNav, historySaved };
   });
 
 const personSchema = z.object({ provider_id: z.string().nullable(), public_id: z.string().nullable(), name: z.string().max(200), first_name: z.string().nullable(), last_name: z.string().nullable(), headline: z.string().nullable(), location: z.string().nullable(), company: z.string().nullable(), title: z.string().nullable(), picture: z.string().nullable(), linkedin_url: z.string().nullable() }).passthrough();

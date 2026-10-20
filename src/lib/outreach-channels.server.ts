@@ -1,11 +1,15 @@
 import {loadIntegration,resendSend,waSendTemplate,waTemplates} from './providers.server';
 import {personalizeMessage} from './linkedin-rules';
-export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>,workspaceId:string){
+export async function sendOutreachChannel(action:string,raw:string,contact:Record<string,unknown>,workspaceId:string,campaignId:string){
  if(action==='send_email'){
   if(!contact['email_opt_in']||typeof contact['email']!=='string'||!contact['email'])throw new Error('Contact has no email consent or address');
   const config=await loadIntegration<{api_key:string}>('resend',workspaceId);if(!config)throw new Error('Add a sender domain before running email steps');const email=config.config['from_email'],name=config.config['from_name'];if(!email)throw new Error('Verify a sender domain and choose a From email');if(config.config['mode']==='managed'&&config.config['status']!=='verified')throw new Error('Sender domain is not verified');const key=config.secret.api_key||process.env['RESEND_API_KEY'];if(!key)throw new Error('Email sending is not enabled');const from=name?`${name} <${email}>`:email;
   const lines=personalizeMessage(raw,contact).split('\n');const subject=lines.shift()?.trim();if(!subject||!lines.join('\n').trim())throw new Error('Email requires a subject on the first line and a body below');
-  const html=lines.join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\n','<br>');return resendSend(key,from,contact['email'],subject,html);
+  const html=lines.join('\n').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\n','<br>');const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');
+  const {data:r,error}=await db.from('campaign_recipients').insert({workspace_id:workspaceId,campaign_id:campaignId,contact_id:typeof contact['id']==='string'?contact['id']:null,channel:'email',address:contact['email'],status:'needs_review'}).select('id').single();if(error)throw error;
+  const {prepareMarketingEmail}=await import('./marketing-unsubscribe.server');const prepared=await prepareMarketingEmail(r.id,html);
+  const id=await resendSend(key,from,contact['email'],subject,prepared.html,prepared.headers);
+  const {error:saveError}=await db.from('campaign_recipients').update({status:'sent',provider_message_id:id,sent_at:new Date().toISOString()}).eq('id',r.id);if(saveError)throw saveError;return id;
  }
  if(action==='send_whatsapp'){
   if(!contact['whatsapp_opt_in']||typeof contact['mobile']!=='string'||!contact['mobile'])throw new Error('Contact has no WhatsApp consent or mobile number');

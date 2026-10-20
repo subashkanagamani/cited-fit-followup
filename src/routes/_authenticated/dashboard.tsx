@@ -13,6 +13,7 @@ import { useWorkspace } from '@/lib/workspace';
 import { useServerFn } from '@tanstack/react-start';
 import { listUnipileAccounts } from '@/lib/integrations.functions';
 import { AccountStatistics } from '@/components/crm/AccountStatistics';
+import { campaignReplyMetrics } from '@/lib/campaign-metrics';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Outreach Overview — RevoLogic" }, { name: "description", content: "Your outreach performance, active campaigns, inbox replies, and sales pipeline at a glance." }, { property: "og:title", content: "Outreach Overview — RevoLogic" }, { property: "og:description", content: "Track prospects, campaign activity, replies, and sales outcomes in your workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -54,13 +55,12 @@ function Dashboard() {
   });
   const enrollments = data?.enrollments ?? [];
   const campaign = data?.campaigns.find(c => c.status === "sent") ?? data?.campaigns[0];
-  const leads = enrollments.filter(e => e.campaign_id === campaign?.id);
-  const replied = enrollments.filter(e => e.replied_at).length;
-  const rate = enrollments.length ? `${(100 * replied / enrollments.length).toFixed(1)}%` : "0%";
+  const { leads, replied, replyRate, positiveReplyRate } = campaignReplyMetrics(enrollments, campaign?.id);
+  const rate = `${replyRate.toFixed(1)}%`;
   const openDeals = deals.filter(d => d.status === "open");
   const metrics = [
-    { label: "Meetings booked", value: enrollments.filter(e => e.outcome === "booked").length, icon: CalendarCheck, to: "/campaigns" as const },
-    { label: "Positive reply rate", value: replied ? `${(100 * enrollments.filter(e => ['interested', 'booked'].includes(e.outcome)).length / replied).toFixed(1)}%` : '0%', icon: ThumbsUp, to: '/inbox' as const },
+    { label: "Meetings booked", value: leads.filter(e => e.outcome === "booked").length, icon: CalendarCheck, to: "/campaigns" as const },
+    { label: "Positive reply rate", value: `${positiveReplyRate.toFixed(1)}%`, icon: ThumbsUp, to: '/inbox' as const },
     { label: "Reply rate", value: rate, icon: MessageSquare, to: "/inbox" as const },
     { label: "Actions (7d)", value: data?.actions ?? 0, icon: Send, to: "/campaigns" as const },
     { label: "Prospects", value: contacts.length, icon: Users, to: "/contacts" as const },
@@ -82,7 +82,7 @@ function Dashboard() {
     { label: 'Add or import prospects', done: contacts.length > 0, to: '/contacts' as const },
     { label: 'Build your first sequence', done: (data?.campaigns ?? []).some(c => c.steps.length > 0), to: '/campaigns' as const },
     { label: 'Launch the campaign', done: (data?.campaigns ?? []).some(c => c.status === 'sent'), to: '/campaigns' as const },
-    { label: 'Handle your first reply', done: replied > 0, to: '/inbox' as const },
+    { label: 'Handle your first reply', done: enrollments.some(e => e.replied_at), to: '/inbox' as const },
   ];
   const chart = Array.from({ length: 30 }, (_, i) => { const date = new Date(Date.now() - (29 - i) * 86400000).toISOString().slice(0, 10); return { date: date.slice(5), actions: data?.history.filter(t => t.done_at?.startsWith(date)).length ?? 0 }; });
   const ready = contacts.filter(c => c.status === 'active' && !c.do_not_contact && ['none', 'connected'].includes(c.linkedin_status));

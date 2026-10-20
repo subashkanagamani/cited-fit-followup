@@ -160,7 +160,7 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     const p = await import("./providers.server");
     const db = await admin();
     const integ = await p.loadIntegration(data.channel === "email" ? "resend" : "whatsapp", camp.workspace_id);
-    if (!integ) throw new Error(data.channel === "email" ? "Connect Resend in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
+    if (!integ) throw new Error(data.channel === "email" ? "Set up Email in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
     if (data.channel === "email" && !integ.config["from_email"]) throw new Error("Verify your sender domain and choose a From email on the Email → Sender domain tab first.");
     if (data.channel === "email" && integ.config["mode"] === "managed" && integ.config["status"] !== "verified") throw new Error("Your sender domain isn't verified yet.");
     if (data.channel === "email" && !integ.secret["api_key"]) { const k = process.env["RESEND_API_KEY"]; if (!k) throw new Error("Email sending isn't enabled on this platform yet."); integ.secret["api_key"] = k; }
@@ -201,10 +201,12 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
       if(!allowed||!contact||(data.channel==="email"?!contact.email_opt_in:!contact.whatsapp_opt_in)){await db.from("campaign_recipients").update({status:"skipped",error:"Contact suppressed or consent withdrawn"}).eq("id",r.id);continue;}
       const {data:claimed,error:claimError}=await db.from('campaign_recipients').update({status:'needs_review',error:'Delivery reservation: confirm before retrying'}).eq('id',r.id).eq('status','queued').select('id').maybeSingle();
       if(claimError)throw claimError;if(!claimed)continue;
-      const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
+      const c: Record<string, string | null> = { first_name: contact.first_name, last_name: contact.last_name, email: contact.email, job_title: contact.job_title };
       try {
+        const { prepareMarketingEmail } = await import('./marketing-unsubscribe.server');
+        const email = data.channel === 'email' ? await prepareMarketingEmail(r.id, (/^\s*<(!doctype|html)/i.test(camp.body) ? fill(camp.body, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? v : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")]))) : fill(camp.body, c).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'))) : null;
         const id = data.channel === "email"
-          ? await p.resendSend(integ.secret["api_key"]!, from, r.address, fill(camp.subject, c), (/^\s*<(!doctype|html)/i.test(camp.body) ? fill(camp.body, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? v : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")]))) : fill(camp.body, c).replace(/\n/g, "<br>")))
+          ? await p.resendSend(integ.secret['api_key'] ?? '', from, r.address, fill(camp.subject, c), email?.html ?? '', email?.headers)
           : await p.waSendTemplate(integ.secret["access_token"]!, integ.config["phone_number_id"]!, r.address, camp.template_name, camp.template_language,
               /\{\{1\}\}/.test(camp.message || "") || camp.message === "" ? [c["first_name"] ?? "there"] : []);
         await db.from("campaign_recipients").update({ status: "sent", error: null, provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);

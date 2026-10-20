@@ -46,6 +46,7 @@ import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedContactsIdRouteImport } from './routes/_authenticated/contacts.$id'
 import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/return'
 import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/email/events'
+import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
 import { Route as ApiPublicUnipileEventsRouteImport } from './routes/api/public/unipile/events'
@@ -245,6 +246,12 @@ const ApiPublicEmailEventsRoute = ApiPublicEmailEventsRouteImport.update({
   path: '/api/public/email/events',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailUnsubscribeRoute =
+  ApiPublicEmailUnsubscribeRouteImport.update({
+    id: '/api/public/email/unsubscribe',
+    path: '/api/public/email/unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLinkedinRunnerRoute =
   ApiPublicHooksLinkedinRunnerRouteImport.update({
     id: '/api/public/hooks/linkedin-runner',
@@ -311,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
+  '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -354,6 +362,7 @@ export interface FileRoutesByTo {
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
+  '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -399,6 +408,7 @@ export interface FileRoutesById {
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
+  '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -444,6 +454,7 @@ export interface FileRouteTypes {
     | '/contacts/'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
+    | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -487,6 +498,7 @@ export interface FileRouteTypes {
     | '/contacts'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
+    | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -531,6 +543,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contacts/'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
+    | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -549,6 +562,7 @@ export interface RootRouteChildren {
   InviteTokenRoute: typeof InviteTokenRoute
   ApiOauthMailReturnRoute: typeof ApiOauthMailReturnRoute
   ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
+  ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
   ApiPublicUnipileEventsRoute: typeof ApiPublicUnipileEventsRoute
@@ -817,6 +831,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicEmailEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/unsubscribe': {
+      id: '/api/public/email/unsubscribe'
+      path: '/api/public/email/unsubscribe'
+      fullPath: '/api/public/email/unsubscribe'
+      preLoaderRoute: typeof ApiPublicEmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/linkedin-runner': {
       id: '/api/public/hooks/linkedin-runner'
       path: '/api/public/hooks/linkedin-runner'
@@ -930,6 +951,7 @@ const rootRouteChildren: RootRouteChildren = {
   InviteTokenRoute: InviteTokenRoute,
   ApiOauthMailReturnRoute: ApiOauthMailReturnRoute,
   ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,
+  ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,
   ApiPublicUnipileEventsRoute: ApiPublicUnipileEventsRoute,
