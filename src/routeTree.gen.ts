@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as IntegrationsOverviewRouteImport } from './routes/integrations-overview'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedLeadFinderRouteImport } from './routes/_authentic
 import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticated/linkedin'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedPlatformAdminRouteImport } from './routes/_authenticated/platform-admin'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
@@ -61,6 +63,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IntegrationsOverviewRoute = IntegrationsOverviewRouteImport.update({
@@ -163,6 +170,12 @@ const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPlatformAdminRoute =
+  AuthenticatedPlatformAdminRouteImport.update({
+    id: '/platform-admin',
+    path: '/platform-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReportBuilderRoute =
   AuthenticatedReportBuilderRouteImport.update({
     id: '/report-builder',
@@ -258,6 +271,7 @@ const ApiPublicWhatsappWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -277,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -298,6 +313,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -317,6 +333,7 @@ export interface FileRoutesByTo {
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -340,6 +357,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -359,6 +377,7 @@ export interface FileRoutesById {
   '/_authenticated/linkedin': typeof AuthenticatedLinkedinRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
@@ -382,6 +401,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/contact'
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
@@ -401,6 +421,7 @@ export interface FileRouteTypes {
     | '/linkedin'
     | '/lists'
     | '/onboarding'
+    | '/platform-admin'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -422,6 +443,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/contact'
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
@@ -441,6 +463,7 @@ export interface FileRouteTypes {
     | '/linkedin'
     | '/lists'
     | '/onboarding'
+    | '/platform-admin'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -463,6 +486,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/contact'
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
@@ -482,6 +506,7 @@ export interface FileRouteTypes {
     | '/_authenticated/linkedin'
     | '/_authenticated/lists'
     | '/_authenticated/onboarding'
+    | '/_authenticated/platform-admin'
     | '/_authenticated/report-builder'
     | '/_authenticated/segments'
     | '/_authenticated/sequences'
@@ -505,6 +530,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ContactRoute: typeof ContactRoute
   IntegrationsOverviewRoute: typeof IntegrationsOverviewRoute
   PricingRoute: typeof PricingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -538,6 +564,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/integrations-overview': {
@@ -671,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/platform-admin': {
+      id: '/_authenticated/platform-admin'
+      path: '/platform-admin'
+      fullPath: '/platform-admin'
+      preLoaderRoute: typeof AuthenticatedPlatformAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/report-builder': {
@@ -812,6 +852,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLinkedinRoute: typeof AuthenticatedLinkedinRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedPlatformAdminRoute: typeof AuthenticatedPlatformAdminRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
@@ -841,6 +882,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLinkedinRoute: AuthenticatedLinkedinRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedPlatformAdminRoute: AuthenticatedPlatformAdminRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
@@ -861,6 +903,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ContactRoute: ContactRoute,
   IntegrationsOverviewRoute: IntegrationsOverviewRoute,
   PricingRoute: PricingRoute,
   ResetPasswordRoute: ResetPasswordRoute,

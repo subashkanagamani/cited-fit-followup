@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { PageHeader } from '@/components/crm/PageHeader';
-import { OutreachReports } from '@/components/crm/OutreachOperations';
+import { CustomReports } from '@/components/crm/CustomReports';
 
 export const Route = createFileRoute('/_authenticated/report-builder')({
   head: () => ({ meta: [
@@ -15,5 +15,5 @@ export const Route = createFileRoute('/_authenticated/report-builder')({
 });
 
 function ReportBuilderPage() {
-  return <div className="space-y-6"><PageHeader title="Report Builder" /><OutreachReports /></div>;
+  return <div className="space-y-6"><PageHeader title="Report Builder" /><CustomReports /></div>;
 }
