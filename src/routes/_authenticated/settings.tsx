@@ -126,13 +126,11 @@ function SendingAccounts() {
         )}
       </ChannelCard>
 
-      <ChannelCard
-        icon={Mail} title="Email campaigns"
-        purpose="Bulk marketing emails to many leads at once. Requires a verified sender domain so emails stay out of spam."
-        status={<StatusPill ok={!!data?.resend} okText="Ready" badText="Setup needed" />}
-      >
+      <div>
+        <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Mail className="size-4 text-primary" />Email campaigns</h2>
+        <p className="mb-3 text-xs text-muted-foreground">Bulk marketing emails to many leads at once. Requires a verified sender domain so emails stay out of spam.</p>
         <EmailSenderDomain />
-      </ChannelCard>
+      </div>
 
       <ChannelCard
         icon={Send} title="Email sequences"
