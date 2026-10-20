@@ -242,6 +242,7 @@ export type Database = {
           id: string
           message: string
           name: string
+          status: string
         }
         Insert: {
           created_at?: string
@@ -249,6 +250,7 @@ export type Database = {
           id?: string
           message: string
           name: string
+          status?: string
         }
         Update: {
           created_at?: string
@@ -256,6 +258,7 @@ export type Database = {
           id?: string
           message?: string
           name?: string
+          status?: string
         }
         Relationships: []
       }
@@ -2245,6 +2248,68 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      platform_audit_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: Json
+          id: string
+          target_id: string | null
+          target_type: string
+        }
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: []
+      }
+      platform_workspace_notes: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          workspace_id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          id?: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_workspace_notes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
