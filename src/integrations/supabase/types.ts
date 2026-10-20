@@ -2539,21 +2539,27 @@ export type Database = {
       }
       saas_workspaces: {
         Row: {
+          access_mode: string
           created_at: string
           id: string
           name: string
+          plan_override: string | null
           status: string
         }
         Insert: {
+          access_mode?: string
           created_at?: string
           id?: string
           name?: string
+          plan_override?: string | null
           status?: string
         }
         Update: {
+          access_mode?: string
           created_at?: string
           id?: string
           name?: string
+          plan_override?: string | null
           status?: string
         }
         Relationships: []
@@ -3122,6 +3128,10 @@ export type Database = {
         Returns: undefined
       }
       workspace_of_user: { Args: { _user: string }; Returns: string }
+      workspace_plan_limit: {
+        Args: { _kind: string; _ws: string }
+        Returns: number
+      }
       workspace_role: { Args: { _workspace: string }; Returns: string }
     }
     Enums: {

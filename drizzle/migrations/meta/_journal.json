@@ -148,6 +148,13 @@
       "when": 1792503727025,
       "tag": "0020_allow_outreach_usage_meter",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1792506117675,
+      "tag": "0021_workspace_access_mode",
+      "breakpoints": true
     }
   ]
 }
