@@ -28,7 +28,9 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const { redirect: back } = Route.useSearch();
-  const target = back && back.startsWith("/") && !back.startsWith("//") ? back : "/dashboard";
+  const safeTarget = back && back.startsWith("/") && !back.startsWith("//") && !back.includes("\\") ? back : "/dashboard";
+  const [storedTarget,setStoredTarget]=useState<string|null>(null);
+  const target=storedTarget??safeTarget;
   const navigate = useNavigate();
   const { session } = useSession();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -39,7 +41,8 @@ function AuthPage() {
   const [forgot, setForgot] = useState(false);
   const [resetSent, setResetSent] = useState(false);
 
-  useEffect(() => { if (session) navigate({ to: target, replace: true }); }, [session, target, navigate]);
+  useEffect(()=>{const saved=sessionStorage.getItem('auth-destination');if(saved?.startsWith('/')&&!saved.startsWith('//')&&!saved.includes('\\'))setStoredTarget(saved);},[]);
+  useEffect(() => { if (session) {sessionStorage.removeItem('auth-destination');navigate({ to: target, replace: true });} }, [session, target, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +68,7 @@ function AuthPage() {
   };
 
   const google = async () => {
+    sessionStorage.setItem("auth-destination",safeTarget);
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
     if (r.error) toast.error(r.error.message ?? "Google sign-in failed");
   };
@@ -90,7 +94,7 @@ function AuthPage() {
               {mode === 'in' && <Button type="button" variant="link" onClick={() => { setForgot(!forgot); setResetSent(false); }}>{forgot ? 'Back to password sign in' : 'Forgot password?'}</Button>}
             </form>
           </div>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span><Button variant="link" className="h-auto px-1 py-0" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Create an account" : "Sign in"}</Button></div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span><Button variant="link" className="h-auto px-1 py-0" onClick={() => {setMode(mode === "in" ? "up" : "in");setForgot(false);}}>{mode === "in" ? "Create an account" : "Sign in"}</Button></div>
         </div>
       </main>
       <footer className="px-6 pb-6 text-center text-xs text-muted-foreground">RevoLogic · Your sales workspace</footer>
