@@ -12,6 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ContactRouteImport } from './routes/contact'
+import { Route as IntegrationsOverviewRouteImport } from './routes/integrations-overview'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
@@ -28,6 +32,7 @@ import { Route as AuthenticatedLeadFinderRouteImport } from './routes/_authentic
 import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticated/linkedin'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedPlatformAdminRouteImport } from './routes/_authenticated/platform-admin'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
@@ -40,6 +45,7 @@ import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './ro
 import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authenticated/contacts.index'
 import { Route as AuthenticatedContactsIdRouteImport } from './routes/_authenticated/contacts.$id'
 import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/return'
+import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/email/events'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
 import { Route as ApiPublicUnipileEventsRouteImport } from './routes/api/public/unipile/events'
@@ -58,6 +64,26 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegrationsOverviewRoute = IntegrationsOverviewRouteImport.update({
+  id: '/integrations-overview',
+  path: '/integrations-overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
@@ -145,6 +171,12 @@ const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPlatformAdminRoute =
+  AuthenticatedPlatformAdminRouteImport.update({
+    id: '/platform-admin',
+    path: '/platform-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReportBuilderRoute =
   AuthenticatedReportBuilderRouteImport.update({
     id: '/report-builder',
@@ -208,6 +240,11 @@ const ApiOauthMailReturnRoute = ApiOauthMailReturnRouteImport.update({
   path: '/api/oauth/mail/return',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailEventsRoute = ApiPublicEmailEventsRouteImport.update({
+  id: '/api/public/email/events',
+  path: '/api/public/email/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksLinkedinRunnerRoute =
   ApiPublicHooksLinkedinRunnerRouteImport.update({
     id: '/api/public/hooks/linkedin-runner',
@@ -240,6 +277,10 @@ const ApiPublicWhatsappWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
+  '/integrations-overview': typeof IntegrationsOverviewRoute
+  '/pricing': typeof PricingRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
@@ -256,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -268,6 +310,7 @@ export interface FileRoutesByFullPath {
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -277,6 +320,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
+  '/integrations-overview': typeof IntegrationsOverviewRoute
+  '/pricing': typeof PricingRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
@@ -293,6 +340,7 @@ export interface FileRoutesByTo {
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -305,6 +353,7 @@ export interface FileRoutesByTo {
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -316,6 +365,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/contact': typeof ContactRoute
+  '/integrations-overview': typeof IntegrationsOverviewRoute
+  '/pricing': typeof PricingRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
@@ -332,6 +385,7 @@ export interface FileRoutesById {
   '/_authenticated/linkedin': typeof AuthenticatedLinkedinRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
@@ -344,6 +398,7 @@ export interface FileRoutesById {
   '/_authenticated/contacts/$id': typeof AuthenticatedContactsIdRoute
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
@@ -355,6 +410,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/contact'
+    | '/integrations-overview'
+    | '/pricing'
+    | '/reset-password'
     | '/analytics'
     | '/automations'
     | '/campaigns'
@@ -371,6 +430,7 @@ export interface FileRouteTypes {
     | '/linkedin'
     | '/lists'
     | '/onboarding'
+    | '/platform-admin'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -383,6 +443,7 @@ export interface FileRouteTypes {
     | '/contacts/$id'
     | '/contacts/'
     | '/api/oauth/mail/return'
+    | '/api/public/email/events'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -392,6 +453,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/contact'
+    | '/integrations-overview'
+    | '/pricing'
+    | '/reset-password'
     | '/analytics'
     | '/automations'
     | '/campaigns'
@@ -408,6 +473,7 @@ export interface FileRouteTypes {
     | '/linkedin'
     | '/lists'
     | '/onboarding'
+    | '/platform-admin'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -420,6 +486,7 @@ export interface FileRouteTypes {
     | '/contacts/$id'
     | '/contacts'
     | '/api/oauth/mail/return'
+    | '/api/public/email/events'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -430,6 +497,10 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/contact'
+    | '/integrations-overview'
+    | '/pricing'
+    | '/reset-password'
     | '/_authenticated/analytics'
     | '/_authenticated/automations'
     | '/_authenticated/campaigns'
@@ -446,6 +517,7 @@ export interface FileRouteTypes {
     | '/_authenticated/linkedin'
     | '/_authenticated/lists'
     | '/_authenticated/onboarding'
+    | '/_authenticated/platform-admin'
     | '/_authenticated/report-builder'
     | '/_authenticated/segments'
     | '/_authenticated/sequences'
@@ -458,6 +530,7 @@ export interface FileRouteTypes {
     | '/_authenticated/contacts/$id'
     | '/_authenticated/contacts/'
     | '/api/oauth/mail/return'
+    | '/api/public/email/events'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
     | '/api/public/unipile/events'
@@ -469,8 +542,13 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ContactRoute: typeof ContactRoute
+  IntegrationsOverviewRoute: typeof IntegrationsOverviewRoute
+  PricingRoute: typeof PricingRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   InviteTokenRoute: typeof InviteTokenRoute
   ApiOauthMailReturnRoute: typeof ApiOauthMailReturnRoute
+  ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
   ApiPublicUnipileEventsRoute: typeof ApiPublicUnipileEventsRoute
@@ -499,6 +577,34 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integrations-overview': {
+      id: '/integrations-overview'
+      path: '/integrations-overview'
+      fullPath: '/integrations-overview'
+      preLoaderRoute: typeof IntegrationsOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/analytics': {
@@ -613,6 +719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/platform-admin': {
+      id: '/_authenticated/platform-admin'
+      path: '/platform-admin'
+      fullPath: '/platform-admin'
+      preLoaderRoute: typeof AuthenticatedPlatformAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/report-builder': {
       id: '/_authenticated/report-builder'
       path: '/report-builder'
@@ -697,6 +810,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOauthMailReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/email/events': {
+      id: '/api/public/email/events'
+      path: '/api/public/email/events'
+      fullPath: '/api/public/email/events'
+      preLoaderRoute: typeof ApiPublicEmailEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/linkedin-runner': {
       id: '/api/public/hooks/linkedin-runner'
       path: '/api/public/hooks/linkedin-runner'
@@ -752,6 +872,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLinkedinRoute: typeof AuthenticatedLinkedinRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedPlatformAdminRoute: typeof AuthenticatedPlatformAdminRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
@@ -781,6 +902,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLinkedinRoute: AuthenticatedLinkedinRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedPlatformAdminRoute: AuthenticatedPlatformAdminRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
@@ -801,8 +923,13 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ContactRoute: ContactRoute,
+  IntegrationsOverviewRoute: IntegrationsOverviewRoute,
+  PricingRoute: PricingRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   InviteTokenRoute: InviteTokenRoute,
   ApiOauthMailReturnRoute: ApiOauthMailReturnRoute,
+  ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,
   ApiPublicUnipileEventsRoute: ApiPublicUnipileEventsRoute,

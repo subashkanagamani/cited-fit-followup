@@ -1,0 +1,12 @@
+import {createFileRoute} from '@tanstack/react-router';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {useServerFn} from '@tanstack/react-start';
+import {toast} from 'sonner';
+import {getPlatformOverview,setPlatformWorkspaceStatus} from '@/lib/checklist.functions';
+import {pageHead} from '@/lib/page-head';
+import {PageHeader} from '@/components/crm/PageHeader';
+import {Button} from '@/components/ui/button';
+import {usePagination} from '@/hooks/usePagination';
+import {ListPagination} from '@/components/crm/ListPagination';
+export const Route=createFileRoute('/_authenticated/platform-admin')({head:()=>pageHead('Platform administration','Restricted workspace administration and customer enquiries.'),component:Admin});
+function Admin(){const load=useServerFn(getPlatformOverview);const save=useServerFn(setPlatformWorkspaceStatus);const qc=useQueryClient();const {data,error,isPending}=useQuery({queryKey:['platform-overview'],queryFn:()=>load(),retry:false});const pages=usePagination(data?.workspaces??[]);return <div className="space-y-6"><PageHeader title="Platform administration"/>{error?<p role="alert" className="text-destructive">Platform administrator access required.</p>:isPending?<p>Loading workspaces…</p>:<><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Workspace','Members','Status','Action'].map(h=><th className="p-3" key={h}>{h}</th>)}</tr></thead><tbody>{pages.pageRows.map(w=><tr key={w.id} className="border-b"><td className="p-3">{w.name}</td><td className="p-3">{w.members}</td><td className="p-3">{w.status}</td><td className="p-3"><Button variant="outline" onClick={async()=>{const status=w.status==='active'?'suspended':'active';if(!confirm(`${status==='active'?'Restore':'Suspend'} ${w.name}?`))return;try{await save({data:{id:w.id,status}});qc.invalidateQueries({queryKey:['platform-overview']});}catch(e){toast.error((e as Error).message);}}}>{w.status==='active'?'Suspend':'Restore'}</Button></td></tr>)}</tbody></table></div><ListPagination {...pages}/><h2 className="text-xl font-semibold">Customer enquiries</h2>{data?.inquiries.map(i=><article key={i.id} className="border-b py-4"><p className="font-medium">{i.name} · {i.email}</p><p className="mt-2 whitespace-pre-wrap text-sm">{i.message}</p></article>)}{!data?.inquiries.length&&<p className="text-muted-foreground">No enquiries yet.</p>}</>}</div>}

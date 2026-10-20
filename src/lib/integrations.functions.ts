@@ -199,25 +199,28 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     for (const r of batch ?? []) {
       const contact=r.contact_id?byId.get(r.contact_id):null;const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:r.contact_id??"00000000-0000-0000-0000-000000000000"});if(allowError)throw allowError;
       if(!allowed||!contact||(data.channel==="email"?!contact.email_opt_in:!contact.whatsapp_opt_in)){await db.from("campaign_recipients").update({status:"skipped",error:"Contact suppressed or consent withdrawn"}).eq("id",r.id);continue;}
+      const {data:claimed,error:claimError}=await db.from('campaign_recipients').update({status:'needs_review',error:'Delivery reservation: confirm before retrying'}).eq('id',r.id).eq('status','queued').select('id').maybeSingle();
+      if(claimError)throw claimError;if(!claimed)continue;
       const c = (byId.get(r.contact_id!) ?? {}) as Record<string, string | null>;
       try {
         const id = data.channel === "email"
           ? await p.resendSend(integ.secret["api_key"]!, from, r.address, fill(camp.subject, c), (/^\s*<(!doctype|html)/i.test(camp.body) ? fill(camp.body, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? v : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")]))) : fill(camp.body, c).replace(/\n/g, "<br>")))
           : await p.waSendTemplate(integ.secret["access_token"]!, integ.config["phone_number_id"]!, r.address, camp.template_name, camp.template_language,
               /\{\{1\}\}/.test(camp.message || "") || camp.message === "" ? [c["first_name"] ?? "there"] : []);
-        await db.from("campaign_recipients").update({ status: "sent", provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);
+        await db.from("campaign_recipients").update({ status: "sent", error: null, provider_message_id: id, sent_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", r.id);
+        if(data.channel==='whatsapp')await db.from('whatsapp_messages').insert({workspace_id:camp.workspace_id,phone_number_id:integ.config['phone_number_id']??'',address:r.address,contact_id:r.contact_id,direction:'outbound',body:`${camp.template_name}: ${c['first_name']??'there'}`,provider_message_id:id,status:'sent'});
         if (r.contact_id) await db.from("activities").insert({ entity_type: "contact", entity_id: r.contact_id, kind: `${data.channel}_sent`, summary: `${data.channel === "email" ? "Email" : "WhatsApp"} sent: ${camp.name}`, owner_id: (context as Ctx).userId });
       } catch (e) {
-        await db.from("campaign_recipients").update({ status: "failed", error: String((e as Error).message).slice(0, 500), updated_at: new Date().toISOString() }).eq("id", r.id);
+        await db.from("campaign_recipients").update({ status: "needs_review", error: String((e as Error).message).slice(0, 500), updated_at: new Date().toISOString() }).eq("id", r.id);
       }
     }
 
     const { count: remaining } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("status", "queued");
-    const { count: failed } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).eq("status", "failed");
+    const { count: failed } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id).in("status", ["failed","needs_review"]);
     const { count: total } = await db.from("campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", camp.id);
     const done = !remaining;
     await db.from(table).update({ failed: failed ?? 0, ...(done ? { status: "sent", sent_at: new Date().toISOString() } : {}) }).eq("id", camp.id);
-    const { data: lastErr } = await db.from("campaign_recipients").select("error").eq("campaign_id", camp.id).eq("status", "failed").limit(1).maybeSingle();
+    const { data: lastErr } = await db.from("campaign_recipients").select("error").eq("campaign_id", camp.id).in("status", ["failed","needs_review"]).limit(1).maybeSingle();
     return { remaining: remaining ?? 0, failed: failed ?? 0, total: total ?? 0, lastError: lastErr?.error ?? null };
   });
 
@@ -241,9 +244,10 @@ export const linkedinStart = createServerFn({ method: "POST" })
 
 export const listLinkedinAccounts = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({context}) => {
+    const ws=await currentWorkspace(context as Ctx);
     const db = await admin();
-    const { data } = await db.from("linkedin_accounts").select("id, user_id, name, email, picture, expires_at, created_at").order("created_at");
+    const { data } = await db.from("linkedin_accounts").select("id, user_id, name, email, picture, expires_at, created_at").eq("workspace_id",ws).order("created_at");
     return data ?? [];
   });
 

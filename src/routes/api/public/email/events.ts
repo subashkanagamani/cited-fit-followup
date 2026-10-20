@@ -1,0 +1,5 @@
+import {createFileRoute} from '@tanstack/react-router';
+export const Route=createFileRoute('/api/public/email/events')({server:{handlers:{POST:async({request})=>{
+ const secret=process.env['RESEND_WEBHOOK_SECRET'];if(!secret)return new Response('Event verification is not configured',{status:503});const raw=await request.text();const {Webhook}=await import('svix');let event:unknown;try{event=new Webhook(secret).verify(raw,{'svix-id':request.headers.get('svix-id')??'','svix-timestamp':request.headers.get('svix-timestamp')??'','svix-signature':request.headers.get('svix-signature')??''});}catch{return new Response('Invalid signature',{status:401});}
+ const {z}=await import('zod');const parsed=z.object({type:z.string(),created_at:z.string().optional(),data:z.object({email_id:z.string().optional()}).passthrough()}).safeParse(event);if(!parsed.success)return new Response('Invalid event',{status:400});const {processEmailEvent}=await import('@/lib/email-events.server');await processEmailEvent(request.headers.get('svix-id')??'',parsed.data);return new Response('ok');
+}}}});
