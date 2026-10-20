@@ -141,6 +141,13 @@
       "when": 1792495514619,
       "tag": "0019_platform_admin_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1792503727025,
+      "tag": "0020_allow_outreach_usage_meter",
+      "breakpoints": true
     }
   ]
 }
