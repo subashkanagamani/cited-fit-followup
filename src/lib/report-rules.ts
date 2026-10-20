@@ -1,0 +1,1 @@
+export function reportMatches(row:{id:string;created_at:string},filters:{campaign:string;from:string;to:string}) {const date=row.created_at.slice(0,10);return (filters.campaign==='all'||row.id===filters.campaign)&&(!filters.from||date>=filters.from)&&(!filters.to||date<=filters.to);}

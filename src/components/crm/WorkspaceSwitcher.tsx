@@ -1,0 +1,8 @@
+import {useState} from 'react';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import {useRouter} from '@tanstack/react-router';
+import {toast} from 'sonner';
+import {supabase} from '@/integrations/supabase/client';
+import {useSession} from '@/hooks/useAuth';
+import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
+export function WorkspaceSwitcher(){const {user}=useSession();const qc=useQueryClient();const router=useRouter();const [busy,setBusy]=useState(false);const {data}=useQuery({queryKey:['workspace-options',user?.id],enabled:!!user,queryFn:async()=>{if(!user)return null;const [current,members]=await Promise.all([supabase.rpc('current_workspace_id'),supabase.from('saas_workspace_members').select('workspace_id,role,saas_workspaces(id,name,status)').eq('user_id',user.id)]);if(current.error)throw current.error;if(members.error)throw members.error;return {current:current.data,items:members.data??[]};}});return <Select value={data?.current??''} disabled={busy} onValueChange={async id=>{setBusy(true);try{await qc.cancelQueries();const {error}=await supabase.rpc('switch_workspace',{_workspace:id});if(error)throw error;const session=qc.getQueryData(['session']);qc.clear();if(session)qc.setQueryData(['session'],session);await router.invalidate();toast.success('Workspace switched');}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><SelectTrigger aria-label="Current workspace" className="w-36 sm:w-44"><SelectValue placeholder="Workspace"/></SelectTrigger><SelectContent>{data?.items.map(m=><SelectItem key={m.workspace_id} value={m.workspace_id} disabled={m.saas_workspaces?.status!=='active'}>{m.saas_workspaces?.name??'Workspace'}</SelectItem>)}</SelectContent></Select>}
