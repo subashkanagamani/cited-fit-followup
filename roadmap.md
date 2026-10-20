@@ -1,3 +1,7 @@
+# Checklist gap completion
+- [ ] Audit uploaded feature checklist against existing source and database; build only confirmed gaps.
+- [ ] Verify new features and document provider/setup blockers without recreating existing features.
+
 # Campaign status display
 - [x] Add shared pagination to CRM tables, campaigns, audiences, marketing recipients, sales sequences/enrollments, reports, duplicate review, enrichment, activity queues and AI results; preserve full filtered exports and existing inbox/Sales Navigator paging. Paging controls verified; 16 focused tests and build pass. Existing read limits unchanged.
 - [x] Add campaign detail page with lead summary, date-filtered daily statistics, Audience/Sequence/Settings tabs and existing campaign editing; statistics/date controls verified at desktop and narrow widths; build OK.
