@@ -26,4 +26,4 @@ The existing CRM entities, imports, duplicate checks, dashboard, LinkedIn outrea
 - Existing external integration placeholders outside this checklist remain unchanged.
 
 ## Verification
-Public pages load with unique head metadata. Signed-in saved report/view save and readback passed; verification definitions were deleted. WhatsApp tab rendered. Unauthorized workspace UUID was rejected; non-platform user role returned false; score condition helper returned true for 85 > 70. Focused password, report, paging, pricing and routing tests passed. No customer campaigns launched or messages sent.
+Public pages load with unique head metadata. Signed-in saved report/view save and readback passed; verification definitions were deleted. WhatsApp tab rendered. Unauthorized workspace UUID was rejected; platform-admin page denied a non-platform user; score condition helper returned true for 85 > 70. Recovery form interaction passed. Report rendered at desktop and 390px with no page overflow or runtime errors. Thirteen focused password, report, paging, pricing and routing tests passed; latest preview build OK. No customer campaigns launched or messages sent.

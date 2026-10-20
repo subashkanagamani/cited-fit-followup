@@ -37,3 +37,4 @@
 
 - Saved view/report definitions are caller-owned and active-workspace scoped.
 - WhatsApp threads persist by workspace and verified phone; approved replies recheck consent.
+- Usage events originate in database triggers for imports and outreach reservations; engagement counters aggregate distinct recipients in a service-only RPC to avoid browser query limits.

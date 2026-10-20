@@ -1,6 +1,9 @@
 # Checklist gap completion
-- [ ] Audit uploaded feature checklist against existing source and database; build only confirmed gaps.
-- [ ] Verify new features and document provider/setup blockers without recreating existing features.
+- [x] Audit uploaded feature checklist and add confirmed gaps: public pages/recovery, workspace selector, saved views/reports, WhatsApp history, email events, automation conditions/update trigger, platform-admin controls and usage events. Existing workflows preserved; details in CHECKLIST_AUDIT.md.
+- [x] Verify public pages, recovery form, saved report/view readback, unauthorized workspace/admin access, report mobile layout and focused tests; latest build OK. Temporary definitions removed; no outreach sent.
+- [ ] Enable email event tracking: blocked on RESEND_WEBHOOK_SECRET and provider callback configuration.
+- [ ] Bootstrap platform administrator: blocked on authorized account selection and trusted service-only provisioning; no account elevated.
+- [ ] Verify provider delivery, full recovery email/password flow and switching between two populated workspaces: blocked on approved test accounts/recipient and configured connections.
 
 # Campaign status display
 - [x] Add shared pagination to CRM tables, campaigns, audiences, marketing recipients, sales sequences/enrollments, reports, duplicate review, enrichment, activity queues and AI results; preserve full filtered exports and existing inbox/Sales Navigator paging. Paging controls verified; 16 focused tests and build pass. Existing read limits unchanged.
@@ -35,7 +38,7 @@
 - [x] Build screenshot-inspired billing with 15% reduced INR prices, seat/yearly previews and real empty subscription/usage/document states; signed-in flow and eight tests pass.
 - [x] Per-sign-up workspaces with owner invitations; workspace_id on every customer table with guard triggers; separate-workspace and invite flows verified in the database and preview.
 - [x] Per-workspace provider connections: SES, WhatsApp and LinkedIn app are workspace-scoped (owner/admin manage their own); Unipile/runner stay platform-managed and hidden; webhooks resolve the owning workspace from the payload.
-- [ ] Remaining isolation per SAAS_ARCHITECTURE.md: active-workspace switching, invite emails (links are copied manually today), and the release acceptance gates (full cross-workspace UI verification, subscription lifecycle once payments are enabled).
+- [ ] Remaining isolation release gates: full cross-workspace UI verification, invite email delivery (links copied manually today), and subscription lifecycle once payments are enabled. Active-workspace selection is implemented and permission checks verified.
 - [ ] Activate payments, subscription lifecycle and atomic usage/plan enforcement — blocked by the user's decision not to enable payments yet; no trial, balance or subscription fabricated.
 
 # Lead finder
