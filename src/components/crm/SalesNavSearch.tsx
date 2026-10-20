@@ -188,7 +188,7 @@ export function SalesNavSearch() {
           <p className="text-xs text-muted-foreground">{r.location}</p></div>
         {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noreferrer" className="self-center text-primary" aria-label="Open on LinkedIn"><ExternalLink className="size-4" /></a>}
       </div>)}</div>
-      {cursor && rows.length > 0 && <Button variant="outline" className="w-full" disabled={busy} onClick={() => run(true)}>{busy && <Loader2 className="size-4 animate-spin" />}Load next 25</Button>}
+      {cursor && rows.length > 0 && <Button variant="outline" className="w-full" disabled={busy} onClick={() => run(true)}>{busy && <Loader2 className="size-4 animate-spin" />}Load more</Button>}
     </section>
   </div>;
 }
