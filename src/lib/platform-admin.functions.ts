@@ -34,7 +34,7 @@ export const getPlatformStats = createServerFn({ method: 'GET' }).middleware([re
   ]);
   const days: Record<string, number> = {};
   for (let i = 29; i >= 0; i--) days[new Date(Date.now() - i * 86400000).toISOString().slice(0, 10)] = 0;
-  for (const p of recent.data ?? []) { const k = p.created_at.slice(0, 10); if (k in days) days[k]++; }
+  for (const p of recent.data ?? []) { const k = p.created_at.slice(0, 10); if (k in days) days[k] = (days[k] ?? 0) + 1; }
   const w = ws.data ?? [];
   return {
     workspaces: w.length, suspended: w.filter((x) => x.status !== 'active').length, users: profiles.count ?? 0,
