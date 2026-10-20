@@ -67,9 +67,20 @@ export const runPeopleSearch = createServerFn({ method: 'POST' }).middleware([re
     } else {
       payload = { ...(data.body ?? {}), api: salesNav ? 'sales_navigator' : 'classic', category: 'people' };
     }
-    const r = await up.call(`/linkedin/search?account_id=${encodeURIComponent(acct.unipile_account_id)}&limit=${data.limit}`, { method: 'POST', body: JSON.stringify(payload) });
+    // Regular LinkedIn returns only ~10 people per page, so keep following the cursor until the requested amount is loaded.
+    const url = `/linkedin/search?account_id=${encodeURIComponent(acct.unipile_account_id)}&limit=${data.limit}`;
+    const r = await up.call(url, { method: 'POST', body: JSON.stringify(payload) });
+    const raw: Record<string, unknown>[] = [...((r['items'] as Record<string, unknown>[] | undefined) ?? [])];
+    for (let page = 0; page < 5 && raw.length < data.limit && typeof r['cursor'] === 'string' && r['cursor']; page++) {
+      const next = await up.call(url, { method: 'POST', body: JSON.stringify({ cursor: r['cursor'] }) });
+      const got = (next['items'] as Record<string, unknown>[] | undefined) ?? [];
+      raw.push(...got);
+      r['cursor'] = next['cursor'] ?? null;
+      if (next['paging']) r['paging'] = { ...(next['paging'] as object), total_count: ((r['paging'] ?? {}) as Record<string, unknown>)['total_count'] ?? (next['paging'] as Record<string, unknown>)['total_count'] };
+      if (!got.length) break;
+    }
     const s = (x: unknown) => (typeof x === 'string' && x ? x : null);
-    const items: SearchPerson[] = ((r['items'] as Record<string, unknown>[] | undefined) ?? []).filter((i) => i['type'] === 'PEOPLE' || !i['type']).map((i) => {
+    const items: SearchPerson[] = raw.filter((i) => i['type'] === 'PEOPLE' || !i['type']).map((i) => {
       const pos = ((i['current_positions'] as Record<string, unknown>[] | undefined) ?? [])[0] ?? {};
       const pub = s(i['public_identifier']);
       return {

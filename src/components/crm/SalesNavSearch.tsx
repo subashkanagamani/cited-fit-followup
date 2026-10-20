@@ -109,7 +109,7 @@ export function SalesNavSearch() {
     if (!accountId) return;
     setBusy(true);
     try {
-      const r = await search({ data: more && cursor ? { accountId, cursor, limit: 25 } : url.trim() ? { accountId, url: url.trim(), limit: 25, filterConfig } : { accountId, body, limit: 25, filterConfig } });
+      const r = await search({ data: more && cursor ? { accountId, cursor, limit: 50 } : url.trim() ? { accountId, url: url.trim(), limit: 50, filterConfig } : { accountId, body, limit: 50, filterConfig } });
       if (!more) { qc.invalidateQueries({ queryKey: ['people-search-history'] }); if (!r.historySaved) toast.warning('Search succeeded, but history could not be saved.'); }
       setRows((p) => more ? [...p, ...r.items] : r.items); setTotal(r.total); setCursor(r.cursor); if (!more) setSel(new Set());
     } catch (e) { toast.error((e as Error).message); }
@@ -173,7 +173,7 @@ export function SalesNavSearch() {
 
     <section className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm font-medium">{total !== null ? `${total.toLocaleString()} results` : rows.length ? `${rows.length} results` : "Set filters and click Search"}{rows.length > 0 && total !== null && <span className="text-muted-foreground"> · showing {rows.length}</span>}</p>
+        <p className="text-sm font-medium">{total !== null ? `${total.toLocaleString()} results` : rows.length ? `Showing ${rows.length}${cursor ? " · more available" : ""}` : "Set filters and click Search"}{rows.length > 0 && total !== null && <span className="text-muted-foreground"> · showing {rows.length}</span>}</p>
         {rows.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={sel.size === rows.length} onCheckedChange={(c) => setSel(c ? new Set(rows.map((_, i) => i)) : new Set())} />Select all loaded</label>}
         {sel.size > 0 && <div className="ml-auto flex flex-wrap items-center gap-2">
           <Select value={listId} onValueChange={setListId}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">No list</SelectItem>{lists.map((l) => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select>
@@ -188,7 +188,7 @@ export function SalesNavSearch() {
           <p className="text-xs text-muted-foreground">{r.location}</p></div>
         {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noreferrer" className="self-center text-primary" aria-label="Open on LinkedIn"><ExternalLink className="size-4" /></a>}
       </div>)}</div>
-      {cursor && rows.length > 0 && <Button variant="outline" className="w-full" disabled={busy} onClick={() => run(true)}>{busy && <Loader2 className="size-4 animate-spin" />}Load next 25</Button>}
+      {cursor && rows.length > 0 && <Button variant="outline" className="w-full" disabled={busy} onClick={() => run(true)}>{busy && <Loader2 className="size-4 animate-spin" />}Load more</Button>}
     </section>
   </div>;
 }
