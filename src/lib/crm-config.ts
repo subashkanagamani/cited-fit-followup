@@ -31,7 +31,7 @@ export const TASK_PRIORITY = opts("low", "medium", "high", "urgent");
 export const TASK_STATUS = opts("pending", "in_progress", "completed", "cancelled");
 export const CAMPAIGN_STATUS = opts("draft", "scheduled", "sent", "paused");
 export const AUDIENCE = opts("all_contacts", "list");
-export const TRIGGERS = opts("contact_created", "deal_created", "deal_stage_changed", "deal_won");
+export const TRIGGERS = opts("contact_created", "contact_updated", "deal_created", "deal_stage_changed", "deal_won");
 export const ACTIONS = [
   { value: "create_task", label: "Create a follow-up task" },
   { value: "add_tag", label: "Add a tag to the contact" },

@@ -257,7 +257,7 @@ export const disconnectLinkedin = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await admin();
     const { data: isMgr } = await (context as Ctx).supabase.rpc("is_manager", { _user_id: (context as Ctx).userId });
-    let q = db.from("linkedin_accounts").delete().eq("id", data.id);
+    let q = db.from("linkedin_accounts").delete().eq("id", data.id).eq("workspace_id",await currentWorkspace(context as Ctx));
     if (!isMgr) q = q.eq("user_id", (context as Ctx).userId);
     await q;
     return { ok: true };
@@ -341,7 +341,7 @@ export const updateUnipileLimits = createServerFn({ method: "POST" })
     const limits: { daily_invites: number; daily_views: number; daily_messages: number; ramp_days?: number; ramp_started_at?: string } = { ...rest };
     if (warmup === false) limits["ramp_days"] = 0;
     if (warmup === true) { limits["ramp_days"] = 14; limits["ramp_started_at"] = new Date().toISOString().slice(0, 10); }
-    let q = db.from("unipile_accounts").update(limits).eq("id", id);
+    let q = db.from("unipile_accounts").update(limits).eq("id", id).eq("workspace_id",await currentWorkspace(ctx));
     if (!isMgr) q = q.eq("user_id", ctx.userId);
     await q;
     return { ok: true };
@@ -354,7 +354,7 @@ export const disconnectUnipile = createServerFn({ method: "POST" })
     const ctx = context as Ctx;
     const db = await admin();
     const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
-    let q = db.from("unipile_accounts").select("*").eq("id", data.id);
+    let q = db.from("unipile_accounts").select("*").eq("id", data.id).eq("workspace_id",await currentWorkspace(ctx));
     if (!isMgr) q = q.eq("user_id", ctx.userId);
     const { data: acct } = await q.maybeSingle();
     if (!acct) throw new Error("Account not found");
