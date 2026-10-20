@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bot, Handshake, Mail, MessageCircle, Users, Upload, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import hero from "@/assets/workspace.jpg";
+import { PublicNavigation } from '@/components/public/PublicShell';
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -33,12 +34,7 @@ function Landing() {
       <section className="relative overflow-hidden bg-ink text-ink-foreground">
         <img src={hero} alt="Modern sales workspace" className="absolute inset-0 size-full object-cover" width={1536} height={1024} />
         <div className="relative mx-auto max-w-6xl px-6">
-          <header className="flex items-center justify-between py-6">
-            <span className="flex items-center gap-2 font-display text-lg font-semibold">
-              <AppLogo />
-            </span>
-            <Button asChild variant="secondary" size="sm"><Link to="/auth">Sign in</Link></Button>
-          </header>
+          <PublicNavigation />
           <div className="max-w-sm py-20 md:py-24">
             <h1 className="text-4xl font-semibold leading-tight">RevoLogic CRM</h1>
             <p className="mt-5 max-w-xs text-base">Contacts, deals, tasks and campaigns across email, WhatsApp and LinkedIn.</p>

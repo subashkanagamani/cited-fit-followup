@@ -36,19 +36,26 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   useEffect(() => { if (session) navigate({ to: target, replace: true }); }, [session, target, navigate]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    if (forgot) {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+      if (error) toast.error(error.message); else setResetSent(true);
+      setBusy(false); return;
+    }
     if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) toast.error(error.message);
     } else {
       const inviteToken = target.match(/^\/invite\/([a-f0-9]+)$/)?.[1];
       const { data, error } = await supabase.auth.signUp({ /* new owners land on onboarding */
-        email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: `${window.location.origin}${inviteToken ? "/dashboard" : "/onboarding"}` },
+        email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: window.location.origin },
       });
       if (error) toast.error(error.message);
       else if (!data.session) toast.success("Check your email to confirm your account.");
@@ -77,8 +84,10 @@ function AuthPage() {
             <form onSubmit={submit} className="space-y-5">
               {mode === "up" && <div className="space-y-2"><Label htmlFor="auth-name">Full name</Label><Input id="auth-name" autoComplete="name" placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} required /></div>}
               <div className="space-y-2"><Label htmlFor="auth-email">Email address</Label><Input id="auth-email" autoComplete="email" type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-              <div className="space-y-2"><Label htmlFor="auth-password">Password</Label><Input id="auth-password" autoComplete={mode === "in" ? "current-password" : "new-password"} type="password" placeholder="Enter your password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-              <Button className="w-full" disabled={busy}>{busy ? "Please wait…" : mode === "in" ? "Sign in" : "Create account"}<ArrowRight /></Button>
+              {!forgot && <div className="space-y-2"><Label htmlFor="auth-password">Password</Label><Input id="auth-password" autoComplete={mode === "in" ? "current-password" : "new-password"} type="password" placeholder="Enter your password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required /></div>}
+              {resetSent && <p role="status" className="text-sm text-success">If an account exists, a recovery link will arrive in your email.</p>}
+              <Button className="w-full" disabled={busy}>{busy ? "Please wait…" : forgot ? "Send recovery link" : mode === "in" ? "Sign in" : "Create account"}<ArrowRight /></Button>
+              {mode === 'in' && <Button type="button" variant="link" onClick={() => { setForgot(!forgot); setResetSent(false); }}>{forgot ? 'Back to password sign in' : 'Forgot password?'}</Button>}
             </form>
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span><Button variant="link" className="h-auto px-1 py-0" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Create an account" : "Sign in"}</Button></div>

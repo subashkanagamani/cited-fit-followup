@@ -54,7 +54,7 @@ function InvitePage() {
             {user ? (
               user.email?.toLowerCase() === invite.email.toLowerCase() ? (
                 <>
-                  <p className="text-xs text-muted-foreground">Joining moves you out of your current personal workspace.</p>
+                  <p className="text-xs text-muted-foreground">Your existing workspaces stay available. Joining opens the invited workspace.</p>
                   <Button className="w-full" disabled={busy} onClick={accept}>Accept invite</Button>
                 </>
               ) : (

@@ -232,6 +232,30 @@ export type Database = {
           },
         ]
       }
+      contact_inquiries: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          message: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+        }
+        Relationships: []
+      }
       contact_lists: {
         Row: {
           contact_ids: string[]
@@ -2854,6 +2878,10 @@ export type Database = {
     Functions: {
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      automation_rule_matches: {
+        Args: { _field: string; _op: string; _record: Json; _value: string }
+        Returns: boolean
+      }
       can_read_outreach_account: {
         Args: { _account: string }
         Returns: boolean
