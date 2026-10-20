@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { getPlatformOverview } from '@/lib/checklist.functions';
-import { getPlatformStats, getPlatformWorkspace, addPlatformWorkspaceNote, setPlatformWorkspaceStatusAudited, listPlatformUsers, setPlatformUserAccess, getPlatformHealth, setInquiryStatus } from '@/lib/platform-admin.functions';
+import { getPlatformStats, getPlatformWorkspace, addPlatformWorkspaceNote, setPlatformWorkspaceStatusAudited, listPlatformUsers, setPlatformUserAccess, getPlatformHealth, setInquiryStatus, setPlatformWorkspaceAccess } from '@/lib/platform-admin.functions';
 import { pageHead } from '@/lib/page-head';
 import { PageHeader } from '@/components/crm/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -88,6 +88,7 @@ function WorkspaceDetail({ id }: { id: string }) {
   const load = useServerFn(getPlatformWorkspace);
   const addNote = useServerFn(addPlatformWorkspaceNote);
   const setStatus = useServerFn(setPlatformWorkspaceStatusAudited);
+  const setAccess = useServerFn(setPlatformWorkspaceAccess);
   const qc = useQueryClient();
   const [note, setNote] = useState('');
   const { data, error } = useQuery({ queryKey: ['platform-workspace', id], queryFn: () => load({ data: { id } }) });
@@ -102,6 +103,17 @@ function WorkspaceDetail({ id }: { id: string }) {
         <Button size="sm" variant={w.status === 'active' ? 'destructive' : 'default'} className="ml-auto" onClick={async () => { const status = w.status === 'active' ? 'suspended' : 'active'; if (!confirm(`${status === 'active' ? 'Restore' : 'Suspend'} ${w.name}?`)) return; try { await setStatus({ data: { id, status } }); refresh(); } catch (e) { toast.error(errMsg(e)); } }}>{w.status === 'active' ? 'Suspend' : 'Restore'}</Button></div>
       <div className="grid grid-cols-3 gap-2"><Stat label="Leads" value={data.contacts} /><Stat label="Campaigns" value={data.campaigns.length} /><Stat label="Members" value={data.members.length} /></div>
       <p className="text-sm">Plan: {data.subscription ? `${data.subscription.plan_key} · ${data.subscription.status} · ${data.subscription.seats} seats` : 'No subscription'}</p>
+      <Section title="Access">
+        <p className="mb-2 text-xs text-muted-foreground">Unlimited removes campaign and import limits. Plan-based follows the chosen plan (or the paid plan if none is chosen; Starter by default).</p>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Access" className="h-9 rounded-md border bg-background px-2 text-sm" value={w.access_mode} onChange={async (e) => { try { await setAccess({ data: { id, accessMode: e.target.value === 'unlimited' ? 'unlimited' : 'plan', planOverride: w.plan_override as never } }); toast.success('Access updated'); refresh(); } catch (er) { toast.error(errMsg(er)); } }}>
+            <option value="plan">Plan-based limits</option><option value="unlimited">Unlimited access</option>
+          </select>
+          {w.access_mode === 'plan' && <select aria-label="Plan" className="h-9 rounded-md border bg-background px-2 text-sm" value={w.plan_override ?? ''} onChange={async (e) => { try { await setAccess({ data: { id, accessMode: 'plan', planOverride: (e.target.value || null) as never } }); toast.success('Plan updated'); refresh(); } catch (er) { toast.error(errMsg(er)); } }}>
+            <option value="">Use paid plan</option><option value="starter">Starter</option><option value="multichannel">Multichannel</option><option value="agency">Agency / Team</option><option value="enterprise">Enterprise</option>
+          </select>}
+        </div>
+      </Section>
       <Section title="Members">{data.members.map((m) => <Row key={m.user_id} a={m.email ?? m.user_id} b={m.role} />)}</Section>
       <Section title="Connected accounts">{[...data.accounts.map((a) => <Row key={a.id} a={`LinkedIn · ${a.name ?? 'Account'}`} b={a.paused ? 'paused' : a.status} err={a.last_error} />), ...data.mailboxes.map((m) => <Row key={m.id} a={`Mailbox · ${m.email}`} b={m.paused ? 'paused' : m.status} err={m.last_error} />)]}</Section>
       <Section title="Campaigns">{data.campaigns.map((c) => <Row key={c.id} a={`${c.channel} · ${c.name}`} b={c.status} />)}</Section>

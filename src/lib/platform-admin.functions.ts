@@ -49,7 +49,7 @@ export const getPlatformWorkspace = createServerFn({ method: 'GET' }).middleware
   const id = data.id;
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const [ws, members, accounts, mailboxes, contacts, li, em, wa, usage, notes, sub] = await Promise.all([
-    db.from('saas_workspaces').select('id,name,status,created_at').eq('id', id).maybeSingle(),
+    db.from('saas_workspaces').select('id,name,status,created_at,access_mode,plan_override').eq('id', id).maybeSingle(),
     db.from('saas_workspace_members').select('user_id,role,created_at').eq('workspace_id', id),
     db.from('unipile_accounts').select('id,name,status,paused,last_error,last_checked_at').eq('workspace_id', id),
     db.from('mailboxes').select('id,email,provider,status,paused,last_error,sent_today').eq('workspace_id', id),
@@ -160,5 +160,13 @@ export const setInquiryStatus = createServerFn({ method: 'POST' }).middleware([r
   const { error } = await db.from('contact_inquiries').update({ status: data.status }).eq('id', data.id);
   if (error) throw error;
   await audit(db, context.userId, `inquiry.${data.status}`, 'inquiry', data.id);
+  return { ok: true };
+});
+
+export const setPlatformWorkspaceAccess = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid(), accessMode: z.enum(['plan', 'unlimited']), planOverride: z.enum(['starter', 'multichannel', 'agency', 'enterprise']).nullable() }).parse(v)).handler(async ({ data, context }) => {
+  const db = await adminDb(context as Ctx);
+  const { error } = await db.from('saas_workspaces').update({ access_mode: data.accessMode, plan_override: data.planOverride }).eq('id', data.id);
+  if (error) throw error;
+  await audit(db, context.userId, 'workspace.access_changed', 'workspace', data.id, { accessMode: data.accessMode, planOverride: data.planOverride });
   return { ok: true };
 });
