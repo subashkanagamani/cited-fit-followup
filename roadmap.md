@@ -1,8 +1,10 @@
 # Launch audit fixes
-- [ ] Implement verified marketing unsubscribe and consent enforcement.
-- [ ] Fix active-workspace billing, queue fairness, mailbox safety and reply attribution.
-- [ ] Add automatic search history, selectable report metrics and campaign-scoped dashboard rates.
-- [ ] Verify tests and signed-in flows without outreach; external signing key and delivery tests remain blocked.
+- [x] Implement recipient-token marketing unsubscribe, GET confirmation, one-click POST and workspace-scoped consent enforcement across marketing/sequence email sends.
+- [x] Fix active-workspace billing, campaign/action queue fairness, atomic mailbox caps, fail-closed reply checks and unambiguous LinkedIn/WhatsApp reply attribution.
+- [x] Add automatic Sales Navigator search history, selectable saved report metrics with distinct email event counts and campaign-scoped dashboard rates.
+- [x] Verify focused and full automated tests, signed-in report save/reload/delete and billing; temporary records removed and no outreach sent. Unsubscribe isolation, concurrent mailbox reservation and 1,100-task backlog fairness pass live database tests.
+- [ ] Verify automatic search history with a connected Sales Navigator account and populated reporting/cross-workspace invite workflows: current verification account has no connected sending account or campaigns.
+- [ ] Configure RESEND_WEBHOOK_SECRET, provider tracking settings and perform approved live delivery/reply/recovery tests; external credentials and consenting recipients still required. Payments remain disabled by user decision. Publish code changes before live use.
 
 # Checklist gap completion
 - [x] Audit uploaded feature checklist and add confirmed gaps: public pages/recovery, workspace selector, saved views/reports, WhatsApp history, email events, automation conditions/update trigger, platform-admin controls and usage events. Existing workflows preserved; details in CHECKLIST_AUDIT.md.

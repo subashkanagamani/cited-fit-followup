@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
+import { createHash } from 'node:crypto';
 
 const databaseTest = process.env['SUPABASE_SERVICE_ROLE_KEY'] ? it : it.skip;
 databaseTest('enforces unsubscribe isolation, mailbox caps and queue fairness', async () => {
@@ -9,13 +10,20 @@ databaseTest('enforces unsubscribe isolation, mailbox caps and queue fairness', 
     check(await db.from('saas_workspaces').insert([{ id: ws, name: 'Launch verification only', status: 'active' }, { id: otherWs, name: 'Isolation verification only', status: 'active' }]));
     check(await db.from('contacts').insert([{ id: contact, workspace_id: ws, first_name: 'Verification', email: 'launch-test@example.invalid' }, { id: otherContact, workspace_id: otherWs, first_name: 'Verification', email: 'launch-test@example.invalid' }]));
     check(await db.from('email_campaigns').insert([{ id: campaign, workspace_id: ws, name: 'Verification only' }, { id: queuedCampaign, workspace_id: ws, name: 'Queued verification only' }]));
-    check(await db.from('campaign_recipients').insert([{ id: recipient, workspace_id: ws, campaign_id: campaign, contact_id: contact, channel: 'email', address: 'launch-test@example.invalid', status: 'sent', unsubscribe_token_hash: 'a'.repeat(64) }, { id: crypto.randomUUID(), workspace_id: ws, campaign_id: queuedCampaign, contact_id: contact, channel: 'email', address: 'launch-test@example.invalid', status: 'queued', unsubscribe_token_hash: null }]));
+    const token = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
+    const hash = createHash('sha256').update(token).digest('hex');
+    check(await db.from('campaign_recipients').insert([{ id: recipient, workspace_id: ws, campaign_id: campaign, contact_id: contact, channel: 'email', address: 'launch-test@example.invalid', status: 'sent', unsubscribe_token_hash: hash }, { id: crypto.randomUUID(), workspace_id: ws, campaign_id: queuedCampaign, contact_id: contact, channel: 'email', address: 'launch-test@example.invalid', status: 'queued', unsubscribe_token_hash: null }]));
     const forged = await db.rpc('unsubscribe_marketing_recipient', { _hash: 'b'.repeat(64) }); check(forged); expect(forged.data).toBe(false);
-    const valid = await db.rpc('unsubscribe_marketing_recipient', { _hash: 'a'.repeat(64) }); check(valid); expect(valid.data).toBe(true);
+    const confirmation = await fetch(`http://localhost:8080/api/public/email/unsubscribe?token=${token}`);
+    expect(confirmation.status).toBe(200);
+    expect((await db.from('contacts').select('email_opt_in').eq('id', contact).single()).data?.email_opt_in).toBe(true);
+    const unsubscribe = await fetch(`http://localhost:8080/api/public/email/unsubscribe?token=${token}`, { method: 'POST', body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }) });
+    expect(unsubscribe.status).toBe(200);
+    expect(await unsubscribe.text()).toContain('You are unsubscribed');
     expect((await db.from('contacts').select('email_opt_in').eq('id', contact).single()).data?.email_opt_in).toBe(false);
     expect((await db.from('contacts').select('email_opt_in').eq('id', otherContact).single()).data?.email_opt_in).toBe(true);
     expect((await db.from('campaign_recipients').select('status').eq('campaign_id', queuedCampaign).single()).data?.status).toBe('skipped');
-    check(await db.rpc('unsubscribe_marketing_recipient', { _hash: 'a'.repeat(64) }));
+    check(await db.rpc('unsubscribe_marketing_recipient', { _hash: hash }));
     expect((await db.from('email_delivery_events').select('id', { count: 'exact', head: true }).eq('recipient_id', recipient)).count).toBe(1);
     check(await db.from('mailboxes').insert({ id: mailbox, workspace_id: ws, user_id: crypto.randomUUID(), unipile_account_id: crypto.randomUUID(), email: 'launch-test@example.invalid', daily_limit: 1 }));
     const reservations = await Promise.all([db.rpc('reserve_mailbox_send', { _mailbox: mailbox, _workspace: ws }), db.rpc('reserve_mailbox_send', { _mailbox: mailbox, _workspace: ws })]);
