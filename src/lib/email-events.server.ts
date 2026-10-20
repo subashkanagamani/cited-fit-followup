@@ -1,4 +1,4 @@
-export async function processEmailEvent(eventId:string,event:{type:string;created_at?:string;data?:{email_id?:string}}){
+export async function processEmailEvent(eventId:string,event:{type:string;created_at?:string|undefined;data?:{email_id?:string|undefined}|undefined}){
  const messageId=event.data?.email_id;if(!messageId)return;const {supabaseAdmin:db}=await import('@/integrations/supabase/client.server');const {data:r,error}=await db.from('campaign_recipients').select('*').eq('channel','email').eq('provider_message_id',messageId).maybeSingle();if(error)throw error;if(!r)return;
  const {error:insertError}=await db.from('email_delivery_events').insert({id:eventId,workspace_id:r.workspace_id,recipient_id:r.id,kind:event.type,occurred_at:event.created_at??new Date().toISOString()});if(insertError&&insertError.code!=='23505')throw insertError;
  const status=event.type==='email.delivered'?'delivered':event.type==='email.bounced'?'bounced':event.type==='email.complained'?'complained':null;if(status){const {error}=await db.from('campaign_recipients').update({status}).eq('id',r.id);if(error)throw error;}

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AutomationConditions } from '@/components/crm/AutomationConditions';
 import { EntityPage } from "@/components/crm/EntityPage";
 import { PageHeader } from "@/components/crm/PageHeader";
 import { LinkedinCampaigns } from "@/components/crm/LinkedinCampaigns";
@@ -20,7 +21,7 @@ function AutomationsPage() {
         </TabsList>
         <TabsContent value="sequences"><LinkedinCampaigns /></TabsContent>
         <TabsContent value="rules">
-          <EntityPage table="automations" description="When something happens, do something automatically. Switch an automation to Active to start it." />
+          <EntityPage table="automations" rowActions={row=><AutomationConditions row={row}/>} description="When something happens, do something automatically. Switch an automation to Active to start it." />
         </TabsContent>
       </Tabs>
     </div>

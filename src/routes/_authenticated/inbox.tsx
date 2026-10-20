@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LinkedinInbox } from '@/components/crm/LinkedinInbox';
+import { WhatsappInbox } from '@/components/crm/WhatsappInbox';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PageHeader } from '@/components/crm/PageHeader';
-export const Route = createFileRoute('/_authenticated/inbox')({ head: () => ({ meta: [{ title: 'Inbox — RevoLogic' }, { name: 'description', content: 'Read LinkedIn conversations and manage replies, assignments and reminders.' }, { property: 'og:title', content: 'Inbox — RevoLogic' }, { property: 'og:description', content: 'Your connected LinkedIn conversations and reviewed reply drafts.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Inbox });
-function Inbox() { return <div className="space-y-5"><PageHeader title="Inbox" /><LinkedinInbox /></div>; }
+export const Route = createFileRoute('/_authenticated/inbox')({ head: () => ({ meta: [{ title: 'Inbox — RevoLogic' }, { name: 'description', content: 'Read LinkedIn and WhatsApp conversations and manage replies, assignments and reminders.' }, { property: 'og:title', content: 'Inbox — RevoLogic' }, { property: 'og:description', content: 'Your connected LinkedIn and WhatsApp conversations and reviewed reply drafts.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Inbox });
+function Inbox() { return <div className="space-y-5"><PageHeader title="Inbox" /><Tabs defaultValue="linkedin"><TabsList><TabsTrigger value="linkedin">LinkedIn</TabsTrigger><TabsTrigger value="whatsapp">WhatsApp</TabsTrigger></TabsList><TabsContent value="linkedin"><LinkedinInbox /></TabsContent><TabsContent value="whatsapp"><WhatsappInbox /></TabsContent></Tabs></div>; }
