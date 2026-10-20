@@ -2948,6 +2948,10 @@ export type Database = {
         Returns: string
       }
       recalculate_outreach_scores: { Args: never; Returns: number }
+      refresh_email_engagement: {
+        Args: { _campaign: string }
+        Returns: undefined
+      }
       remove_workspace_member: { Args: { _user: string }; Returns: undefined }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
