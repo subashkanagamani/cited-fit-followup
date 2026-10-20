@@ -1,5 +1,6 @@
 -- Isolated fixtures never commit and cannot be picked up by the live runner.
 BEGIN;
+SET LOCAL ROLE service_role;
 DO $$
 DECLARE ws uuid:=gen_random_uuid(); other_ws uuid:=gen_random_uuid(); mailbox uuid:=gen_random_uuid(); contact uuid:=gen_random_uuid(); other_contact uuid:=gen_random_uuid(); campaign uuid:=gen_random_uuid(); second_campaign uuid:=gen_random_uuid(); recipient uuid:=gen_random_uuid(); linkedin_one uuid:=gen_random_uuid(); linkedin_two uuid:=gen_random_uuid();
 BEGIN
