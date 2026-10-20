@@ -613,6 +613,45 @@ export type Database = {
           },
         ]
       }
+      email_delivery_events: {
+        Row: {
+          id: string
+          kind: string
+          occurred_at: string
+          recipient_id: string
+          workspace_id: string
+        }
+        Insert: {
+          id: string
+          kind: string
+          occurred_at?: string
+          recipient_id: string
+          workspace_id: string
+        }
+        Update: {
+          id?: string
+          kind?: string
+          occurred_at?: string
+          recipient_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_delivery_events_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "campaign_recipients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_delivery_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_sequence_enrollments: {
         Row: {
           contact_id: string
@@ -2129,6 +2168,21 @@ export type Database = {
           },
         ]
       }
+      platform_administrators: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
@@ -2376,6 +2430,47 @@ export type Database = {
         }
         Relationships: []
       }
+      saved_configurations: {
+        Row: {
+          config: Json
+          created_at: string
+          entity: string
+          id: string
+          kind: string
+          name: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          entity: string
+          id?: string
+          kind: string
+          name: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          entity?: string
+          id?: string
+          kind?: string
+          name?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "saved_configurations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       segments: {
         Row: {
           created_at: string
@@ -2594,6 +2689,32 @@ export type Database = {
         }
         Relationships: []
       }
+      user_workspace_preferences: {
+        Row: {
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_workspace_preferences_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_campaigns: {
         Row: {
           audience_type: string
@@ -2665,6 +2786,60 @@ export type Database = {
           },
           {
             foreignKeyName: "whatsapp_campaigns_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_messages: {
+        Row: {
+          address: string
+          body: string
+          contact_id: string | null
+          created_at: string
+          direction: string
+          id: string
+          phone_number_id: string
+          provider_message_id: string | null
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          address: string
+          body: string
+          contact_id?: string | null
+          created_at?: string
+          direction: string
+          id?: string
+          phone_number_id: string
+          provider_message_id?: string | null
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          address?: string
+          body?: string
+          contact_id?: string | null
+          created_at?: string
+          direction?: string
+          id?: string
+          phone_number_id?: string
+          provider_message_id?: string | null
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_messages_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_messages_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "saas_workspaces"
@@ -2760,6 +2935,7 @@ export type Database = {
         Args: { _role: string; _user: string }
         Returns: undefined
       }
+      switch_workspace: { Args: { _workspace: string }; Returns: string }
       update_linkedin_sequence: {
         Args: { _campaign: string; _steps: string[] }
         Returns: undefined
