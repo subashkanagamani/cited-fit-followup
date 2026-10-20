@@ -11,6 +11,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { useRows } from "@/lib/crm-data";
+import { SavedConfigurations } from "@/components/crm/SavedConfigurations";
+import type { Json } from "@/integrations/supabase/types";
 import { addSearchPeople, listSearchAccounts, lookupSearchParam, runPeopleSearch, type SearchPerson } from "@/lib/sales-nav.functions";
 
 type Tok = { id: string; title: string; exclude?: boolean };
@@ -120,6 +122,7 @@ export function SalesNavSearch() {
 
   return <div className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
     <aside className="space-y-3">
+      <SavedConfigurations kind="view" entity="lead_finder_search" config={{ url, kw, first, last, tok, ranges, seniority, ctype, dist, langs, spot } as unknown as Json} onApply={(v) => { const c = v as { url?: string; kw?: string; first?: string; last?: string; tok?: Record<string, Tok[]>; ranges?: Record<string, string[]>; seniority?: Tok[]; ctype?: string[]; dist?: (number | string)[]; langs?: string[]; spot?: string[] }; setUrl(c.url ?? ""); setKw(c.kw ?? ""); setFirst(c.first ?? ""); setLast(c.last ?? ""); setTok(c.tok ?? {}); setRanges(c.ranges ?? {}); setSeniority(c.seniority ?? []); setCtype(c.ctype ?? []); setDist(c.dist ?? []); setLangs(c.langs ?? []); setSpot(c.spot ?? []); toast.success("Saved search loaded — click Search"); }} />
       <Select value={accountId} onValueChange={(v) => { setAccountId(v); setRows([]); setTotal(null); }}><SelectTrigger><SelectValue /></SelectTrigger>
         <SelectContent>{accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.name} · {a.salesNav ? "Sales Navigator" : "LinkedIn"}</SelectItem>)}</SelectContent></Select>
       {!sn && <p className="rounded-md bg-warning-soft p-2.5 text-xs">This account has no Sales Navigator, so only regular LinkedIn filters are shown, and you'll get fewer results. Pick an account with Sales Navigator to get every filter and the same results.</p>}
