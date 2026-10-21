@@ -41,3 +41,48 @@ export function branchTarget(matched:boolean,step:number,total:number,yes?:numbe
  const target=matched?yes:no;
  return target&&target>step&&target<=total+1?target:step+1;
 }
+
+export const INVITATION_VIEW_GAP_MS = 2 * 60_000;
+export function invitationReadyAt(viewedAt: number) { return viewedAt + INVITATION_VIEW_GAP_MS; }
+export function actionKind(action: string) {
+  return action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message";
+}
+type QueueTask = { id: string; campaign_id: string; sender_account_id: string | null; action: string };
+type QueueEvent = { account_id: string; campaign_id: string | null; kind: string; created_at: string };
+
+/** Campaign turns are shared per account; messages win within each turn, other actions alternate. */
+export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: QueueEvent[]): T[] {
+  const campaignTurn = new Map<string, number>();
+  const lastKind = new Map<string, string>();
+  const latest = new Map<string, number>();
+  for (const e of events) {
+    const time = new Date(e.created_at).getTime();
+    if (e.campaign_id) {
+      const key = `${e.account_id}:${e.campaign_id}`;
+      campaignTurn.set(key, Math.max(campaignTurn.get(key) ?? 0, time));
+    }
+    if (time > (latest.get(e.account_id) ?? 0)) { latest.set(e.account_id, time); lastKind.set(e.account_id, e.kind); }
+  }
+  const remaining = [...tasks];
+  const result: T[] = [];
+  let turn = Math.max(0, ...events.map(e => new Date(e.created_at).getTime())) + 1;
+  while (remaining.length) {
+    let best = 0;
+    const score = (t: T) => {
+      const account = t.sender_account_id ?? "";
+      const kind = actionKind(t.action);
+      return [campaignTurn.get(`${account}:${t.campaign_id}`) ?? 0, kind === "message" ? 0 : kind === lastKind.get(account) ? 2 : 1];
+    };
+    for (let i = 1; i < remaining.length; i++) {
+      const a = score(remaining[i]), b = score(remaining[best]);
+      if (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) best = i;
+    }
+    const [chosen] = remaining.splice(best, 1);
+    if (!chosen) break;
+    result.push(chosen);
+    const account = chosen.sender_account_id ?? "";
+    campaignTurn.set(`${account}:${chosen.campaign_id}`, turn++);
+    lastKind.set(account, actionKind(chosen.action));
+  }
+  return result;
+}

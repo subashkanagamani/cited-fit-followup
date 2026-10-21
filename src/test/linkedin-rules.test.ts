@@ -1,7 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { branchTarget, conditionMatches, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
+import { branchTarget, conditionMatches, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
 
 describe("LinkedIn outreach rules", () => {
+  const task = (id: string, campaign_id: string, action: string, sender_account_id = "account") => ({ id, campaign_id, action, sender_account_id });
+  it("alternates invitations and views instead of completing each action batch", () => {
+    const tasks = [task("v1", "A", "view_profile"), task("v2", "A", "view_profile"), task("i1", "A", "send_invitation"), task("i2", "A", "send_invitation_plain")];
+    expect(orderLinkedinQueue(tasks, [{ account_id: "account", campaign_id: "A", kind: "view", created_at: "2026-10-21T07:00:00Z" }]).map(t => t.id)).toEqual(["i1", "v1", "i2", "v2"]);
+  });
+  it("shares turns across all active campaigns despite a large older backlog", () => {
+    const tasks = [...Array.from({ length: 1000 }, (_, i) => task(`A${i}`, "A", "view_profile")), task("B", "B", "view_profile"), task("C", "C", "view_profile")];
+    expect(orderLinkedinQueue(tasks, [{ account_id: "account", campaign_id: "A", kind: "view", created_at: "2026-10-21T07:00:00Z" }]).slice(0, 3).map(t => t.campaign_id)).toEqual(["B", "C", "A"]);
+  });
+  it("prioritizes accepted-connection messages and follow-ups within each campaign turn", () => {
+    expect(orderLinkedinQueue([task("v", "A", "view_profile"), task("i", "A", "send_invitation"), task("m", "A", "send_message")], []).map(t => t.id)).toEqual(["m", "v", "i"]);
+  });
+  it("keeps account rotation independent from other senders", () => {
+    expect(orderLinkedinQueue([task("v", "A", "view_profile"), task("i", "A", "send_invitation")], [{ account_id: "other", campaign_id: "A", kind: "invite", created_at: "2026-10-21T07:00:00Z" }])[0]?.id).toBe("v");
+  });
+  it("requires a prior visit and only a two-minute minimum before an invitation", () => {
+    expect(invitationReadyAt(Date.parse("2026-10-21T07:00:00Z"))).toBe(Date.parse("2026-10-21T07:02:00Z"));
+  });
   const schedule = { timezone: "Asia/Kolkata", work_days: [1, 2, 3, 4, 5], start_hour: 9, end_hour: 17 };
   it("honors the account timezone, days, and exclusive closing hour", () => {
     expect(isSendingWindow(schedule, new Date("2026-10-09T04:00:00Z"))).toBe(true);

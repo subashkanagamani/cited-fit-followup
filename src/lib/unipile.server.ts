@@ -1,6 +1,6 @@
 // Unipile LinkedIn automation (server only).
 import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
-import { branchTarget, conditionMatches, DAY_MS, isConnectedProfile, isSendingWindow, personalizeMessage, profileSlug } from "./linkedin-rules";
+import { branchTarget, conditionMatches, DAY_MS, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "./linkedin-rules";
 import type { Database } from "@/integrations/supabase/types";
 
 async function admin() {
@@ -96,7 +96,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     // so their messages unlock immediately instead of waiting behind the visit queue.
     const checks = unblocked.filter((c) => c.action === "view_profile" && c.condition !== "always" && c.contact_id);
     if (checks.length) {
-      const { data: enrs } = await db.from("linkedin_enrollments").select("campaign_id,contact_id,connected_at,replied_at").in("contact_id", [...new Set(checks.map((c) => c.contact_id!))]);
+      const { data: enrs } = await db.from("linkedin_enrollments").select("campaign_id,contact_id,connected_at,replied_at").in("contact_id", [...new Set(checks.flatMap((c) => c.contact_id ? [c.contact_id] : []))]);
       const nowIso = new Date().toISOString();
       for (const c of checks) {
         const e = enrs?.find((x) => x.campaign_id === c.campaign_id && x.contact_id === c.contact_id);
@@ -106,34 +106,18 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (!camp || camp.status !== "sent") continue;
         const matched = conditionMatches(c.condition, !!e.connected_at, !!e.replied_at);
         const target = branchTarget(matched, c.step_order, (camp.steps as unknown[]).length, full?.branch_true, full?.branch_false);
-        if (target > c.step_order + 1) await db.from("linkedin_tasks").update({ status: "not_taken", done_at: nowIso, error: "Not on this lead's path" }).eq("campaign_id", c.campaign_id).eq("contact_id", c.contact_id!).gt("step_order", c.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
+        if (target > c.step_order + 1 && c.contact_id) await db.from("linkedin_tasks").update({ status: "not_taken", done_at: nowIso, error: "Not on this lead's path" }).eq("campaign_id", c.campaign_id).eq("contact_id", c.contact_id).gt("step_order", c.step_order).lt("step_order", target).in("status", ["pending", "paused"]);
         await db.from("linkedin_tasks").update(matched ? { status: "done", done_at: nowIso, error: null } : { status: "done", done_at: nowIso, error: "Moved to the No path" }).eq("id", c.id);
         c.action = "__resolved";
       }
     }
-    const groups = new Map<string, NonNullable<typeof candidates>>();
-    for (const c of unblocked.filter((c) => c.action !== "__resolved")) {
-      const g = groups.get(c.action) ?? []; g.push(c); groups.set(c.action, g);
-    }
-    // Alternate deterministically: never repeat the last action type while another type is ready,
-    // and prefer follow-ups (requests, messages) over new profile visits.
-    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0);
-    const [{ data: lastEvent }, { data: todayEvents }] = await Promise.all([
-      db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-      db.from("outreach_action_events").select("kind").in("status", ["sent", "uncertain"]).gte("created_at", dayStart.toISOString()).limit(5000),
-    ]);
-    const kindOf = (action: string) => (action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message");
-    // Spread the day proportionally across action types (by their usual daily share), so views,
-    // requests and messages interleave all day instead of one type finishing before the next starts.
-    const share: Record<string, number> = { view: 60, invite: 20, message: 50 };
-    const done: Record<string, number> = {};
-    for (const e of todayEvents ?? []) done[e.kind] = (done[e.kind] ?? 0) + 1;
-    // Messages to accepted connections (first message and follow-ups) always go first, so they land early in the day.
-    const rank = (action: string) => { const k = kindOf(action); if (k === "message") return -1; return ((done[k] ?? 0) + 1) / (share[k] ?? 20) + (k === lastEvent?.kind ? 0.05 : 0) + Math.random() * 0.01; };
-    const lanes = [...groups.entries()].map(([action, items]) => ({ r: rank(action), items })).sort((a, b) => a.r - b.r).map((l) => l.items);
-    const ready: NonNullable<typeof candidates> = [];
-    const cap = Math.min(25, Math.max(1, max * 4));
-    for (let i = 0; ready.length < cap && lanes.some((l) => l.length > i); i++) for (const l of lanes) { const item = l[i]; if (item && ready.length < cap) ready.push(item); }
+    // Persisted account history gives each campaign a turn, rather than batching by daily action shares.
+    const accountIds = [...new Set(unblocked.flatMap(c => c.sender_account_id ? [c.sender_account_id] : []))];
+    const { data: history, error: historyError } = accountIds.length
+      ? await db.from("outreach_action_events").select("account_id,campaign_id,kind,created_at").in("account_id", accountIds).in("status", ["reserved", "sent", "uncertain"]).order("created_at", { ascending: false }).limit(5000)
+      : { data: [], error: null };
+    if (historyError) throw historyError;
+    const ready = orderLinkedinQueue(unblocked.filter(c => c.action !== "__resolved"), history ?? []).slice(0, Math.min(100, Math.max(20, max * 8)));
     const { data: rows, error: rowsError } = ready.length ? await db.from("linkedin_tasks").select("*").in("id", ready.map((r) => r.id)) : { data: [], error: null };
     if (rowsError) throw new Error(rowsError.message);
     const order = new Map(ready.map((r, i) => [r.id, i]));
@@ -232,8 +216,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           ]);
           const seen = Math.max(lastView ? new Date(lastView.created_at).getTime() : 0, priorVisit?.done_at ? new Date(priorVisit.done_at).getTime() : 0);
           const age = seen ? now.getTime() - seen : null;
-          const minGap = 45 * 60 * 1000;
-          if (age !== null && age < minGap) { await update({ due_at: new Date(now.getTime() + minGap - age + Math.random() * 3 * 3600 * 1000).toISOString() }); continue; }
+          if (seen && invitationReadyAt(seen) > now.getTime()) { await update({ due_at: new Date(invitationReadyAt(seen)).toISOString() }); continue; }
           // Already visited earlier: send the request now (re-open the profile only if we never stored its id).
           reuseView = age !== null && !!contact.linkedin_provider_id;
           inviteFetch = age !== null && !contact.linkedin_provider_id;
@@ -261,10 +244,10 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
           if (t.action === "view_profile") await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
           if (isInvite) {
-            // Visit now, invite later (1–4 hours) like a person reviewing the profile first.
+            // Visit now, invite on a later account slot; do not add an hours-long batching delay.
             await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
             if (isConnectedProfile(profile)) { await skip("Already connected"); continue; }
-            await update({ due_at: new Date(now.getTime() + (1 + Math.random() * 3) * 3600 * 1000).toISOString() });
+            await update({ due_at: new Date(invitationReadyAt(now.getTime())).toISOString() });
             continue;
           }
         }
@@ -286,7 +269,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
         if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
         const text = personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
-        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;};
+        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;processed++;};
         if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
           if (connected) { await releaseReservation("Already connected"); await skip("Already connected"); continue; }
           if (!providerId) throw new Error("LinkedIn did not return a profile identifier");
