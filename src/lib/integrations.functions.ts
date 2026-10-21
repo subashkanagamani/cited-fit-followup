@@ -261,8 +261,10 @@ export const disconnectLinkedin = createServerFn({ method: "POST" })
     const { data: isMgr } = await (context as Ctx).supabase.rpc("is_manager", { _user_id: (context as Ctx).userId });
     let q = db.from("linkedin_accounts").delete().eq("id", data.id).eq("workspace_id",await currentWorkspace(context as Ctx));
     if (!isMgr) q = q.eq("user_id", (context as Ctx).userId);
-    await q;
-    return { ok: true };
+    const { data: saved, error } = await q.select("id,daily_invites,daily_views,daily_messages").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!saved) throw new Error("Sending limits were not saved. Check that this account belongs to your workspace and you have permission to manage it.");
+    return { ok: true, limits: saved };
   });
 
 export const publishLinkedinPost = createServerFn({ method: "POST" })
