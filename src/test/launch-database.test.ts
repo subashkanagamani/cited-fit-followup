@@ -7,7 +7,7 @@ databaseTest('enforces unsubscribe isolation, mailbox caps and queue fairness', 
   const ws = crypto.randomUUID(), otherWs = crypto.randomUUID(), contact = crypto.randomUUID(), otherContact = crypto.randomUUID(), campaign = crypto.randomUUID(), queuedCampaign = crypto.randomUUID(), recipient = crypto.randomUUID(), mailbox = crypto.randomUUID(), oldQueue = crypto.randomUUID(), newQueue = crypto.randomUUID();
   const check = (result: { error: { message: string } | null }) => { if (result.error) throw new Error(result.error.message); };
   try {
-    check(await db.from('saas_workspaces').insert([{ id: ws, name: 'Launch verification only', status: 'active' }, { id: otherWs, name: 'Isolation verification only', status: 'active' }]));
+    check(await db.from('saas_workspaces').insert([{ id: ws, name: 'Launch verification only', status: 'active', access_mode: 'unlimited' }, { id: otherWs, name: 'Isolation verification only', status: 'active', access_mode: 'unlimited' }]));
     check(await db.from('contacts').insert([{ id: contact, workspace_id: ws, first_name: 'Verification', email: 'launch-test@example.invalid' }, { id: otherContact, workspace_id: otherWs, first_name: 'Verification', email: 'launch-test@example.invalid' }]));
     check(await db.from('email_campaigns').insert([{ id: campaign, workspace_id: ws, name: 'Verification only' }, { id: queuedCampaign, workspace_id: ws, name: 'Queued verification only' }]));
     const token = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
