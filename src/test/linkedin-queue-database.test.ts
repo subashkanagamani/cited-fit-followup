@@ -3,6 +3,11 @@ import { supabaseAdmin as db } from '@/integrations/supabase/client.server';
 import { isSendingWindow, orderLinkedinQueue } from '@/lib/linkedin-rules';
 
 const databaseTest = process.env['SUPABASE_SERVICE_ROLE_KEY'] ? it : it.skip;
+databaseTest('persists the requested 30 daily invitations for the established account', async () => {
+  const { data, error } = await db.from('unipile_accounts').select('daily_invites').eq('id', 'cae5be77-70bc-45d9-838d-8292dc4a235a').single();
+  if (error) throw error;
+  expect(data.daily_invites).toBe(30);
+});
 databaseTest('keeps messages and every campaign selectable under a large view backlog', async () => {
   const ws = crypto.randomUUID(), account = crypto.randomUUID(), contact = crypto.randomUUID();
   const campaigns = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()] as const;
