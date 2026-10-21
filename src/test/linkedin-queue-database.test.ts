@@ -5,11 +5,11 @@ import { isSendingWindow, orderLinkedinQueue } from '@/lib/linkedin-rules';
 const databaseTest = process.env['SUPABASE_SERVICE_ROLE_KEY'] ? it : it.skip;
 databaseTest('keeps messages and every campaign selectable under a large view backlog', async () => {
   const ws = crypto.randomUUID(), account = crypto.randomUUID(), contact = crypto.randomUUID();
-  const campaigns = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  const campaigns = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()] as const;
   const owner = crypto.randomUUID();
   const check = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
   try {
-    check(await db.from('saas_workspaces').insert({ id: ws, name: 'Queue verification only', access_mode: 'unlimited' }));
+    check(await db.from('saas_workspaces').insert({ id: ws, name: 'Queue verification only', status: 'active', access_mode: 'unlimited' }));
     // Fake provider ID and a different task owner with no sender grant: even cron cannot dispatch these fixtures.
     check(await db.from('unipile_accounts').insert({ id: account, workspace_id: ws, user_id: crypto.randomUUID(), unipile_account_id: `verification-${account}`, status: 'ok' }));
     check(await db.from('contacts').insert({ id: contact, workspace_id: ws, first_name: 'Queue verification' }));
