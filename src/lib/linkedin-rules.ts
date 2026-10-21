@@ -48,7 +48,7 @@ export function actionKind(action: string) {
   return action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message";
 }
 type QueueTask = { id: string; campaign_id: string; sender_account_id: string | null; action: string };
-type QueueEvent = { account_id: string; campaign_id: string | null; kind: string; created_at: string };
+type QueueEvent = { account_id: string | null; campaign_id: string | null; kind: string; created_at: string };
 
 /** Campaign turns are shared per account; messages win within each turn, other actions alternate. */
 export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: QueueEvent[]): T[] {
@@ -56,6 +56,7 @@ export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: Queu
   const lastKind = new Map<string, string>();
   const latest = new Map<string, number>();
   for (const e of events) {
+    if (!e.account_id) continue;
     const time = new Date(e.created_at).getTime();
     if (e.campaign_id) {
       const key = `${e.account_id}:${e.campaign_id}`;
@@ -68,13 +69,15 @@ export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: Queu
   let turn = Math.max(0, ...events.map(e => new Date(e.created_at).getTime())) + 1;
   while (remaining.length) {
     let best = 0;
-    const score = (t: T) => {
+    const score = (t: T): [number, number] => {
       const account = t.sender_account_id ?? "";
       const kind = actionKind(t.action);
       return [campaignTurn.get(`${account}:${t.campaign_id}`) ?? 0, kind === "message" ? 0 : kind === lastKind.get(account) ? 2 : 1];
     };
     for (let i = 1; i < remaining.length; i++) {
-      const a = score(remaining[i]), b = score(remaining[best]);
+      const candidate = remaining[i], current = remaining[best];
+      if (!candidate || !current) continue;
+      const a = score(candidate), b = score(current);
       if (a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])) best = i;
     }
     const [chosen] = remaining.splice(best, 1);
