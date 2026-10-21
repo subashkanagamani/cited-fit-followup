@@ -1,3 +1,6 @@
+# Company-domain signup
+- [ ] Prevent duplicate workspaces for matching company email domains; require an existing team invitation instead of automatic access. Confirm treatment of public email providers, preserve existing memberships, and test signup/invite isolation.
+
 # Mixed LinkedIn outreach
 - [x] Replace daily-share batching with per-account campaign turns and action mixing, remove artificial invitation waits while preserving configured delays, and apply ready-candidate filtering. Fourteen checks pass, including a three-campaign/1,100-view backlog and live read-only selection across both active campaigns; no test outreach sent, test records cleaned up, preview build OK. Publish runner code before live use; today's 20-invitation cap remains enforced.
 
