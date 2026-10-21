@@ -162,6 +162,13 @@
       "when": 1792568420288,
       "tag": "0022_linkedin_ready_campaign_rotation",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1792569143240,
+      "tag": "0023_onboarding_company_domain_workspaces",
+      "breakpoints": true
     }
   ]
 }
