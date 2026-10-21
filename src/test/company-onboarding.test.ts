@@ -45,7 +45,8 @@ describe.skipIf(!enabled)('company-domain onboarding', () => {
       const result = await client.rpc('ensure_current_workspace');
       expect(result.error).toBeNull(); expect(result.data).toBeNull();
     }
-    expect((await db.from('saas_workspace_members').select('id').in('user_id', users)).data).toEqual([]);
+    const memberships = await db.from('saas_workspace_members').select('user_id').in('user_id', users);
+    expect(memberships.error).toBeNull(); expect(memberships.data).toEqual([]);
   });
   it('creates the workspace only from the submitted company domain', async () => {
     const result = await owner.rpc('save_company_onboarding', { _details: details() });
@@ -67,9 +68,9 @@ describe.skipIf(!enabled)('company-domain onboarding', () => {
     expect((await teammate.rpc('current_workspace_id')).data).toBeNull();
   });
   it('joins the existing team only through an exact-email owner invitation', async () => {
-    const ws = workspaces[0]; if (!ws) throw new Error('Missing test workspace');
+    const ws = workspaces[0], invitedBy = users[0]; if (!ws || !invitedBy) throw new Error('Missing test workspace or owner');
     const token = crypto.randomUUID().replaceAll('-', '');
-    const inserted = await db.from('saas_workspace_invites').insert({ workspace_id: ws, email: teammateEmail, role: 'member', token, invited_by: users[0] });
+    const inserted = await db.from('saas_workspace_invites').insert({ workspace_id: ws, email: teammateEmail, role: 'member', token, invited_by: invitedBy });
     if (inserted.error) throw inserted.error;
     expect((await owner.rpc('accept_workspace_invite', { _token: token })).error?.message).toContain('different email');
     const accepted = await teammate.rpc('accept_workspace_invite', { _token: token });
