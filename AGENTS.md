@@ -12,6 +12,7 @@
 
 ## Architecture
 - Read src/AGENTS.md before changing files under src; it holds the existing CRM architecture rules.
+- Signup creates a profile only; authenticated onboarding atomically claims a normalized company domain and creates a workspace, while duplicate claims require verified email-matched invitations. Existing memberships remain intact.
 - Persist active workspace selection through a membership-validated RPC; cancel queries and clear protected caches on switch to avoid stale tenant data.
 - Email callbacks verify Svix signatures and deduplicate event IDs; suppress bounced/complained contacts before further sends.
 - Platform administrators use a separate service-managed role table; verify its role server-side before privileged operations.
