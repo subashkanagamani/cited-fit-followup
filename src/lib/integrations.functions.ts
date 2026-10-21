@@ -261,10 +261,8 @@ export const disconnectLinkedin = createServerFn({ method: "POST" })
     const { data: isMgr } = await (context as Ctx).supabase.rpc("is_manager", { _user_id: (context as Ctx).userId });
     let q = db.from("linkedin_accounts").delete().eq("id", data.id).eq("workspace_id",await currentWorkspace(context as Ctx));
     if (!isMgr) q = q.eq("user_id", (context as Ctx).userId);
-    const { data: saved, error } = await q.select("id,daily_invites,daily_views,daily_messages").maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!saved) throw new Error("Sending limits were not saved. Check that this account belongs to your workspace and you have permission to manage it.");
-    return { ok: true, limits: saved };
+    await q;
+    return { ok: true };
   });
 
 export const publishLinkedinPost = createServerFn({ method: "POST" })
@@ -347,8 +345,10 @@ export const updateUnipileLimits = createServerFn({ method: "POST" })
     if (warmup === true) { limits["ramp_days"] = 14; limits["ramp_started_at"] = new Date().toISOString().slice(0, 10); }
     let q = db.from("unipile_accounts").update(limits).eq("id", id).eq("workspace_id",await currentWorkspace(ctx));
     if (!isMgr) q = q.eq("user_id", ctx.userId);
-    await q;
-    return { ok: true };
+    const { data: saved, error } = await q.select("id,daily_invites,daily_views,daily_messages").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!saved) throw new Error("Sending limits were not saved. Check that this account belongs to your workspace and you have permission to manage it.");
+    return { ok: true, limits: saved };
   });
 
 export const disconnectUnipile = createServerFn({ method: "POST" })
