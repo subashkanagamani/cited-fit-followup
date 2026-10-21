@@ -1,5 +1,5 @@
 # Mixed LinkedIn outreach
-- [ ] Fix action/campaign rotation and artificial invitation waits; verify scheduling without sending test outreach.
+- [x] Replace daily-share batching with per-account campaign turns and action mixing, remove artificial invitation waits while preserving configured delays, and apply ready-candidate filtering. Fourteen checks pass, including a three-campaign/1,100-view backlog and live read-only selection across both active campaigns; no test outreach sent, test records cleaned up, preview build OK. Publish runner code before live use; today's 20-invitation cap remains enforced.
 
 # Launch audit fixes
 - [x] Implement recipient-token marketing unsubscribe, GET confirmation, one-click POST and workspace-scoped consent enforcement across marketing/sequence email sends.
