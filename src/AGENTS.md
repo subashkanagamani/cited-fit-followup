@@ -3,7 +3,7 @@
 - Preserve layout/cache, intent preloading, deduplicated sessions and immediate auth events.
 - Overlays fit the viewport and scroll internally; campaign actions stay outside scrolling editors.
 - Configure CRM tables in `src/lib/crm-config.ts`; share forms/tables and paging in `src/components/crm/`. Filters reset pages; exports/selections span pages.
-- Sign-ups create separate workspaces or join through owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
+- Sign-ups create profiles only; onboarding creates company-domain workspaces atomically or directs duplicate domains to verified owner invites. Every customer table uses workspace_id, restrictive RLS and workspace_guard to prevent cross-tenant reads/links, including through security-definer functions.
 - Automations run inside the database when contacts or deals change, so they fire no matter which screen made the change.
 - Provider credentials are encrypted server-side and server-readable only; never expose them to the browser.
 - Campaign sending runs in small server batches the browser repeats, to stay under per-request limits of the hosting runtime.

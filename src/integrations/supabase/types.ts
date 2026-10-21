@@ -2540,6 +2540,7 @@ export type Database = {
       saas_workspaces: {
         Row: {
           access_mode: string
+          company_domain: string | null
           created_at: string
           id: string
           name: string
@@ -2548,6 +2549,7 @@ export type Database = {
         }
         Insert: {
           access_mode?: string
+          company_domain?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -2556,6 +2558,7 @@ export type Database = {
         }
         Update: {
           access_mode?: string
+          company_domain?: string | null
           created_at?: string
           id?: string
           name?: string
@@ -2996,6 +2999,7 @@ export type Database = {
         Args: { _account: string }
         Returns: boolean
       }
+      company_website_domain: { Args: { _website: string }; Returns: string }
       create_personal_workspace: {
         Args: { _name: string; _user: string }
         Returns: string
@@ -3114,6 +3118,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_company_onboarding: { Args: { _details: Json }; Returns: Json }
       set_workspace_member_role: {
         Args: { _role: string; _user: string }
         Returns: undefined

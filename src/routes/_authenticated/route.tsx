@@ -22,7 +22,7 @@ export const Route = createFileRoute("/_authenticated")({
       },
     });
     if (!session) throw redirect({ to: "/auth", search: { redirect: location.pathname } });
-    await context.queryClient.ensureQueryData({
+    const workspaceId = await context.queryClient.ensureQueryData({
       queryKey: ['workspace-provisioning', session.user.id],
       staleTime: Infinity,
       queryFn: async () => {
@@ -31,6 +31,7 @@ export const Route = createFileRoute("/_authenticated")({
         return data;
       },
     });
+    if (!workspaceId && location.pathname !== '/onboarding') throw redirect({ to: '/onboarding' });
   },
   component: AppLayout,
 });
