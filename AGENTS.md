@@ -18,5 +18,5 @@
 - Public pages share navigation and metadata helpers; pricing uses the existing minor-unit catalog.
 - Marketing emails include recipient-bound hashed unsubscribe tokens; public GET confirms and POST withdraws workspace-scoped consent to prevent link scanners opting users out.
 - Mailbox slots reserve atomically in a service-only RPC before dispatch; missing reply verification pauses follow-ups to prevent unsafe sends.
-- LinkedIn due candidates use campaign/action lanes before limiting; chat-linked or unambiguous outbound evidence alone earns reply credit.
+- LinkedIn due candidates filter sending readiness before lane limits; persisted per-account campaign turns mix actions with message priority within each turn. Chat-linked or unambiguous outbound evidence alone earns reply credit.
 - Search history stores caller-owned filters in the active workspace; reports count distinct recipient events and preserve selected metrics on save.
