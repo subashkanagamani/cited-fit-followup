@@ -1,3 +1,6 @@
+# Mixed LinkedIn outreach
+- [ ] Fix action/campaign rotation and artificial invitation waits; verify scheduling without sending test outreach.
+
 # Launch audit fixes
 - [x] Implement recipient-token marketing unsubscribe, GET confirmation, one-click POST and workspace-scoped consent enforcement across marketing/sequence email sends.
 - [x] Fix active-workspace billing, campaign/action queue fairness, atomic mailbox caps, fail-closed reply checks and unambiguous LinkedIn/WhatsApp reply attribution.
