@@ -8,9 +8,14 @@ export const offeringProfileSchema = z.object({
   valueProps: z.string().max(2000),
   differentiators: z.string().max(2000),
   proofPoints: z.string().max(2000),
+  location: z.string().max(500),
+  companySize: z.string().max(200),
+  industry: z.string().max(300),
+  targetMarket: z.string().max(1000),
+  pricing: z.string().max(1000),
 });
 export type OfferingProfile = z.infer<typeof offeringProfileSchema>;
-export const emptyOffering: OfferingProfile = { company: '', website: '', offering: '', valueProps: '', differentiators: '', proofPoints: '' };
+export const emptyOffering: OfferingProfile = { company: '', website: '', offering: '', valueProps: '', differentiators: '', proofPoints: '', location: '', companySize: '', industry: '', targetMarket: '', pricing: '' };
 
 export const outreachBriefSchema = z.object({
   offer: z.string().trim().min(1).max(5000),

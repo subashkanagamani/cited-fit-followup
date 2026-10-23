@@ -2,7 +2,7 @@ import { createOpenAI } from '@ai-sdk/openai';
 import { streamText, Output, NoObjectGeneratedError } from 'ai';
 import { z } from 'zod';
 import { createLovableAiGatewayRunIdFetch } from './ai/run-id.server.ts';
-import { outreachDraftSchema, validateDraftBatch, type OutreachBrief } from './personalized-outreach';
+import { offeringProfileSchema, outreachDraftSchema, validateDraftBatch, type OutreachBrief } from './personalized-outreach';
 
 export async function writeLeadOutreach(brief: OutreachBrief, leads: Record<string, unknown>[], signal?: AbortSignal) {
   const key = process.env['LOVABLE_API_KEY'];
