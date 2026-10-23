@@ -53,7 +53,16 @@ export async function sendFromMailbox(mb: MailboxRow, to: { email: string; name:
     const j = (await res.json()) as { threadId?: string };
     return JSON.stringify({ mid: prev?.mid ?? messageId, tid: j.threadId ?? prev?.tid });
   }
-  // Microsoft: draft then send, so the conversation stays linked.
+  // Microsoft: reply into the saved conversation when we have one, so follow-ups stay threaded.
+  if (prev?.tid) {
+    const f = encodeURIComponent(`conversationId eq '${prev.tid.replace(/'/g, "''")}'`);
+    const found = (await (await gw(mb, s.key, `/me/messages?$top=1&$orderby=receivedDateTime desc&$select=id&$filter=${f}`)).json()) as { value?: { id: string }[] };
+    const lastId = found.value?.[0]?.id;
+    if (lastId) {
+      await gw(mb, s.key, `/me/messages/${encodeURIComponent(lastId)}/reply`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comment: html }) });
+      return JSON.stringify({ tid: prev.tid });
+    }
+  }
   const res = await gw(mb, s.key, "/me/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subject, body: { contentType: "HTML", content: html }, toRecipients: [{ emailAddress: { address: to.email, name: to.name || to.email } }] }) });
   const draft = (await res.json()) as { id: string; conversationId?: string };
   await gw(mb, s.key, `/me/messages/${encodeURIComponent(draft.id)}/send`, { method: "POST" });

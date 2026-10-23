@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX email_sequence_one_active_per_contact ON public.email_sequence_enrollments (workspace_id, contact_id) WHERE status IN ('active', 'waiting_task');

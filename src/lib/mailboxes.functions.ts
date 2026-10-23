@@ -174,11 +174,14 @@ export const enrollInSequence = createServerFn({ method: "POST" })
     ids = [...new Set(ids)];
     const { data: contacts } = await db.from("contacts").select("id, email, do_not_contact").eq("workspace_id", w).in("id", ids.slice(0, 5000));
     const ok = (contacts ?? []).filter((c) => c.email && !c.do_not_contact);
-    // HubSpot-style: a contact can only be in one active sequence at a time.
-    const { data: busy } = await db.from("email_sequence_enrollments").select("contact_id").eq("workspace_id", w).in("status", ["active", "waiting_task"]).in("contact_id", ok.map((c) => c.id));
+    // HubSpot-style: a contact can only be in one active sequence at a time — enforced by a
+    // database unique index, and checked here by email identity too, so duplicate uploaded
+    // rows for the same address cannot both be enrolled.
+    const { data: busy } = await db.from("email_sequence_enrollments").select("contact_id, contacts(email)").eq("workspace_id", w).in("status", ["active", "waiting_task"]);
     const busySet = new Set((busy ?? []).map((b) => b.contact_id));
+    const busyEmails = new Set((busy ?? []).map((b) => String((b.contacts as { email?: string } | null)?.email ?? "").toLowerCase()).filter(Boolean));
     const first = Date.now() + (steps[0]?.delay_days ?? 0) * 86400000;
-    const rows = ok.filter((c) => !busySet.has(c.id)).map((c) => ({ workspace_id: w, sequence_id: seq.id, contact_id: c.id, mailbox_id: mb.id, enrolled_by: ctx.userId, next_due_at: new Date(first).toISOString() }));
+    const rows = ok.filter((c) => !busySet.has(c.id) && !busyEmails.has(String(c.email).toLowerCase())).map((c) => ({ workspace_id: w, sequence_id: seq.id, contact_id: c.id, mailbox_id: mb.id, enrolled_by: ctx.userId, next_due_at: new Date(first).toISOString() }));
     let added = 0;
     for (let i = 0; i < rows.length; i += 200) {
       const { data: ins, error } = await db.from("email_sequence_enrollments").upsert(rows.slice(i, i + 200), { onConflict: "sequence_id,contact_id", ignoreDuplicates: true }).select("id");

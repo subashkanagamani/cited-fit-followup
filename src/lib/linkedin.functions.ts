@@ -83,6 +83,7 @@ export const saveLinkedinAccountControls = createServerFn({ method: "POST" })
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     let query = db.from("unipile_accounts").update({ paused: data.paused, min_interval_minutes: data.min_interval_minutes }).eq("id", data.id);
     if (!manager) query = query.eq("user_id", context.userId);
+    else { const { data: ws } = await context.supabase.rpc("current_workspace_id"); if (!ws) throw new Error("No workspace"); query = query.eq("workspace_id", ws as string); }
     const { data: result, error } = await query.select("id").maybeSingle();
     if (error) throw new Error(error.message);
     if (!result) throw new Error("You can only change your own account");
@@ -97,6 +98,7 @@ export const refreshLinkedinAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
     let query = db.from("unipile_accounts").select("*").eq("id", data.id);
     if (!manager) query = query.eq("user_id", context.userId);
+    else { const { data: ws } = await context.supabase.rpc("current_workspace_id"); if (!ws) throw new Error("No workspace"); query = query.eq("workspace_id", ws as string); }
     const { data: account } = await query.maybeSingle();
     if (!account) throw new Error("Account not found");
     const { loadUnipile } = await import("./unipile.server");

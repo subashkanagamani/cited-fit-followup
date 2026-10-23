@@ -99,8 +99,8 @@ export async function runDueEmailSequences(max = 5) {
     if (sentToday >= mb.daily_limit) { busy.add(mb.id); continue; }
 
     const { data: c } = await db.from("contacts").select("*, companies(name)").eq("id", e.contact_id).maybeSingle();
-    if (!c || !c.email || c.do_not_contact || c.exclusion_reason) {
-      await db.from("email_sequence_enrollments").update({ status: "unenrolled", last_error: !c?.email ? "Contact has no email address" : "Contact is marked do-not-contact" }).eq("id", e.id);
+    if (!c || !c.email || c.do_not_contact || c.exclusion_reason || c.email_opt_in === false) {
+      await db.from("email_sequence_enrollments").update({ status: "unenrolled", last_error: !c?.email ? "Contact has no email address" : c.email_opt_in === false ? "Contact unsubscribed or their address bounced" : "Contact is marked do-not-contact" }).eq("id", e.id);
       continue;
     }
     // A missing reply check is not evidence of no reply.
