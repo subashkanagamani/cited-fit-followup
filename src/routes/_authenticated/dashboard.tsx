@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, CalendarCheck, Check, Eye, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, Workflow, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Check, Eye, Flame, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, Workflow, ThumbsUp } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from "@/components/ui/button";
 import { CampaignWizard, parseSteps } from "@/components/crm/LinkedinCampaigns";
@@ -14,6 +14,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { listUnipileAccounts } from '@/lib/integrations.functions';
 import { AccountStatistics } from '@/components/crm/AccountStatistics';
 import { campaignReplyMetrics } from '@/lib/campaign-metrics';
+import { listSignals } from '@/lib/signals.functions';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Outreach Overview — RevoLogic" }, { name: "description", content: "Your outreach performance, active campaigns, inbox replies, and sales pipeline at a glance." }, { property: "og:title", content: "Outreach Overview — RevoLogic" }, { property: "og:description", content: "Track prospects, campaign activity, replies, and sales outcomes in your workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -34,7 +35,9 @@ function Dashboard() {
   const [creating, setCreating] = useState(false);
   const { data: workspace } = useWorkspace();
   const listAccounts = useServerFn(listUnipileAccounts);
+  const getSignals = useServerFn(listSignals);
   const { data: accounts = [] } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listAccounts() });
+  const { data: signals = [] } = useQuery({ queryKey: ['buying-signals'], queryFn: () => getSignals(), refetchInterval: 60000 });
   const { data: contacts = [] } = useRows("contacts");
   const { data: deals = [] } = useRows("deals");
   const { data: activities = [] } = useRows("activities");
