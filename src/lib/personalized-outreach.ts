@@ -24,7 +24,8 @@ export type PersonalizedContent = Record<string, { subject: string; body: string
 
 /** A personalized campaign must never fall back to another recipient's copy. */
 export function recipientContent(map: unknown, contactId: string): { subject: string; body: string } | null {
-  if (map === undefined || map === null) return null;
+  if (map === undefined) return null;
+  if (map === null) throw new Error('Personalized message missing for this lead — review campaign content');
   const parsed = z.record(z.object({ subject: z.string(), body: z.string().min(1) })).safeParse(map);
   if (!parsed.success || !parsed.data[contactId]) throw new Error('Personalized message missing for this lead — review campaign content');
   return parsed.data[contactId];

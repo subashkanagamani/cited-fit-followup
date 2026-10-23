@@ -10,7 +10,7 @@ async function admin() {
 export type SeqStep = { type: "email" | "call" | "linkedin_task" | "task"; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string; personalized?: PersonalizedContent };
 export type SeqSettings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 export function fillTokens(text: string, c: Record<string, unknown>, sender?: { name?: string; signature?: string }, html = false) {
   const out = text.replace(/\{\{\s*(first_name|last_name|job_title|city|country|email|company|sender_name)\s*\}\}/g, (_m, k: string) => {
     const v = k === "sender_name" ? sender?.name ?? "" : k === "company" ? String((c["company_name"] as string) ?? "") : String(c[k] ?? "");

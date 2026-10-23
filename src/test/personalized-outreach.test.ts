@@ -13,6 +13,7 @@ describe('uploaded-lead personalized outreach', () => {
   it('does not replace an absent personalized lead with shared copy', () => {
     expect(() => recipientContent({ a: a.messages[0] }, 'b')).toThrow('missing');
     expect(recipientContent(undefined, 'b')).toBeNull();
+    expect(() => recipientContent(null, 'b')).toThrow('missing');
   });
   it('cannot create campaigns from unapproved drafts', () => {
     expect(() => personalizedEmailSteps([{ ...a, approved: false }], 3)).toThrow('approve');

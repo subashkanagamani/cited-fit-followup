@@ -141,9 +141,11 @@ function SequenceEditor({ seq, onClose }: { seq: Seq; onClose: () => void }) {
                 {s.type === "email" ? (
                   <div className="space-y-2">
                     {isFollow && <label className="flex items-center gap-2 text-xs"><Switch checked={!s.new_thread} onCheckedChange={(v) => set(i, { new_thread: !v })} />Send as a reply in the same thread</label>}
-                    {(!isFollow || s.new_thread) && <Input placeholder="Subject" value={s.subject ?? ""} onChange={(e) => set(i, { subject: e.target.value })} />}
-                    <Textarea rows={6} placeholder={"Hi {{first_name}},\n\n…"} value={s.body ?? ""} onChange={(e) => set(i, { body: e.target.value })} />
-                    <div className="flex flex-wrap gap-1">{TOKENS.map((t) => <Button key={t} size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(i, { body: `${s.body ?? ""}{{${t}}}` })}>{t}</Button>)}</div>
+                    {s.personalized ? Object.entries(s.personalized).map(([id, content], n) => <details key={id} className="border-t py-3"><summary className="cursor-pointer text-sm">Lead {n + 1} · {content.subject || 'Personalized message'}</summary><div className="mt-3 space-y-2"><Input aria-label={`Lead ${n + 1} subject`} value={content.subject} onChange={e => set(i, { personalized: { ...s.personalized, [id]: { ...content, subject: e.target.value } } })} /><Textarea aria-label={`Lead ${n + 1} message`} rows={6} value={content.body} onChange={e => set(i, { personalized: { ...s.personalized, [id]: { ...content, body: e.target.value } } })} /></div></details>) : <>
+                      {(!isFollow || s.new_thread) && <Input placeholder="Subject" value={s.subject ?? ""} onChange={(e) => set(i, { subject: e.target.value })} />}
+                      <Textarea rows={6} placeholder={"Hi {{first_name}},\n\n…"} value={s.body ?? ""} onChange={(e) => set(i, { body: e.target.value })} />
+                      <div className="flex flex-wrap gap-1">{TOKENS.map((t) => <Button key={t} size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(i, { body: `${s.body ?? ""}{{${t}}}` })}>{t}</Button>)}</div>
+                    </>}
                   </div>
                 ) : (
                   <div className="space-y-2">
