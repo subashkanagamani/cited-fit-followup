@@ -2,7 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useSuspenseQuery, useQueryClient, queryOptions } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { Check, ChevronRight, Download, FileText, Linkedin, Loader2, Mail, Pause, Save, Search, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
+import { Check, ChevronRight, Download, FileText, Globe, Linkedin, Loader2, Mail, Pause, Save, Search, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { usePagination } from '@/hooks/usePagination';
-import { generateLeadOutreach, createPersonalizedCampaign, saveOfferingProfile } from '@/lib/personalized-outreach.functions';
+import { generateLeadOutreach, createPersonalizedCampaign, saveOfferingProfile, learnOffering } from '@/lib/personalized-outreach.functions';
 import { emptyOffering, offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, type OfferingProfile, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
 import { download, toCsv } from '@/lib/csv';
 import { z } from 'zod';

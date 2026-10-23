@@ -80,3 +80,12 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
     if (saveError) { await context.supabase.from('contact_lists').delete().eq('id', list.id); throw saveError; }
     return { id: campaign.id, channel: 'linkedin' as const };
   });
+
+/** Read the workspace website and propose an offering profile for human review. */
+export const learnOffering = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ website: z.string().trim().min(1).max(500) }).parse(v))
+  .handler(async ({ data }) => {
+    const { learnOfferingFromWebsite } = await import('./personalized-outreach.server');
+    return learnOfferingFromWebsite(data.website);
+  });
