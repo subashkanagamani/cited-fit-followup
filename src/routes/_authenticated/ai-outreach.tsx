@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { usePagination } from '@/hooks/usePagination';
-import { generateLeadOutreach, createPersonalizedCampaign } from '@/lib/personalized-outreach.functions';
+import { generateLeadOutreach, createPersonalizedCampaign, saveOfferingProfile } from '@/lib/personalized-outreach.functions';
 import { emptyOffering, offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, type OfferingProfile, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
 import { download, toCsv } from '@/lib/csv';
 import { z } from 'zod';
@@ -58,11 +58,15 @@ function AiOutreach() {
   const qc = useQueryClient();
   const generate = useServerFn(generateLeadOutreach);
   const createCampaign = useServerFn(createPersonalizedCampaign);
+  const saveOffering = useServerFn(saveOfferingProfile);
+  const savedOffering = offeringProfileSchema.safeParse(data.settings?.offering_profile);
   const [tab, setTab] = useState('leads');
   const [query, setQuery] = useState('');
   const [listId, setListId] = useState('all');
   const [selected, setSelected] = useState<string[]>([]);
-  const [brief, setBrief] = useState<OutreachBrief>({ offer: data.settings?.offer ?? '', audience: '', goal: 'Ask whether they are open to a short introductory call', tone: data.settings?.tone || 'Professional and concise', language: 'English', channel: 'email', followups: 2, delayDays: 3 });
+  const [offering, setOffering] = useState<OfferingProfile>({ ...emptyOffering, ...(savedOffering.success ? savedOffering.data : {}) });
+  const [offeringSaved, setOfferingSaved] = useState(true);
+  const [brief, setBrief] = useState<OutreachBrief>({ offer: data.settings?.offer ?? '', offering: savedOffering.success ? { ...emptyOffering, ...savedOffering.data } : undefined, audience: '', goal: 'Ask whether they are open to a short introductory call', tone: data.settings?.tone || 'Professional and concise', language: 'English', channel: 'email', followups: 2, delayDays: 3 });
   const [drafts, setDrafts] = useState<OutreachDraft[]>([]);
   const [name, setName] = useState('');
   const [savedId, setSavedId] = useState('');
