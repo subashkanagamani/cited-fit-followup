@@ -59,6 +59,7 @@ function AiOutreach() {
   const generate = useServerFn(generateLeadOutreach);
   const createCampaign = useServerFn(createPersonalizedCampaign);
   const saveOffering = useServerFn(saveOfferingProfile);
+  const learn = useServerFn(learnOffering);
   const savedOffering = offeringProfileSchema.safeParse(data.settings?.offering_profile);
   const [tab, setTab] = useState('leads');
   const [query, setQuery] = useState('');
@@ -66,6 +67,7 @@ function AiOutreach() {
   const [selected, setSelected] = useState<string[]>([]);
   const [offering, setOffering] = useState<OfferingProfile>({ ...emptyOffering, ...(savedOffering.success ? savedOffering.data : {}) });
   const [offeringSaved, setOfferingSaved] = useState(true);
+  const [learning, setLearning] = useState(false);
   const [brief, setBrief] = useState<OutreachBrief>({ offer: data.settings?.offer ?? '', offering: savedOffering.success ? { ...emptyOffering, ...savedOffering.data } : undefined, audience: '', goal: 'Ask whether they are open to a short introductory call', tone: data.settings?.tone || 'Professional and concise', language: 'English', channel: 'email', followups: 2, delayDays: 3 });
   const [drafts, setDrafts] = useState<OutreachDraft[]>([]);
   const [name, setName] = useState('');
@@ -105,6 +107,16 @@ function AiOutreach() {
     if (!parsed.success) { toast.error('Check the offering details'); return; }
     try { await saveOffering({ data: parsed.data }); setOfferingSaved(true); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); toast.success('Offering profile saved for this workspace'); }
     catch (e) { toast.error((e as Error).message); }
+  };
+  const learnFromWebsite = async () => {
+    if (!offering.website.trim()) { toast.error('Enter your website address first'); return; }
+    setLearning(true);
+    try {
+      const profile = await learn({ data: { website: offering.website.trim() } });
+      changeOffering(profile);
+      toast.success('Offering details filled from your website — review them, then save');
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setLearning(false); }
   };
   const saveDrafts = async (next = drafts, currentId = savedId) => {
     const config = { brief, selected, drafts: next } as unknown as Json;
