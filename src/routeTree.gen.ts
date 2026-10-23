@@ -16,6 +16,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as IntegrationsOverviewRouteImport } from './routes/integrations-overview'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAiOutreachRouteImport } from './routes/_authenticated/ai-outreach'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
@@ -86,6 +87,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAiOutreachRoute = AuthenticatedAiOutreachRouteImport.update({
+  id: '/ai-outreach',
+  path: '/ai-outreach',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAnalyticsRoute = AuthenticatedAnalyticsRouteImport.update({
   id: '/analytics',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
@@ -332,6 +339,7 @@ export interface FileRoutesByTo {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
@@ -378,6 +386,7 @@ export interface FileRoutesById {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
@@ -424,6 +433,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/ai-outreach'
     | '/analytics'
     | '/automations'
     | '/campaigns'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/ai-outreach'
     | '/analytics'
     | '/automations'
     | '/campaigns'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/_authenticated/ai-outreach'
     | '/_authenticated/analytics'
     | '/_authenticated/automations'
     | '/_authenticated/campaigns'
@@ -620,6 +632,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/ai-outreach': {
+      id: '/_authenticated/ai-outreach'
+      path: '/ai-outreach'
+      fullPath: '/ai-outreach'
+      preLoaderRoute: typeof AuthenticatedAiOutreachRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/analytics': {
       id: '/_authenticated/analytics'
@@ -877,6 +896,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAiOutreachRoute: typeof AuthenticatedAiOutreachRoute
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
@@ -907,6 +927,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAiOutreachRoute: AuthenticatedAiOutreachRoute,
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
