@@ -14,7 +14,7 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
   });
-  it.each(['/campaigns', '/inbox', '/integrations', '/settings', '/onboarding'])('matches the workspace page %s', (path) => {
+  it.each(['/ai-outreach', '/campaigns', '/inbox', '/integrations', '/settings', '/onboarding'])('matches the workspace page %s', (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
     expect(router.matchRoutes(path).at(-1)?.routeId).not.toBe(rootRouteId);
     expect(router.matchRoutes(path).at(-1)?.routeId).toContain(path);

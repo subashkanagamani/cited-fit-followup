@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { personalizedEmailSteps, recipientContent, validateDraftBatch, type OutreachDraft } from '@/lib/personalized-outreach';
+const a: OutreachDraft = { contactId: 'a', angle: '', evidence: [], missingDetails: [], approved: true, messages: [{ subject: 'For Acme', body: 'Acme-specific idea' }, { subject: 'Follow-up', body: 'Acme next step' }] };
+const b: OutreachDraft = { ...a, contactId: 'b', messages: [{ subject: 'For Beta', body: 'Beta-specific idea' }, { subject: 'Follow-up', body: 'Beta next step' }] };
+describe('uploaded-lead personalized outreach', () => {
+  it('keeps initial and follow-up content specific to each uploaded lead', () => {
+    const steps = personalizedEmailSteps([a,b], 3);
+    expect(recipientContent(steps[0]?.personalized, 'a')?.body).toBe('Acme-specific idea');
+    expect(recipientContent(steps[0]?.personalized, 'b')?.body).toBe('Beta-specific idea');
+    expect(recipientContent(steps[1]?.personalized, 'a')?.body).toBe('Acme next step');
+    expect(steps[1]?.delay_days).toBe(3);
+  });
+  it('does not replace an absent personalized lead with shared copy', () => {
+    expect(() => recipientContent({ a: a.messages[0] }, 'b')).toThrow('missing');
+    expect(recipientContent(undefined, 'b')).toBeNull();
+    expect(() => recipientContent(null, 'b')).toThrow('missing');
+  });
+  it('cannot create campaigns from unapproved drafts', () => {
+    expect(() => personalizedEmailSteps([{ ...a, approved: false }], 3)).toThrow('approve');
+  });
+  it('only generates for the supplied leads, with complete follow-ups', () => {
+    expect(() => validateDraftBatch([a,b], ['a'], 2)).toThrow('unexpected');
+    expect(() => validateDraftBatch([a], ['a','b'], 2)).toThrow('every lead');
+    expect(() => validateDraftBatch([a], ['a'], 3)).toThrow('incomplete');
+    expect(validateDraftBatch([a,b], ['a','b'], 2)).toHaveLength(2);
+  });
+});

@@ -42,6 +42,7 @@ const NAV = [
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
   ]},
   { group: "Campaigns", icon: Send, items: [
+    { to: '/ai-outreach', label: 'AI outreach', icon: Sparkles },
     { to: '/campaigns', label: 'LinkedIn', icon: Linkedin },
     { to: '/email', label: 'Marketing email', icon: Mail },
     { to: '/sequences', label: 'Sales sequences', icon: Send },

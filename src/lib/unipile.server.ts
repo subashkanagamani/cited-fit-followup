@@ -2,6 +2,7 @@
 import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
 import { branchTarget, conditionMatches, DAY_MS, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "./linkedin-rules";
 import type { Database } from "@/integrations/supabase/types";
+import { recipientContent } from './personalized-outreach';
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -136,6 +137,9 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       try {
         const { data: camp } = await db.from("linkedin_campaigns").select("*").eq("id", t.campaign_id).maybeSingle();
         if (!camp || camp.status !== "sent" || (camp.requires_approval && camp.approval_status !== "approved") || !isSendingWindow(camp, now)) continue;
+        let stepDefinition: { personalized?: unknown } = {};
+        try { stepDefinition = JSON.parse(String(camp.steps[t.step_order - 1] ?? '{}')); } catch { /* legacy plain action */ }
+        const individual = recipientContent(stepDefinition.personalized, t.contact_id ?? '');
         const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:t.contact_id??"00000000-0000-0000-0000-000000000000"});
         if(allowError)throw allowError;if(!allowed){await skip("Contact suppressed");continue;}
         const { data: acct } = await db.from("unipile_accounts").select("*").eq("id", t.sender_account_id ?? "").maybeSingle();
@@ -268,7 +272,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
         const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
         if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
-        const text = personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
+        const text = individual?.body ?? personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
         const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;processed++;};
         if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
           if (connected) { await releaseReservation("Already connected"); await skip("Already connected"); continue; }

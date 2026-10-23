@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_authenticated/sequences")({
 });
 
 type StepType = "email" | "call" | "linkedin_task" | "task";
-type Step = { type: StepType; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string };
-type Settings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean };
+type Step = { type: StepType; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string; personalized?: Record<string, { subject: string; body: string }> };
+type Settings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean; suggested_contact_ids?: string[] };
 type Seq = { id: string; name: string; status: string; steps: Step[]; settings: Settings; created_at: string };
 const DEFAULT_SETTINGS: Settings = { start_hour: 9, end_hour: 18, days: [1, 2, 3, 4, 5], tz: "Asia/Kolkata", stop_on_reply: true };
 const STEP_META: Record<StepType, { label: string; icon: typeof Mail }> = {
@@ -141,9 +141,11 @@ function SequenceEditor({ seq, onClose }: { seq: Seq; onClose: () => void }) {
                 {s.type === "email" ? (
                   <div className="space-y-2">
                     {isFollow && <label className="flex items-center gap-2 text-xs"><Switch checked={!s.new_thread} onCheckedChange={(v) => set(i, { new_thread: !v })} />Send as a reply in the same thread</label>}
-                    {(!isFollow || s.new_thread) && <Input placeholder="Subject" value={s.subject ?? ""} onChange={(e) => set(i, { subject: e.target.value })} />}
-                    <Textarea rows={6} placeholder={"Hi {{first_name}},\n\n…"} value={s.body ?? ""} onChange={(e) => set(i, { body: e.target.value })} />
-                    <div className="flex flex-wrap gap-1">{TOKENS.map((t) => <Button key={t} size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(i, { body: `${s.body ?? ""}{{${t}}}` })}>{t}</Button>)}</div>
+                    {s.personalized ? Object.entries(s.personalized).map(([id, content], n) => <details key={id} className="border-t py-3"><summary className="cursor-pointer text-sm">Lead {n + 1} · {content.subject || 'Personalized message'}</summary><div className="mt-3 space-y-2"><Input aria-label={`Lead ${n + 1} subject`} value={content.subject} onChange={e => set(i, { personalized: { ...s.personalized, [id]: { ...content, subject: e.target.value } } })} /><Textarea aria-label={`Lead ${n + 1} message`} rows={6} value={content.body} onChange={e => set(i, { personalized: { ...s.personalized, [id]: { ...content, body: e.target.value } } })} /></div></details>) : <>
+                      {(!isFollow || s.new_thread) && <Input placeholder="Subject" value={s.subject ?? ""} onChange={(e) => set(i, { subject: e.target.value })} />}
+                      <Textarea rows={6} placeholder={"Hi {{first_name}},\n\n…"} value={s.body ?? ""} onChange={(e) => set(i, { body: e.target.value })} />
+                      <div className="flex flex-wrap gap-1">{TOKENS.map((t) => <Button key={t} size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={() => set(i, { body: `${s.body ?? ""}{{${t}}}` })}>{t}</Button>)}</div>
+                    </>}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -181,7 +183,7 @@ function EnrollDialog({ seq, onClose }: { seq: Seq; onClose: () => void }) {
   const usable = mailboxes.filter((m) => m.status === "ok");
   const [mailbox, setMailbox] = useState("");
   const [listId, setListId] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(seq.settings.suggested_contact_ids ?? []);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!mailbox && usable[0]) setMailbox((usable.find((m) => m.mine) ?? usable[0]).id); }, [usable, mailbox]);
   const go = async () => {
