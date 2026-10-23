@@ -137,7 +137,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       try {
         const { data: camp } = await db.from("linkedin_campaigns").select("*").eq("id", t.campaign_id).maybeSingle();
         if (!camp || camp.status !== "sent" || (camp.requires_approval && camp.approval_status !== "approved") || !isSendingWindow(camp, now)) continue;
-        const stepDefinition = JSON.parse(String(camp.steps[t.step_order - 1] ?? '{}')) as { personalized?: unknown };
+        let stepDefinition: { personalized?: unknown } = {};
+        try { stepDefinition = JSON.parse(String(camp.steps[t.step_order - 1] ?? '{}')); } catch { /* legacy plain action */ }
         const individual = recipientContent(stepDefinition.personalized, t.contact_id ?? '');
         const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:t.contact_id??"00000000-0000-0000-0000-000000000000"});
         if(allowError)throw allowError;if(!allowed){await skip("Contact suppressed");continue;}
