@@ -1,3 +1,8 @@
+# Uploaded-lead outreach
+- [ ] Compare Explee and reuse existing import, campaign, inbox and reporting features; exclude database discovery.
+- [ ] Add one-click personalized initial/follow-up drafts from lead details and offer context, with review, editing, persistence and safe campaign handoff.
+- [ ] Verify generation, save/reopen and campaign draft handoff without sending outreach.
+
 # Company-domain signup
 - [x] Create workspaces only on onboarding submission using the entered company website/domain; duplicate company domains show an invitation prompt and public email-provider domains are rejected. Existing memberships preserved. Five database rules and six route checks pass; browser verified new-user onboarding → dashboard, second-user duplicate → join-team prompt; fixtures removed, build OK. Publish page changes before launch.
 
