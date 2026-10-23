@@ -1,7 +1,7 @@
 # Uploaded-lead outreach
-- [ ] Compare Explee and reuse existing import, campaign, inbox and reporting features; exclude database discovery.
-- [ ] Add one-click personalized initial/follow-up drafts from lead details and offer context, with review, editing, persistence and safe campaign handoff.
-- [ ] Verify generation, save/reopen and campaign draft handoff without sending outreach.
+- [x] Compare Explee and reuse existing import, campaign, inbox and reporting features; exclude database discovery.
+- [x] Add Campaigns → AI outreach with upload/context mapping, one-click personalized initial/follow-up drafts, review/edit/approval, caller-owned persistence/export and paused email/draft LinkedIn campaign handoff; existing runners resolve recipient-specific copy fail-closed.
+- [x] Verified signed-in upload → real AI generation → edit/approve → save/reopen → draft LinkedIn and paused email handoff; zero enrollments and no sends. Desktop/mobile checked without overflow, temporary records removed, 30 focused tests passed and preview build OK. Publishing and approved live delivery remain outside this task.
 
 # Company-domain signup
 - [x] Create workspaces only on onboarding submission using the entered company website/domain; duplicate company domains show an invitation prompt and public email-provider domains are rejected. Existing memberships preserved. Five database rules and six route checks pass; browser verified new-user onboarding → dashboard, second-user duplicate → join-team prompt; fixtures removed, build OK. Publish page changes before launch.
