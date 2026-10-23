@@ -1,3 +1,10 @@
+# Audit fixes (done 2026-10-23; publish to go live)
+- [x] LinkedIn webhook contact matching scoped to the receiving account's workspace; manager account controls scoped to their workspace; conversation contact links validated against the workspace.
+- [x] Mailbox sequences now respect unsubscribe/bounce suppression (email_opt_in), not just do-not-contact.
+- [x] Outlook follow-ups reply in the same conversation thread instead of starting a new email.
+- [x] One active sequence per contact enforced by a database unique index; enrollment also dedupes by email identity across duplicate uploaded rows.
+- [x] Delivery status can no longer regress (a late "delivered" can't overwrite bounced/complained); webhook replays no longer duplicate CRM timeline entries.
+
 # Explee-style feature set (built 2026-10-23; publish to go live)
 - [x] AI reply handling includes the workspace booking link when a lead shows interest or agrees to meet; never invents links.
 - [x] Hot-lead alerts: interested / booked / positive conversations raise a workspace alert once; inbox has a "Hot" filter tab.
