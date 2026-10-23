@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { personalizedEmailSteps, recipientContent, validateDraftBatch, type OutreachDraft } from '@/lib/personalized-outreach';
+import { offeringProfileSchema, outreachBriefSchema, personalizedEmailSteps, recipientContent, validateDraftBatch, type OutreachDraft } from '@/lib/personalized-outreach';
 const a: OutreachDraft = { contactId: 'a', angle: '', evidence: [], missingDetails: [], approved: true, messages: [{ subject: 'For Acme', body: 'Acme-specific idea' }, { subject: 'Follow-up', body: 'Acme next step' }] };
 const b: OutreachDraft = { ...a, contactId: 'b', messages: [{ subject: 'For Beta', body: 'Beta-specific idea' }, { subject: 'Follow-up', body: 'Beta next step' }] };
 describe('uploaded-lead personalized outreach', () => {
@@ -23,5 +23,11 @@ describe('uploaded-lead personalized outreach', () => {
     expect(() => validateDraftBatch([a], ['a','b'], 2)).toThrow('every lead');
     expect(() => validateDraftBatch([a], ['a'], 3)).toThrow('incomplete');
     expect(validateDraftBatch([a,b], ['a','b'], 2)).toHaveLength(2);
+  });
+  it('carries a structured offering profile for offer-vs-lead comparison', () => {
+    const brief = outreachBriefSchema.parse({ offer: 'Compliance automation', goal: 'Book a call', tone: 'Professional', language: 'English', channel: 'email', followups: 1, delayDays: 3, offering: { company: 'RevoLogic', website: 'https://example.com', offering: 'Compliance automation platform', valueProps: 'Cuts audit prep time', differentiators: 'Done-for-you setup', proofPoints: '50 finance teams' } });
+    expect(brief.offering?.differentiators).toBe('Done-for-you setup');
+    expect(offeringProfileSchema.safeParse({ company: 'x' }).success).toBe(false);
+    expect(outreachBriefSchema.safeParse({ offer: 'O', goal: 'G', tone: 'T', language: 'L', channel: 'email', followups: 0, delayDays: 1 }).success).toBe(true);
   });
 });
