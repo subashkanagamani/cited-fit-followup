@@ -3,8 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowDown, ArrowUp, Copy, Trash2, Type, Heading1, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
-  Columns2, Share2, Code, FileText, Monitor, Smartphone, Undo2, Redo2, LayoutTemplate, GripVertical, Quote, ListChecks,
+  Columns2, Share2, Code, FileText, Monitor, Smartphone, Undo2, Redo2, LayoutTemplate, GripVertical, Quote, ListChecks, ShieldCheck,
 } from "lucide-react";
+import { checkDeliverability } from "@/lib/deliverability";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
