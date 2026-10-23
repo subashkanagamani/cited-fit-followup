@@ -96,6 +96,16 @@ function AiOutreach() {
     if (drafts.length && !confirm('Changing the brief clears the current drafts. Continue?')) return;
     setBrief(b => ({ ...b, ...patch })); setDrafts([]); setCampaign(null);
   };
+  const changeOffering = (patch: Partial<OfferingProfile>) => {
+    setOffering(o => { const next = { ...o, ...patch }; setBrief(b => ({ ...b, offering: next })); return next; });
+    setOfferingSaved(false); setDrafts([]); setCampaign(null);
+  };
+  const persistOffering = async () => {
+    const parsed = offeringProfileSchema.safeParse(offering);
+    if (!parsed.success) { toast.error('Check the offering details'); return; }
+    try { await saveOffering({ data: parsed.data }); setOfferingSaved(true); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); toast.success('Offering profile saved for this workspace'); }
+    catch (e) { toast.error((e as Error).message); }
+  };
   const saveDrafts = async (next = drafts, currentId = savedId) => {
     const config = { brief, selected, drafts: next } as unknown as Json;
     const values = { name: name.trim() || `Outreach ${new Date().toLocaleDateString()}`, kind: 'view', entity: 'ai_outreach', config };
@@ -112,6 +122,7 @@ function AiOutreach() {
     const remaining = selectedLeads.filter(c => !drafts.some(d => d.contactId === c.id));
     if (!remaining.length) { setTab('drafts'); return; }
     setBusy(true); pause.current = false; setTab('drafts');
+    if (!offeringSaved) saveOffering({ data: offering }).then(() => setOfferingSaved(true)).catch(() => { /* generation still proceeds */ });
     setProgress({ completed: 0, total: remaining.length });
     let next = [...drafts], id = savedId;
     try {
