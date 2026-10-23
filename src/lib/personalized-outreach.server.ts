@@ -52,7 +52,7 @@ LinkedIn: empty subject and concise body under 800 characters. Do not claim an i
 Keep every body under 4000 characters. Never include HTML, merge tokens or placeholder facts. End with the supplied goal as a low-pressure call to action.`,
     messages: [{ role: 'user', content: JSON.stringify({ brief, leads }) }],
     output: Output.object({ schema }),
-    providerOptions: { openai: { forceReasoning: true, reasoningEffort: 'low', reasoningSummary: 'auto', store: false, include: ['reasoning.encrypted_content'] } },
+    providerOptions: { openai: { forceReasoning: true, reasoningEffort: 'medium', reasoningSummary: 'auto', store: false, include: ['reasoning.encrypted_content'] } },
   });
   try {
     const output = await result.output;

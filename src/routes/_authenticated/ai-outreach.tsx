@@ -19,7 +19,7 @@ import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { usePagination } from '@/hooks/usePagination';
 import { generateLeadOutreach, createPersonalizedCampaign } from '@/lib/personalized-outreach.functions';
-import { outreachBriefSchema, outreachDraftSchema, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
+import { emptyOffering, offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, type OfferingProfile, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
 import { download, toCsv } from '@/lib/csv';
 import { z } from 'zod';
 
@@ -34,7 +34,7 @@ const dataOptions = queryOptions({ queryKey: ['ai-outreach-data'], queryFn: asyn
   const [lists, saved, settings] = await Promise.all([
     supabase.from('contact_lists').select('id,name,contact_ids').order('name'),
     supabase.from('saved_configurations').select('*').eq('entity', 'ai_outreach').eq('kind', 'view').order('created_at', { ascending: false }),
-    supabase.from('outreach_settings').select('offer,tone,ai_paused_reason').maybeSingle(),
+    supabase.from('outreach_settings').select('offer,tone,ai_paused_reason,offering_profile').maybeSingle(),
   ]);
   for (const result of [lists, saved, settings]) if (result.error) throw result.error;
   return { contacts, lists: lists.data ?? [], saved: saved.data ?? [], settings: settings.data };
