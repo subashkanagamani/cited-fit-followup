@@ -50,6 +50,7 @@ import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/em
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
+import { Route as ApiPublicTrackWorkspaceRouteImport } from './routes/api/public/track/$workspace'
 import { Route as ApiPublicUnipileEventsRouteImport } from './routes/api/public/unipile/events'
 import { Route as ApiPublicUnipileNotifyRouteImport } from './routes/api/public/unipile/notify'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
@@ -270,6 +271,11 @@ const ApiPublicLinkedinCallbackRoute =
     path: '/api/public/linkedin/callback',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicTrackWorkspaceRoute = ApiPublicTrackWorkspaceRouteImport.update({
+  id: '/api/public/track/$workspace',
+  path: '/api/public/track/$workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicUnipileEventsRoute = ApiPublicUnipileEventsRouteImport.update({
   id: '/api/public/unipile/events',
   path: '/api/public/unipile/events',
@@ -328,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -420,6 +428,7 @@ export interface FileRoutesById {
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
+  '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
   '/api/public/unipile/events': typeof ApiPublicUnipileEventsRoute
   '/api/public/unipile/notify': typeof ApiPublicUnipileNotifyRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -467,6 +476,7 @@ export interface FileRouteTypes {
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/track/$workspace'
     | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
@@ -512,6 +522,7 @@ export interface FileRouteTypes {
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/track/$workspace'
     | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
@@ -558,6 +569,7 @@ export interface FileRouteTypes {
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
     | '/api/public/linkedin/callback'
+    | '/api/public/track/$workspace'
     | '/api/public/unipile/events'
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
@@ -577,6 +589,7 @@ export interface RootRouteChildren {
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
+  ApiPublicTrackWorkspaceRoute: typeof ApiPublicTrackWorkspaceRoute
   ApiPublicUnipileEventsRoute: typeof ApiPublicUnipileEventsRoute
   ApiPublicUnipileNotifyRoute: typeof ApiPublicUnipileNotifyRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
@@ -871,6 +884,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLinkedinCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/track/$workspace': {
+      id: '/api/public/track/$workspace'
+      path: '/api/public/track/$workspace'
+      fullPath: '/api/public/track/$workspace'
+      preLoaderRoute: typeof ApiPublicTrackWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/unipile/events': {
       id: '/api/public/unipile/events'
       path: '/api/public/unipile/events'
@@ -975,6 +995,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,
+  ApiPublicTrackWorkspaceRoute: ApiPublicTrackWorkspaceRoute,
   ApiPublicUnipileEventsRoute: ApiPublicUnipileEventsRoute,
   ApiPublicUnipileNotifyRoute: ApiPublicUnipileNotifyRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,

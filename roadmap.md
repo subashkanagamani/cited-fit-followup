@@ -1,3 +1,11 @@
+# Explee-style feature set (built 2026-10-23; publish to go live)
+- [x] AI reply handling includes the workspace booking link when a lead shows interest or agrees to meet; never invents links.
+- [x] Hot-lead alerts: interested / booked / positive conversations raise a workspace alert once; inbox has a "Hot" filter tab.
+- [x] Reply-aware follow-ups: out-of-office snoozes pending outreach 7 days, "later" 14 days.
+- [x] Deliverability pre-send check (spam words, caps, links, unsubscribe) with score in the email builder; 5 tests pass.
+- [x] Buying signals feed on the dashboard: email opens/clicks, positive replies, interested, booked, website visits.
+- [x] Website visitor identification: `/api/public/track/<workspace>` pixel + copyable snippet in Settings; visits join known leads by email.
+
 # Uploaded-lead outreach
 - [x] Compare Explee and reuse existing import, campaign, inbox and reporting features; exclude database discovery.
 - [x] Add Campaigns → AI outreach with upload/context mapping, one-click personalized initial/follow-up drafts, review/edit/approval, caller-owned persistence/export and paused email/draft LinkedIn campaign handoff; existing runners resolve recipient-specific copy fail-closed.

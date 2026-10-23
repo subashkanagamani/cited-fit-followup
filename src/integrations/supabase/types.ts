@@ -2855,6 +2855,47 @@ export type Database = {
           },
         ]
       }
+      visitor_events: {
+        Row: {
+          contact_id: string | null
+          email: string | null
+          id: string
+          occurred_at: string
+          referrer: string | null
+          url: string
+          user_agent: string | null
+          workspace_id: string
+        }
+        Insert: {
+          contact_id?: string | null
+          email?: string | null
+          id?: string
+          occurred_at?: string
+          referrer?: string | null
+          url: string
+          user_agent?: string | null
+          workspace_id: string
+        }
+        Update: {
+          contact_id?: string | null
+          email?: string | null
+          id?: string
+          occurred_at?: string
+          referrer?: string | null
+          url?: string
+          user_agent?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visitor_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_campaigns: {
         Row: {
           audience_type: string

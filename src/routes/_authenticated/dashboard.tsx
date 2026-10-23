@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
-import { ArrowUpRight, CalendarCheck, Check, Eye, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, Workflow, ThumbsUp } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Check, Eye, Flame, Linkedin, Mail, MessageSquare, Plus, Send, Users, UserMinus, Workflow, ThumbsUp } from "lucide-react";
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from "@/components/ui/button";
 import { CampaignWizard, parseSteps } from "@/components/crm/LinkedinCampaigns";
@@ -14,6 +14,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { listUnipileAccounts } from '@/lib/integrations.functions';
 import { AccountStatistics } from '@/components/crm/AccountStatistics';
 import { campaignReplyMetrics } from '@/lib/campaign-metrics';
+import { listSignals } from '@/lib/signals.functions';
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({ meta: [{ title: "Outreach Overview — RevoLogic" }, { name: "description", content: "Your outreach performance, active campaigns, inbox replies, and sales pipeline at a glance." }, { property: "og:title", content: "Outreach Overview — RevoLogic" }, { property: "og:description", content: "Track prospects, campaign activity, replies, and sales outcomes in your workspace." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -34,7 +35,9 @@ function Dashboard() {
   const [creating, setCreating] = useState(false);
   const { data: workspace } = useWorkspace();
   const listAccounts = useServerFn(listUnipileAccounts);
+  const getSignals = useServerFn(listSignals);
   const { data: accounts = [] } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listAccounts() });
+  const { data: signals = [] } = useQuery({ queryKey: ['buying-signals'], queryFn: () => getSignals(), refetchInterval: 60000 });
   const { data: contacts = [] } = useRows("contacts");
   const { data: deals = [] } = useRows("deals");
   const { data: activities = [] } = useRows("activities");
@@ -101,6 +104,10 @@ function Dashboard() {
       </div>
       <AccountStatistics />
       <div className="grid gap-6 border-y py-6 lg:grid-cols-[2fr_1fr]"><section className="min-w-0"><h2 className="text-sm font-semibold">Outreach activity — last 30 days</h2><div className="mt-6 h-64">{data?.history.length ? <ResponsiveContainer width="100%" height="100%"><LineChart data={chart}><XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} minTickGap={35} /><YAxis allowDecimals={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} width={25} /><Tooltip /><Line dataKey="actions" stroke="var(--primary)" strokeWidth={2} dot={false} /></LineChart></ResponsiveContainer> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">No completed outreach actions in the last 30 days.</div>}</div></section><section className="min-w-0 lg:border-l lg:pl-6"><h2 className="text-sm font-semibold">Pipeline</h2><div className="mt-5 space-y-4">{pipeline.map(stage => <Link key={stage.label} to="/contacts" className="block"><div className="flex justify-between text-xs"><span className="text-muted-foreground">{stage.label}</span><span>{stage.count}</span></div><progress className="mt-2 h-1.5 w-full accent-primary" max={max} value={stage.count} /></Link>)}</div></section></div>
+      <section className="rounded-lg border border-border/60 bg-card p-5 shadow-soft">
+        <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-sm font-semibold"><Flame className="size-4 text-primary" />Buying signals</h2><span className="text-[10px] text-muted-foreground">Last 30 days</span></div>
+        {signals.length ? <ul className="mt-4 divide-y divide-border/50">{signals.slice(0, 8).map(signal => <li key={signal.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-2.5"><span className={`size-2 shrink-0 rounded-full ${signal.kind === 'booked' || signal.kind === 'interested' || signal.kind === 'positive_reply' ? 'bg-success' : signal.kind === 'click' || signal.kind === 'visit' ? 'bg-primary' : 'bg-muted-foreground'}`} /><span className="min-w-0 text-xs"><span className="font-medium">{signal.label}</span> <span className="text-muted-foreground">— {signal.detail}</span></span><time className="shrink-0 text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(signal.at), { addSuffix: true })}</time></li>)}</ul> : <p className="mt-4 text-xs text-muted-foreground">No signals yet. Opens, clicks, positive replies, booked meetings and identified website visits will appear here.</p>}
+      </section>
       <section className="flex flex-wrap items-center justify-between gap-3 border-b pb-5"><div><h2 className="text-sm font-semibold">Ready to contact</h2><p className="mt-2 text-xs text-muted-foreground">{ready.length} active, unsuppressed prospects with new or connected LinkedIn status</p></div><Button variant="link" asChild><Link to="/contacts">Open prospects<ArrowUpRight /></Link></Button></section>
       <div className="grid items-stretch gap-4 xl:grid-cols-2">
         <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">

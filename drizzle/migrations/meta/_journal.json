@@ -183,6 +183,13 @@
       "when": 1792748201900,
       "tag": "0025_add_offering_profile_to_outreach_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1792753078364,
+      "tag": "0026_visitor_events_tracking",
+      "breakpoints": true
     }
   ]
 }

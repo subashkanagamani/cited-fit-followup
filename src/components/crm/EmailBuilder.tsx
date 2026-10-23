@@ -3,8 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowDown, ArrowUp, Copy, Trash2, Type, Heading1, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
-  Columns2, Share2, Code, FileText, Monitor, Smartphone, Undo2, Redo2, LayoutTemplate, GripVertical, Quote, ListChecks,
+  Columns2, Share2, Code, FileText, Monitor, Smartphone, Undo2, Redo2, LayoutTemplate, GripVertical, Quote, ListChecks, ShieldCheck,
 } from "lucide-react";
+import { checkDeliverability } from "@/lib/deliverability";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -164,6 +165,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
   const onDrop = (at: number) => { if (drag?.type) insert(drag.type, at); else if (drag?.from !== undefined) move(drag.from, drag.from < at ? at - 1 : at); setDrag(null); };
 
   const html = useMemo(() => renderEmail(design), [design]);
+  const deliverability = useMemo(() => checkDeliverability(subject, mode === "builder" ? html : plain, { marketing: table === "email_campaigns" }), [subject, html, plain, mode, table]);
   const preview = html.replace(/\{\{\s*first_name\s*\}\}/g, "Alex").replace(/\{\{\s*last_name\s*\}\}/g, "Morgan").replace(/\{\{\s*email\s*\}\}/g, "alex@example.com").replace(/\{\{\s*job_title\s*\}\}/g, "Head of Sales");
 
   const save = async () => {
@@ -211,6 +213,11 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
           <Tabs value={mode} onValueChange={(v) => setMode(v as "builder" | "plain")}><TabsList><TabsTrigger value="builder">Drag & drop builder</TabsTrigger><TabsTrigger value="plain">Simple email</TabsTrigger></TabsList></Tabs>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={save} disabled={saving || !name.trim() || (table === "email_campaigns" && audience === "list" && !listId)}>{saving ? "Saving…" : row?.id ? "Save" : "Save draft"}</Button>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-card px-3 py-2 text-xs" aria-label="Deliverability check">
+          <span className={cn("inline-flex items-center gap-1.5 font-medium", deliverability.score >= 80 ? "text-success" : deliverability.score >= 50 ? "text-warning" : "text-destructive")}><ShieldCheck className="size-3.5" />Deliverability {deliverability.score}/100</span>
+          {deliverability.issues.length ? deliverability.issues.slice(0, 3).map((issue) => <span key={issue.message} className="text-muted-foreground">· {issue.message}</span>) : <span className="text-muted-foreground">Looks good — no spam triggers found.</span>}
+          {deliverability.issues.length > 3 && <span className="text-muted-foreground">+{deliverability.issues.length - 3} more</span>}
         </div>
 
         {mode === "plain" ? (
