@@ -1,0 +1,69 @@
+import { createServerFn } from '@tanstack/react-start';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { z } from 'zod';
+import { outreachBriefSchema, outreachDraftSchema, personalizedEmailSteps } from './personalized-outreach';
+import type { Json } from '@/integrations/supabase/types';
+
+export const generateLeadOutreach = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ brief: outreachBriefSchema, contactIds: z.array(z.string().uuid()).min(1).max(5) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { data: workspace, error: wsError } = await context.supabase.rpc('current_workspace_id');
+    if (wsError) throw wsError;
+    if (!workspace) throw new Error('Select a workspace');
+    const { data: settings, error: settingsError } = await context.supabase.from('outreach_settings').select('ai_paused_reason').eq('workspace_id', workspace).maybeSingle();
+    if (settingsError) throw settingsError;
+    if (settings?.ai_paused_reason) throw new Error(settings.ai_paused_reason);
+    const { data: contacts, error } = await context.supabase.from('contacts').select('id,first_name,last_name,job_title,headline,email,linkedin_url,city,country,tags,custom_fields,do_not_contact,exclusion_reason,companies(name,industry,description,website)').eq('workspace_id', workspace).in('id', data.contactIds);
+    if (error) throw error;
+    if (contacts?.length !== new Set(data.contactIds).size) throw new Error('One or more leads are no longer available in this workspace');
+    if (contacts.some(c => c.do_not_contact || c.exclusion_reason)) throw new Error('Remove suppressed leads from the selection');
+    const { writeLeadOutreach } = await import('./personalized-outreach.server');
+    const { getRequest } = await import('@tanstack/react-start/server');
+    try { return await writeLeadOutreach(data.brief, contacts, getRequest().signal); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : 'AI request failed';
+      if (/\[(402|403)\]/.test(message)) {
+        const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+        await supabaseAdmin.from('outreach_settings').upsert({ workspace_id: workspace, updated_by: context.userId, ai_paused_reason: message }, { onConflict: 'workspace_id' });
+      }
+      throw error;
+    }
+  });
+
+/** Create content only. Enrollment/launch stays with the existing reviewed campaign flow. */
+export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(100), brief: outreachBriefSchema, drafts: z.array(outreachDraftSchema).min(1).max(2000) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { data: workspace, error: wsError } = await context.supabase.rpc('current_workspace_id');
+    if (wsError) throw wsError;
+    if (!workspace) throw new Error('Select a workspace');
+    const ids = data.drafts.map(d => d.contactId);
+    if (new Set(ids).size !== ids.length) throw new Error('Duplicate lead drafts');
+    const { data: contacts, error } = await context.supabase.from('contacts').select('id,email,linkedin_url,do_not_contact,exclusion_reason,email_opt_in').eq('workspace_id', workspace).in('id', ids);
+    if (error) throw error;
+    if (contacts?.length !== ids.length) throw new Error('Some leads are unavailable in this workspace');
+    if (contacts.some(c => c.do_not_contact || c.exclusion_reason || (data.brief.channel === 'email' ? !c.email || !c.email_opt_in : !c.linkedin_url))) throw new Error('Some selected leads are suppressed or missing a usable address');
+    const emailSteps = personalizedEmailSteps(data.drafts, data.brief.delayDays);
+    if (emailSteps.length !== data.brief.followups + 1) throw new Error('Draft steps do not match the chosen sequence');
+    if (data.brief.channel === 'email') {
+      const { data: campaign, error: saveError } = await context.supabase.from('email_sequences').insert({
+        workspace_id: workspace, owner_id: context.userId, name: data.name, status: 'paused', steps: emailSteps as unknown as Json,
+        settings: { start_hour: 9, end_hour: 18, days: [1,2,3,4,5], tz: 'Asia/Kolkata', stop_on_reply: true, suggested_contact_ids: ids },
+      }).select('id').single();
+      if (saveError) throw saveError;
+      return { id: campaign.id, channel: 'email' as const };
+    }
+    const { data: list, error: listError } = await context.supabase.from('contact_lists').insert({ workspace_id: workspace, name: data.name, contact_ids: ids }).select('id').single();
+    if (listError) throw listError;
+    const steps = [
+      { a: 'view_profile', d: 0, m: '' },
+      { a: 'send_invitation_plain', d: 0, m: '' },
+      { a: 'view_profile', d: 0, m: '', conditionOnly: true, condition: 'connected', noDelay: 14, yes: 4, no: emailSteps.length + 4 },
+      ...emailSteps.map((s, i) => ({ a: 'send_message', d: i === 0 ? 0 : data.brief.delayDays, m: 'Hi {{first_name}},', personalized: s.personalized, condition: 'connected' })),
+    ];
+    const { data: campaign, error: saveError } = await context.supabase.from('linkedin_campaigns').insert({ workspace_id: workspace, name: data.name, list_id: list.id, status: 'draft', automated: true, stop_on_reply: true, skip_duplicates: true, timezone: 'Asia/Kolkata', work_days: [1,2,3,4,5], start_hour: 9, end_hour: 18, steps: steps.map(s => JSON.stringify(s)) }).select('id').single();
+    if (saveError) { await context.supabase.from('contact_lists').delete().eq('id', list.id); throw saveError; }
+    return { id: campaign.id, channel: 'linkedin' as const };
+  });
