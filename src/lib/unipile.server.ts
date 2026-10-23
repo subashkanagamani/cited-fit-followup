@@ -373,11 +373,19 @@ export async function registerWebhooks(dsn: string, apiKey: string, url: string,
   return ids;
 }
 
-async function contactsFor(db: Awaited<ReturnType<typeof admin>>, providerId?: string, publicId?: string) {
+async function contactsFor(db: Awaited<ReturnType<typeof admin>>, workspaceId: string, providerId?: string, publicId?: string) {
   const ors = [providerId && `linkedin_provider_id.eq.${providerId}`, publicId && `linkedin_public_id.eq.${publicId}`].filter(Boolean).join(",");
   if (!ors) return [];
-  const { data } = await db.from("contacts").select("id, owner_id, linkedin_status").or(ors).limit(5);
+  // Webhook events must only touch contacts inside the receiving account's workspace.
+  const { data } = await db.from("contacts").select("id, owner_id, linkedin_status").eq("workspace_id", workspaceId).or(ors).limit(5);
   return data ?? [];
+}
+
+/** Webhook replays must not duplicate CRM timeline entries. */
+async function recordActivityOnce(db: Awaited<ReturnType<typeof admin>>, row: { entity_id: string; kind: string; summary: string; owner_id: string; workspace_id: string }) {
+  const { data: existing } = await db.from("activities").select("id").eq("entity_type", "contact").eq("entity_id", row.entity_id).eq("kind", row.kind).eq("workspace_id", row.workspace_id).gte("created_at", new Date(Date.now() - 3600000).toISOString()).limit(1);
+  if (existing?.length) return;
+  await db.from("activities").insert({ entity_type: "contact", ...row });
 }
 
 export async function handleUnipileEvent(ev: Record<string, unknown>) {
@@ -393,10 +401,10 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
   };
 
   if (ev["event"] === "new_relation") {
-    const contacts = await contactsFor(db, ev["user_provider_id"] as string, ev["user_public_identifier"] as string);
+    const contacts = await contactsFor(db, acct.workspace_id, ev["user_provider_id"] as string, ev["user_public_identifier"] as string);
     for (const c of contacts) {
       if (c.linkedin_status !== "replied") await db.from("contacts").update({ linkedin_status: "connected", ...(ev["user_provider_id"] ? { linkedin_provider_id: String(ev["user_provider_id"]) } : {}) }).eq("id", c.id);
-      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_connected", summary: "Accepted your LinkedIn connection request", owner_id: acct.user_id, workspace_id: acct.workspace_id });
+      await recordActivityOnce(db, { entity_id: c.id, kind: "linkedin_connected", summary: "Accepted your LinkedIn connection request", owner_id: acct.user_id, workspace_id: acct.workspace_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id, status").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("connected_at", null);
       for (const e of enrs ?? []) {
         await db.from("linkedin_enrollments").update({ connected_at: now, status: e.status === "active" ? "connected" : e.status }).eq("id", e.id);
@@ -412,11 +420,11 @@ export async function handleUnipileEvent(ev: Record<string, unknown>) {
     const me = ((ev["account_info"] ?? {}) as Record<string, unknown>)["user_id"];
     const senderId = String(sender["attendee_provider_id"] ?? "");
     if (!senderId || senderId === me) return "own message";
-    const contacts = await contactsFor(db, senderId, undefined);
+    const contacts = await contactsFor(db, acct.workspace_id, senderId, undefined);
     const text = String(ev["message"] ?? "").slice(0, 200);
     for (const c of contacts) {
       await db.from("contacts").update({ linkedin_status: "replied" }).eq("id", c.id);
-      await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "linkedin_reply", summary: `LinkedIn reply: ${text || "(attachment)"}`, owner_id: acct.user_id, workspace_id: acct.workspace_id });
+      await recordActivityOnce(db, { entity_id: c.id, kind: "linkedin_reply", summary: `LinkedIn reply: ${text || "(attachment)"}`, owner_id: acct.user_id, workspace_id: acct.workspace_id });
       const { data: enrs } = await db.from("linkedin_enrollments").select("id, campaign_id").eq("contact_id", c.id).eq("sender_account_id", acct.id).is("replied_at", null).in("status", ["active", "connected", "paused", "completed"]);
       const chatId = ev["chat_id"];
       const { data: messages, error: messageError } = await db.from('linkedin_tasks').select('campaign_id,provider_chat_id,done_at').eq('contact_id', c.id).eq('sender_account_id', acct.id).eq('action', 'send_message').eq('status', 'done').order('done_at', { ascending: false });
@@ -459,7 +467,7 @@ export async function syncLinkedinAcceptances() {
   const db = await admin();
   const up = await loadUnipile();
   if (!up) return 0;
-  const { data: accounts } = await db.from("unipile_accounts").select("id, unipile_account_id").eq("status", "ok");
+  const { data: accounts } = await db.from("unipile_accounts").select("id, unipile_account_id, workspace_id").eq("status", "ok");
   let synced = 0;
   for (const a of accounts ?? []) {
     const { data: waiting } = await db.from("linkedin_enrollments").select("contact_id").eq("sender_account_id", a.id).is("connected_at", null).limit(2000);
@@ -469,7 +477,7 @@ export async function syncLinkedinAcceptances() {
       const r = await up.call(`/users/relations?account_id=${encodeURIComponent(a.unipile_account_id)}&limit=100`);
       for (const rel of (r["items"] ?? []) as Record<string, unknown>[]) {
         const pid = String(rel["member_id"] ?? ""), pub = String(rel["public_identifier"] ?? "");
-        const matches = (await contactsFor(db, pid || undefined, pub || undefined)).filter((c) => ids.has(c.id));
+        const matches = (await contactsFor(db, a.workspace_id, pid || undefined, pub || undefined)).filter((c) => ids.has(c.id));
         if (!matches.length) continue;
         await handleUnipileEvent({ event: "new_relation", account_id: a.unipile_account_id, user_provider_id: pid, user_public_identifier: pub });
         synced += matches.length;
