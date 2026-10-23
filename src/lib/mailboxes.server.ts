@@ -1,12 +1,13 @@
 // Sales sequences: 1:1 emails sent from each teammate's own connected mailbox (server only).
 import { contactReplied, ReconnectNeeded, sendFromMailbox, type MailboxRow } from "./mail-senders.server";
+import { recipientContent, type PersonalizedContent } from './personalized-outreach';
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
 }
 
-export type SeqStep = { type: "email" | "call" | "linkedin_task" | "task"; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string };
+export type SeqStep = { type: "email" | "call" | "linkedin_task" | "task"; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string; personalized?: PersonalizedContent };
 export type SeqSettings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -111,6 +112,9 @@ export async function runDueEmailSequences(max = 5) {
         continue;
       }
     }
+    let individual: { subject: string; body: string } | null = null;
+    try { individual = recipientContent(step.personalized, e.contact_id); }
+    catch (error) { await db.from('email_sequence_enrollments').update({ status: 'paused', last_error: (error as Error).message }).eq('id', e.id); continue; }
     const { data: reserved, error: reservationError } = await db.rpc('reserve_mailbox_send', { _mailbox: mb.id, _workspace: e.workspace_id });
     if (reservationError) throw reservationError;
     if (!reserved) { busy.add(mb.id); continue; }
@@ -123,9 +127,9 @@ export async function runDueEmailSequences(max = 5) {
     const sender = { name: mb.name, signature: mb.signature };
     const threaded = !step.new_thread && !!e.thread_ref;
     const prevSubject = threaded ? (await db.from("email_sequence_messages").select("subject").eq("enrollment_id", e.id).eq("kind", "email").eq("status", "sent").order("created_at").limit(1).maybeSingle()).data?.subject : null;
-    const subject = threaded && prevSubject ? (prevSubject.startsWith("Re:") ? prevSubject : `Re: ${prevSubject}`) : fillTokens(step.subject || "(no subject)", contact, sender);
+    const subject = threaded && prevSubject ? (prevSubject.startsWith("Re:") ? prevSubject : `Re: ${prevSubject}`) : individual?.subject ?? fillTokens(step.subject || "(no subject)", contact, sender);
     try {
-      const ref = await sendFromMailbox(mb, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
+      const ref = await sendFromMailbox(mb, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(individual ? esc(individual.body).replace(/\n/g, '<br>') : fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
       await log("email", "sent", { subject, provider_ref: ref });
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "email_sent", summary: `Sequence email sent: ${subject}`.slice(0, 300), owner_id: e.enrolled_by, workspace_id: e.workspace_id });
       await advance({ last_sent_at: now.toISOString(), thread_ref: ref || e.thread_ref, last_error: null });

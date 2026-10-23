@@ -25,6 +25,7 @@ const FIELDS: { key: string; label: string; aliases: string[] }[] = [
   { key: "city", label: "City", aliases: ["city", "town"] },
   { key: "state", label: "State", aliases: ["state", "region", "province"] },
   { key: "country", label: "Country", aliases: ["country"] },
+  { key: "outreach_context", label: "Outreach context / notes", aliases: ["notes", "context", "description", "painpoint", "research", "outreachcontext"] },
   { key: "time_zone", label: "Time zone", aliases: ["timezone", "tz"] },
   { key: "tags", label: "Tags (separated by ;)", aliases: ["tags", "labels"] },
 ];
@@ -39,7 +40,9 @@ async function parseFile(file: File): Promise<Grid> {
   const wb = file.name.toLowerCase().endsWith(".xlsx") || file.name.toLowerCase().endsWith(".xls")
     ? XLSX.read(await file.arrayBuffer(), { type: "array" })
     : XLSX.read(await file.text(), { type: "string", FS: (await file.text()).split("\n")[0]?.includes("\t") ? "\t" : undefined } as any);
-  const ws = wb.Sheets[wb.SheetNames[0]!]!;
+  const firstSheet = wb.SheetNames[0];
+  const ws = firstSheet ? wb.Sheets[firstSheet] : undefined;
+  if (!ws) throw new Error('The file has no worksheet');
   const all = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, raw: false, defval: "" }) as string[][];
   return toGrid(all, file.name);
 }
@@ -53,7 +56,7 @@ function toGrid(all: string[][], source: string): Grid {
   return { headers: headers.map((h, i) => String(h).trim() || `Column ${i + 1}`), rows: rows.map((r) => headers.map((_, i) => String(r[i] ?? "").trim())), source };
 }
 
-export function ContactImportDialog() {
+export function ContactImportDialog({ onImported, label = 'Import contacts' }: { onImported?: (ids: string[]) => void; label?: string } = {}) {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -92,7 +95,11 @@ export function ContactImportDialog() {
     try {
       const recs: any[] = grid.rows.map((r) => {
         const o: any = {};
-        map.forEach((k, i) => { const v = r[i]?.slice(0, 1000); if (k !== NONE && v) o[k] = k === "tags" ? v.split(/[;,]/).map((t) => t.trim()).filter(Boolean) : v; });
+        map.forEach((k, i) => {
+          const v = r[i]?.slice(0, 1000);
+          if (k === 'outreach_context' && v) o.custom_fields = { ...o.custom_fields, outreach_context: v };
+          else if (k !== NONE && v) o[k] = k === "tags" ? v.split(/[;,]/).map((t) => t.trim()).filter(Boolean) : v;
+        });
         if (o.email) o.email = String(o.email).toLowerCase();
         return o;
       }).filter((o) => o.first_name);
@@ -130,7 +137,8 @@ export function ContactImportDialog() {
       }
       const uniq = [...new Set(ids.filter((x) => x !== "pending"))];
       if (listMode === "existing") {
-        const l = lists.find((x) => x.id === listId)!;
+        const l = lists.find((x) => x.id === listId);
+        if (!l) throw new Error('The selected list is no longer available');
         const { error } = await supabase.from("contact_lists").update({ contact_ids: [...new Set([...(l.contact_ids ?? []), ...uniq])] }).eq("id", listId);
         if (error) throw error;
       } else if (listMode === "new") {
@@ -138,7 +146,7 @@ export function ContactImportDialog() {
         if (error) throw error;
       }
       toast.success(`Imported ${toInsert.length} new contacts${dupes ? `, ${dupes} already existed` : ""}${listMode !== "none" ? " and added them to the list" : ""}.`);
-      qc.invalidateQueries(); setOpen(false); reset();
+      qc.invalidateQueries(); onImported?.(uniq); setOpen(false); reset();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -150,7 +158,7 @@ export function ContactImportDialog() {
 
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}><Upload className="size-4" />Import contacts</Button>
+      <Button variant="outline" onClick={() => setOpen(true)}><Upload className="size-4" />{label}</Button>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
           <DialogHeader>

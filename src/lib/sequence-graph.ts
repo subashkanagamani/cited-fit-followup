@@ -1,5 +1,5 @@
 export type SequenceAction = "view_profile" | "send_invitation" | "send_invitation_plain" | "send_message" | "withdraw_invitation" | "send_email" | "send_whatsapp";
-export type SequenceStep = { a: SequenceAction; d: number; m: string; nextDelay?: number; yesDelay?: number; noDelay?: number; conditionOnly?: boolean; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied" | undefined; yes?: number | undefined; no?: number | undefined; b?: string | undefined; position?: { x: number; y: number } | undefined };
+export type SequenceStep = { a: SequenceAction; d: number; m: string; personalized?: Record<string, { subject: string; body: string }>; nextDelay?: number; yesDelay?: number; noDelay?: number; conditionOnly?: boolean; condition?: "always" | "connected" | "not_connected" | "no_reply" | "replied" | undefined; yes?: number | undefined; no?: number | undefined; b?: string | undefined; position?: { x: number; y: number } | undefined };
 
 export function nextTarget(steps: SequenceStep[], index: number, branch: "yes" | "no") {
   const value = steps[index]?.[branch];

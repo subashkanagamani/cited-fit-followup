@@ -11,6 +11,7 @@
 
 
 ## Architecture
+- Uploaded-lead AI outreach reuses CRM import and caller-owned saved drafts; approved per-recipient content is embedded in paused email/draft LinkedIn sequence steps and resolved fail-closed by existing runners, so generation cannot send or leak another lead's message.
 - Read src/AGENTS.md before changing files under src; it holds the existing CRM architecture rules.
 - Signup creates a profile only; authenticated onboarding atomically claims a normalized company domain and creates a workspace, while duplicate claims require verified email-matched invitations. Existing memberships remain intact.
 - Persist active workspace selection through a membership-validated RPC; cancel queries and clear protected caches on switch to avoid stale tenant data.

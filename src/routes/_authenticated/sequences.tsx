@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_authenticated/sequences")({
 });
 
 type StepType = "email" | "call" | "linkedin_task" | "task";
-type Step = { type: StepType; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string };
-type Settings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean };
+type Step = { type: StepType; delay_days: number; subject?: string; body?: string; new_thread?: boolean; title?: string; personalized?: Record<string, { subject: string; body: string }> };
+type Settings = { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean; suggested_contact_ids?: string[] };
 type Seq = { id: string; name: string; status: string; steps: Step[]; settings: Settings; created_at: string };
 const DEFAULT_SETTINGS: Settings = { start_hour: 9, end_hour: 18, days: [1, 2, 3, 4, 5], tz: "Asia/Kolkata", stop_on_reply: true };
 const STEP_META: Record<StepType, { label: string; icon: typeof Mail }> = {
@@ -181,7 +181,7 @@ function EnrollDialog({ seq, onClose }: { seq: Seq; onClose: () => void }) {
   const usable = mailboxes.filter((m) => m.status === "ok");
   const [mailbox, setMailbox] = useState("");
   const [listId, setListId] = useState("");
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(seq.settings.suggested_contact_ids ?? []);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (!mailbox && usable[0]) setMailbox((usable.find((m) => m.mine) ?? usable[0]).id); }, [usable, mailbox]);
   const go = async () => {
