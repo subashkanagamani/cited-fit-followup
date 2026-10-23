@@ -1,8 +1,21 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { outreachBriefSchema, outreachDraftSchema, personalizedEmailSteps } from './personalized-outreach';
+import { offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, personalizedEmailSteps } from './personalized-outreach';
 import type { Json } from '@/integrations/supabase/types';
+
+/** Save the workspace's "our offering" profile used to personalize outreach. */
+export const saveOfferingProfile = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => offeringProfileSchema.parse(v))
+  .handler(async ({ data, context }) => {
+    const { data: workspace, error: wsError } = await context.supabase.rpc('current_workspace_id');
+    if (wsError) throw wsError;
+    if (!workspace) throw new Error('Select a workspace');
+    const { error } = await context.supabase.from('outreach_settings').upsert({ workspace_id: workspace, offering_profile: data as unknown as Json }, { onConflict: 'workspace_id' });
+    if (error) throw error;
+    return { saved: true };
+  });
 
 export const generateLeadOutreach = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

@@ -2104,6 +2104,7 @@ export type Database = {
           id: string
           ideal_customer: string
           offer: string
+          offering_profile: Json
           onboarding_completed: boolean
           report_email: string
           retention_days: number
@@ -2122,6 +2123,7 @@ export type Database = {
           id?: string
           ideal_customer?: string
           offer?: string
+          offering_profile?: Json
           onboarding_completed?: boolean
           report_email?: string
           retention_days?: number
@@ -2140,6 +2142,7 @@ export type Database = {
           id?: string
           ideal_customer?: string
           offer?: string
+          offering_profile?: Json
           onboarding_completed?: boolean
           report_email?: string
           retention_days?: number

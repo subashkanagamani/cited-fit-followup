@@ -18,8 +18,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { usePagination } from '@/hooks/usePagination';
-import { generateLeadOutreach, createPersonalizedCampaign } from '@/lib/personalized-outreach.functions';
-import { outreachBriefSchema, outreachDraftSchema, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
+import { generateLeadOutreach, createPersonalizedCampaign, saveOfferingProfile } from '@/lib/personalized-outreach.functions';
+import { emptyOffering, offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, type OfferingProfile, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
 import { download, toCsv } from '@/lib/csv';
 import { z } from 'zod';
 
@@ -34,7 +34,7 @@ const dataOptions = queryOptions({ queryKey: ['ai-outreach-data'], queryFn: asyn
   const [lists, saved, settings] = await Promise.all([
     supabase.from('contact_lists').select('id,name,contact_ids').order('name'),
     supabase.from('saved_configurations').select('*').eq('entity', 'ai_outreach').eq('kind', 'view').order('created_at', { ascending: false }),
-    supabase.from('outreach_settings').select('offer,tone,ai_paused_reason').maybeSingle(),
+    supabase.from('outreach_settings').select('offer,tone,ai_paused_reason,offering_profile').maybeSingle(),
   ]);
   for (const result of [lists, saved, settings]) if (result.error) throw result.error;
   return { contacts, lists: lists.data ?? [], saved: saved.data ?? [], settings: settings.data };
@@ -58,11 +58,15 @@ function AiOutreach() {
   const qc = useQueryClient();
   const generate = useServerFn(generateLeadOutreach);
   const createCampaign = useServerFn(createPersonalizedCampaign);
+  const saveOffering = useServerFn(saveOfferingProfile);
+  const savedOffering = offeringProfileSchema.safeParse(data.settings?.offering_profile);
   const [tab, setTab] = useState('leads');
   const [query, setQuery] = useState('');
   const [listId, setListId] = useState('all');
   const [selected, setSelected] = useState<string[]>([]);
-  const [brief, setBrief] = useState<OutreachBrief>({ offer: data.settings?.offer ?? '', audience: '', goal: 'Ask whether they are open to a short introductory call', tone: data.settings?.tone || 'Professional and concise', language: 'English', channel: 'email', followups: 2, delayDays: 3 });
+  const [offering, setOffering] = useState<OfferingProfile>({ ...emptyOffering, ...(savedOffering.success ? savedOffering.data : {}) });
+  const [offeringSaved, setOfferingSaved] = useState(true);
+  const [brief, setBrief] = useState<OutreachBrief>({ offer: data.settings?.offer ?? '', offering: savedOffering.success ? { ...emptyOffering, ...savedOffering.data } : undefined, audience: '', goal: 'Ask whether they are open to a short introductory call', tone: data.settings?.tone || 'Professional and concise', language: 'English', channel: 'email', followups: 2, delayDays: 3 });
   const [drafts, setDrafts] = useState<OutreachDraft[]>([]);
   const [name, setName] = useState('');
   const [savedId, setSavedId] = useState('');
@@ -92,6 +96,16 @@ function AiOutreach() {
     if (drafts.length && !confirm('Changing the brief clears the current drafts. Continue?')) return;
     setBrief(b => ({ ...b, ...patch })); setDrafts([]); setCampaign(null);
   };
+  const changeOffering = (patch: Partial<OfferingProfile>) => {
+    setOffering(o => { const next = { ...o, ...patch }; setBrief(b => ({ ...b, offering: next })); return next; });
+    setOfferingSaved(false); setDrafts([]); setCampaign(null);
+  };
+  const persistOffering = async () => {
+    const parsed = offeringProfileSchema.safeParse(offering);
+    if (!parsed.success) { toast.error('Check the offering details'); return; }
+    try { await saveOffering({ data: parsed.data }); setOfferingSaved(true); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); toast.success('Offering profile saved for this workspace'); }
+    catch (e) { toast.error((e as Error).message); }
+  };
   const saveDrafts = async (next = drafts, currentId = savedId) => {
     const config = { brief, selected, drafts: next } as unknown as Json;
     const values = { name: name.trim() || `Outreach ${new Date().toLocaleDateString()}`, kind: 'view', entity: 'ai_outreach', config };
@@ -108,6 +122,7 @@ function AiOutreach() {
     const remaining = selectedLeads.filter(c => !drafts.some(d => d.contactId === c.id));
     if (!remaining.length) { setTab('drafts'); return; }
     setBusy(true); pause.current = false; setTab('drafts');
+    if (!offeringSaved) saveOffering({ data: offering }).then(() => setOfferingSaved(true)).catch(() => { /* generation still proceeds */ });
     setProgress({ completed: 0, total: remaining.length });
     let next = [...drafts], id = savedId;
     try {
@@ -160,7 +175,16 @@ function AiOutreach() {
       </TabsContent>
       <TabsContent value="brief">
         <fieldset disabled={busy} className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
-          <div className="space-y-5"><div className="space-y-2"><Label htmlFor="outreach-offer">Product / offer *</Label><Textarea id="outreach-offer" rows={6} maxLength={5000} value={brief.offer} onChange={e => changeBrief({ offer: e.target.value })} placeholder="What you sell, who it helps, and the outcomes you can support" /></div><div className="space-y-2"><Label htmlFor="outreach-audience">Audience and relevant context</Label><Textarea id="outreach-audience" rows={4} maxLength={2000} value={brief.audience} onChange={e => changeBrief({ audience: e.target.value })} placeholder="Buyer roles, use cases, proof points and information to avoid" /></div><div className="space-y-2"><Label htmlFor="outreach-goal">Call to action *</Label><Input id="outreach-goal" maxLength={1000} value={brief.goal} onChange={e => changeBrief({ goal: e.target.value })} /></div></div>
+          <div className="space-y-5">
+            <div className="space-y-4 rounded-lg border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-medium">Our offering</h2><p className="text-xs text-muted-foreground">Saved for this workspace — the AI compares this with each lead's own services before writing.</p></div><Button variant="outline" size="sm" disabled={offeringSaved} onClick={persistOffering}><Save className="size-4" />{offeringSaved ? 'Saved' : 'Save offering'}</Button></div>
+              <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="offering-company">Our company</Label><Input id="offering-company" maxLength={200} value={offering.company} onChange={e => changeOffering({ company: e.target.value })} placeholder="RevoLogic" /></div><div className="space-y-2"><Label htmlFor="offering-website">Website</Label><Input id="offering-website" maxLength={500} value={offering.website} onChange={e => changeOffering({ website: e.target.value })} placeholder="https://…" /></div></div>
+              <div className="space-y-2"><Label htmlFor="offering-what">What we sell</Label><Textarea id="offering-what" rows={3} maxLength={3000} value={offering.offering} onChange={e => changeOffering({ offering: e.target.value })} placeholder="Services or products, delivery model, typical engagement" /></div>
+              <div className="space-y-2"><Label htmlFor="offering-value">Value propositions</Label><Textarea id="offering-value" rows={2} maxLength={2000} value={offering.valueProps} onChange={e => changeOffering({ valueProps: e.target.value })} placeholder="The outcomes clients get, one per line" /></div>
+              <div className="space-y-2"><Label htmlFor="offering-diff">What makes us different</Label><Textarea id="offering-diff" rows={2} maxLength={2000} value={offering.differentiators} onChange={e => changeOffering({ differentiators: e.target.value })} placeholder="Why choose us over alternatives or in-house" /></div>
+              <div className="space-y-2"><Label htmlFor="offering-proof">Proof points</Label><Textarea id="offering-proof" rows={2} maxLength={2000} value={offering.proofPoints} onChange={e => changeOffering({ proofPoints: e.target.value })} placeholder="Results, client types, years of experience — facts only" /></div>
+            </div>
+            <div className="space-y-2"><Label htmlFor="outreach-offer">Campaign offer *</Label><Textarea id="outreach-offer" rows={4} maxLength={5000} value={brief.offer} onChange={e => changeBrief({ offer: e.target.value })} placeholder="The specific offer for this campaign, who it helps, and the outcomes you can support" /></div><div className="space-y-2"><Label htmlFor="outreach-audience">Audience and relevant context</Label><Textarea id="outreach-audience" rows={4} maxLength={2000} value={brief.audience} onChange={e => changeBrief({ audience: e.target.value })} placeholder="Buyer roles, use cases, proof points and information to avoid" /></div><div className="space-y-2"><Label htmlFor="outreach-goal">Call to action *</Label><Input id="outreach-goal" maxLength={1000} value={brief.goal} onChange={e => changeBrief({ goal: e.target.value })} /></div></div>
           <div className="space-y-5"><div><Label>Channel</Label><div className="mt-2 flex gap-2"><Button variant={brief.channel === 'email' ? 'default' : 'outline'} onClick={() => changeBrief({ channel: 'email' })}><Mail className="size-4" />Email</Button><Button variant={brief.channel === 'linkedin' ? 'default' : 'outline'} onClick={() => changeBrief({ channel: 'linkedin' })}><Linkedin className="size-4" />LinkedIn</Button></div></div><div className="space-y-2"><Label htmlFor="outreach-tone">Tone</Label><Input id="outreach-tone" maxLength={200} value={brief.tone} onChange={e => changeBrief({ tone: e.target.value })} /></div><div className="space-y-2"><Label htmlFor="outreach-language">Language</Label><Input id="outreach-language" maxLength={100} value={brief.language} onChange={e => changeBrief({ language: e.target.value })} /></div><div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label>Follow-ups</Label><Select value={String(brief.followups)} onValueChange={v => changeBrief({ followups: Number(v) })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{[0,1,2,3].map(n => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}</SelectContent></Select></div><div className="space-y-2"><Label htmlFor="outreach-delay">Days between follow-ups</Label><Input id="outreach-delay" type="number" min={1} max={30} value={brief.delayDays} onChange={e => changeBrief({ delayDays: Math.max(1,Math.min(30,Number(e.target.value))) })} /></div></div><div className="border-t pt-5"><Button onClick={run} disabled={!selectedLeads.length || !!data.settings?.ai_paused_reason}><Sparkles className="size-4" />Generate for {selectedLeads.length} leads</Button></div></div>
         </fieldset>
       </TabsContent>

@@ -1,0 +1,1 @@
+ALTER TABLE public.outreach_settings ADD COLUMN IF NOT EXISTS offering_profile jsonb NOT NULL DEFAULT '{}'::jsonb;

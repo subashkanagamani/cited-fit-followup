@@ -176,6 +176,13 @@
       "when": 1792569223358,
       "tag": "0024_verified_team_invitation_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1792748201900,
+      "tag": "0025_add_offering_profile_to_outreach_settings",
+      "breakpoints": true
     }
   ]
 }

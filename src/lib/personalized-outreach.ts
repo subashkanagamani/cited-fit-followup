@@ -1,7 +1,20 @@
 import { z } from 'zod';
 
+/** Structured picture of what WE sell, saved per workspace and compared against each lead's own services. */
+export const offeringProfileSchema = z.object({
+  company: z.string().max(200),
+  website: z.string().max(500),
+  offering: z.string().max(3000),
+  valueProps: z.string().max(2000),
+  differentiators: z.string().max(2000),
+  proofPoints: z.string().max(2000),
+});
+export type OfferingProfile = z.infer<typeof offeringProfileSchema>;
+export const emptyOffering: OfferingProfile = { company: '', website: '', offering: '', valueProps: '', differentiators: '', proofPoints: '' };
+
 export const outreachBriefSchema = z.object({
   offer: z.string().trim().min(1).max(5000),
+  offering: offeringProfileSchema.optional(),
   audience: z.string().max(2000),
   goal: z.string().trim().min(1).max(1000),
   tone: z.string().min(1).max(200),
