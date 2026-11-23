@@ -42,6 +42,12 @@ export const saveProjectKnowledge = createServerFn({ method: 'POST' }).middlewar
 });
 
 export const deleteProjectKnowledge = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const { data: entry, error: entryError } = await context.supabase.from('project_knowledge').select('file_path').eq('id', data.id).single();
+  if (entryError) throw entryError;
+  if (entry.file_path) {
+    const { error } = await context.supabase.storage.from('project-knowledge').remove([entry.file_path]);
+    if (error) throw error;
+  }
   const { error } = await context.supabase.from('project_knowledge').delete().eq('id', data.id);
   if (error) throw error;
   return { ok: true };

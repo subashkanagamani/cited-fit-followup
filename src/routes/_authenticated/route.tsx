@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
   AtSign, Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
-  Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn, FolderKanban,
+  Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn, FolderKanban, Wallet,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -42,6 +42,7 @@ const NAV = [
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
     { to: "/agency", label: "Agency clients", icon: Building2 },
     { to: "/projects", label: "Client projects", icon: FolderKanban },
+    { to: "/cost-controls", label: "Spending controls", icon: Wallet },
   ]},
   { group: "Campaigns", icon: Send, items: [
     { to: '/ai-outreach', label: 'AI outreach', icon: Sparkles },

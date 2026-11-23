@@ -13,7 +13,7 @@ export const projectSchema = z.object({
 });
 export type ProjectInput = z.infer<typeof projectSchema>;
 export const emptyProject: ProjectInput = { name: '', website: '', status: 'draft', profile: emptyOffering, competitors: [], booking_url: '', reply_cc: [], personas: [] };
-export const knowledgeSchema = z.object({ id: z.string().uuid().optional(), projectId: z.string().uuid(), kind: z.enum(['fact', 'document']), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(100000) });
+export const knowledgeSchema = z.object({ id: z.string().uuid().optional(), projectId: z.string().uuid(), kind: z.enum(['fact', 'document', 'file']), title: z.string().trim().min(1).max(200), body: z.string().trim().min(1).max(100000), file_path: z.string().max(1000).optional(), byte_size: z.number().int().min(0).max(25 * 1024 * 1024).optional() });
 
 export function moneyMicros(value: number) {
   if (!Number.isFinite(value) || value < 0 || value > 100000000) throw new Error('Enter a valid nonnegative amount');

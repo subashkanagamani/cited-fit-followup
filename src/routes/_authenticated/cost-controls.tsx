@@ -26,7 +26,8 @@ function CostControls() {
   const { data } = useSuspenseQuery(options), { data: resources } = useSuspenseQuery(projectOptions), qc = useQueryClient();
   const rateSave = useServerFn(saveCostRate), limitSave = useServerFn(saveCostLimit);
   const [rates, setRates] = useState<Record<string, string>>(Object.fromEntries(data.rates.map(r => [r.category, String(r.unit_micros / 1000000)])));
-  const [scope, setScope] = useState<'workspace' | 'project' | 'campaign'>('workspace'), [resourceId, setResourceId] = useState(data.workspace), [daily, setDaily] = useState(''), [monthly, setMonthly] = useState(''), [paused, setPaused] = useState(false), [busy, setBusy] = useState(false);
+  const initialLimit = data.limits.find(l => l.scope === 'workspace' && l.resource_id === data.workspace);
+  const [scope, setScope] = useState<'workspace' | 'project' | 'campaign'>('workspace'), [resourceId, setResourceId] = useState(data.workspace), [daily, setDaily] = useState(initialLimit?.daily_micros == null ? '' : String(initialLimit.daily_micros / 1000000)), [monthly, setMonthly] = useState(initialLimit?.monthly_micros == null ? '' : String(initialLimit.monthly_micros / 1000000)), [paused, setPaused] = useState(initialLimit?.paused ?? false), [busy, setBusy] = useState(false);
   const manager = data.role === 'owner' || data.role === 'admin', pages = usePagination(data.events, '', 25);
   const choices = scope === 'workspace' ? [{ id: data.workspace, name: 'Entire workspace' }] : scope === 'project' ? resources.projects : [...resources.email, ...resources.linkedin, ...resources.marketing];
   const loadLimit = (id: string, kind = scope) => { setResourceId(id); const row = data.limits.find(l => l.resource_id === id && l.scope === kind); setDaily(row?.daily_micros == null ? '' : String(row.daily_micros / 1000000)); setMonthly(row?.monthly_micros == null ? '' : String(row.monthly_micros / 1000000)); setPaused(row?.paused ?? false); };

@@ -3542,6 +3542,7 @@ export type Database = {
         }
         Returns: string
       }
+      project_file_access: { Args: { _path: string }; Returns: boolean }
       recalculate_outreach_scores: { Args: never; Returns: number }
       refresh_email_engagement: {
         Args: { _campaign: string }

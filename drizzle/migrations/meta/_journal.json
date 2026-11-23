@@ -218,6 +218,13 @@
       "when": 1795417683047,
       "tag": "0030_agency_safety_permissions_and_pause_boundary",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1795418539358,
+      "tag": "0031_private_project_file_access",
+      "breakpoints": true
     }
   ]
 }
