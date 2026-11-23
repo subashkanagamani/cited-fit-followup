@@ -16,6 +16,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as IntegrationsOverviewRouteImport } from './routes/integrations-overview'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
 import { Route as AuthenticatedAiOutreachRouteImport } from './routes/_authenticated/ai-outreach'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
@@ -34,6 +35,7 @@ import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedPlatformAdminRouteImport } from './routes/_authenticated/platform-admin'
+import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
@@ -88,6 +90,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
+  id: '/agency',
+  path: '/agency',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAiOutreachRoute = AuthenticatedAiOutreachRouteImport.update({
   id: '/ai-outreach',
@@ -185,6 +192,11 @@ const AuthenticatedPlatformAdminRoute =
     path: '/platform-admin',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedReportBuilderRoute =
   AuthenticatedReportBuilderRouteImport.update({
     id: '/report-builder',
@@ -300,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/agency': typeof AuthenticatedAgencyRoute
   '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
@@ -318,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
+  '/projects': typeof AuthenticatedProjectsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -346,6 +360,7 @@ export interface FileRoutesByTo {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/agency': typeof AuthenticatedAgencyRoute
   '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
   '/automations': typeof AuthenticatedAutomationsRoute
@@ -364,6 +379,7 @@ export interface FileRoutesByTo {
   '/lists': typeof AuthenticatedListsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
+  '/projects': typeof AuthenticatedProjectsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -394,6 +410,7 @@ export interface FileRoutesById {
   '/integrations-overview': typeof IntegrationsOverviewRoute
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_authenticated/agency': typeof AuthenticatedAgencyRoute
   '/_authenticated/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
@@ -412,6 +429,7 @@ export interface FileRoutesById {
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/platform-admin': typeof AuthenticatedPlatformAdminRoute
+  '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
@@ -442,6 +460,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/agency'
     | '/ai-outreach'
     | '/analytics'
     | '/automations'
@@ -460,6 +479,7 @@ export interface FileRouteTypes {
     | '/lists'
     | '/onboarding'
     | '/platform-admin'
+    | '/projects'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -488,6 +508,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/agency'
     | '/ai-outreach'
     | '/analytics'
     | '/automations'
@@ -506,6 +527,7 @@ export interface FileRouteTypes {
     | '/lists'
     | '/onboarding'
     | '/platform-admin'
+    | '/projects'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -535,6 +557,7 @@ export interface FileRouteTypes {
     | '/integrations-overview'
     | '/pricing'
     | '/reset-password'
+    | '/_authenticated/agency'
     | '/_authenticated/ai-outreach'
     | '/_authenticated/analytics'
     | '/_authenticated/automations'
@@ -553,6 +576,7 @@ export interface FileRouteTypes {
     | '/_authenticated/lists'
     | '/_authenticated/onboarding'
     | '/_authenticated/platform-admin'
+    | '/_authenticated/projects'
     | '/_authenticated/report-builder'
     | '/_authenticated/segments'
     | '/_authenticated/sequences'
@@ -645,6 +669,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/agency': {
+      id: '/_authenticated/agency'
+      path: '/agency'
+      fullPath: '/agency'
+      preLoaderRoute: typeof AuthenticatedAgencyRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ai-outreach': {
       id: '/_authenticated/ai-outreach'
@@ -770,6 +801,13 @@ declare module '@tanstack/react-router' {
       path: '/platform-admin'
       fullPath: '/platform-admin'
       preLoaderRoute: typeof AuthenticatedPlatformAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/projects': {
+      id: '/_authenticated/projects'
+      path: '/projects'
+      fullPath: '/projects'
+      preLoaderRoute: typeof AuthenticatedProjectsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/report-builder': {
@@ -916,6 +954,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
   AuthenticatedAiOutreachRoute: typeof AuthenticatedAiOutreachRoute
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
@@ -934,6 +973,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedPlatformAdminRoute: typeof AuthenticatedPlatformAdminRoute
+  AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
@@ -947,6 +987,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
   AuthenticatedAiOutreachRoute: AuthenticatedAiOutreachRoute,
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
@@ -965,6 +1006,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedPlatformAdminRoute: AuthenticatedPlatformAdminRoute,
+  AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,

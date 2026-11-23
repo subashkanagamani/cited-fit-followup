@@ -197,6 +197,13 @@
       "when": 1792754063698,
       "tag": "0027_one_active_sequence_per_contact",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795417246244,
+      "tag": "0028_agency_projects_and_knowledge",
+      "breakpoints": true
     }
   ]
 }

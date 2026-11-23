@@ -58,6 +58,56 @@ export type Database = {
           },
         ]
       }
+      agencies: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      agency_members: {
+        Row: {
+          agency_id: string
+          created_at: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          agency_id: string
+          created_at?: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_members_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       automations: {
         Row: {
           action_type: string
@@ -169,6 +219,65 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "campaign_recipients_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      client_projects: {
+        Row: {
+          booking_url: string
+          competitors: string[]
+          created_at: string
+          created_by: string
+          defaults: Json
+          id: string
+          name: string
+          personas: Json
+          profile: Json
+          reply_cc: string[]
+          status: string
+          updated_at: string
+          website: string
+          workspace_id: string
+        }
+        Insert: {
+          booking_url?: string
+          competitors?: string[]
+          created_at?: string
+          created_by?: string
+          defaults?: Json
+          id?: string
+          name: string
+          personas?: Json
+          profile?: Json
+          reply_cc?: string[]
+          status?: string
+          updated_at?: string
+          website?: string
+          workspace_id?: string
+        }
+        Update: {
+          booking_url?: string
+          competitors?: string[]
+          created_at?: string
+          created_by?: string
+          defaults?: Json
+          id?: string
+          name?: string
+          personas?: Json
+          profile?: Json
+          reply_cc?: string[]
+          status?: string
+          updated_at?: string
+          website?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_projects_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "saas_workspaces"
@@ -576,6 +685,7 @@ export type Database = {
           name: string
           opens: number
           owner_id: string | null
+          project_id: string | null
           recipients: number
           scheduled_at: string | null
           sent_at: string | null
@@ -597,6 +707,7 @@ export type Database = {
           name: string
           opens?: number
           owner_id?: string | null
+          project_id?: string | null
           recipients?: number
           scheduled_at?: string | null
           sent_at?: string | null
@@ -618,6 +729,7 @@ export type Database = {
           name?: string
           opens?: number
           owner_id?: string | null
+          project_id?: string | null
           recipients?: number
           scheduled_at?: string | null
           sent_at?: string | null
@@ -640,6 +752,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "saas_workspaces"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "marketing_project_workspace"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
           },
         ]
       }
@@ -817,6 +936,7 @@ export type Database = {
           id: string
           name: string
           owner_id: string
+          project_id: string | null
           settings: Json
           status: string
           steps: Json
@@ -828,6 +948,7 @@ export type Database = {
           id?: string
           name: string
           owner_id?: string
+          project_id?: string | null
           settings?: Json
           status?: string
           steps?: Json
@@ -839,13 +960,22 @@ export type Database = {
           id?: string
           name?: string
           owner_id?: string
+          project_id?: string | null
           settings?: Json
           status?: string
           steps?: Json
           updated_at?: string
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "email_sequence_project_workspace"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
       }
       email_templates: {
         Row: {
@@ -1147,6 +1277,7 @@ export type Database = {
           message: string
           name: string
           owner_id: string | null
+          project_id: string | null
           replies: number
           requests_sent: number
           requires_approval: boolean
@@ -1178,6 +1309,7 @@ export type Database = {
           message?: string
           name: string
           owner_id?: string | null
+          project_id?: string | null
           replies?: number
           requests_sent?: number
           requires_approval?: boolean
@@ -1209,6 +1341,7 @@ export type Database = {
           message?: string
           name?: string
           owner_id?: string | null
+          project_id?: string | null
           replies?: number
           requests_sent?: number
           requires_approval?: boolean
@@ -1239,6 +1372,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "saas_workspaces"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "linkedin_project_workspace"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
           },
         ]
       }
@@ -1500,6 +1640,7 @@ export type Database = {
           name: string
           next_send_at: string | null
           paused: boolean
+          project_id: string | null
           provider: string
           secret_ciphertext: string | null
           sent_day: string | null
@@ -1522,6 +1663,7 @@ export type Database = {
           name?: string
           next_send_at?: string | null
           paused?: boolean
+          project_id?: string | null
           provider?: string
           secret_ciphertext?: string | null
           sent_day?: string | null
@@ -1544,6 +1686,7 @@ export type Database = {
           name?: string
           next_send_at?: string | null
           paused?: boolean
+          project_id?: string | null
           provider?: string
           secret_ciphertext?: string | null
           sent_day?: string | null
@@ -1556,7 +1699,15 @@ export type Database = {
           user_id?: string
           workspace_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "mailbox_project_workspace"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
       }
       notes: {
         Row: {
@@ -2335,6 +2486,56 @@ export type Database = {
         }
         Relationships: []
       }
+      project_knowledge: {
+        Row: {
+          body: string
+          byte_size: number | null
+          created_at: string
+          created_by: string
+          file_path: string | null
+          id: string
+          kind: string
+          project_id: string
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          body?: string
+          byte_size?: number | null
+          created_at?: string
+          created_by?: string
+          file_path?: string | null
+          id?: string
+          kind: string
+          project_id: string
+          title: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          body?: string
+          byte_size?: number | null
+          created_at?: string
+          created_by?: string
+          file_path?: string | null
+          id?: string
+          kind?: string
+          project_id?: string
+          title?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_knowledge_project_id_workspace_id_fkey"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
       saas_billing_documents: {
         Row: {
           amount_minor: number
@@ -2543,6 +2744,9 @@ export type Database = {
       saas_workspaces: {
         Row: {
           access_mode: string
+          agency_id: string | null
+          archived_at: string | null
+          client_details: Json
           company_domain: string | null
           created_at: string
           id: string
@@ -2552,6 +2756,9 @@ export type Database = {
         }
         Insert: {
           access_mode?: string
+          agency_id?: string | null
+          archived_at?: string | null
+          client_details?: Json
           company_domain?: string | null
           created_at?: string
           id?: string
@@ -2561,6 +2768,9 @@ export type Database = {
         }
         Update: {
           access_mode?: string
+          agency_id?: string | null
+          archived_at?: string | null
+          client_details?: Json
           company_domain?: string | null
           created_at?: string
           id?: string
@@ -2568,7 +2778,15 @@ export type Database = {
           plan_override?: string | null
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "saas_workspaces_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       saved_configurations: {
         Row: {
@@ -3035,6 +3253,11 @@ export type Database = {
     Functions: {
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      agency_member: { Args: { _agency: string }; Returns: boolean }
+      attach_agency_workspace: {
+        Args: { _agency: string; _workspace: string }
+        Returns: undefined
+      }
       automation_rule_matches: {
         Args: { _field: string; _op: string; _record: Json; _value: string }
         Returns: boolean
@@ -3044,6 +3267,16 @@ export type Database = {
         Returns: boolean
       }
       company_website_domain: { Args: { _website: string }; Returns: string }
+      create_agency: { Args: { _name: string }; Returns: string }
+      create_agency_client: {
+        Args: {
+          _agency: string
+          _name: string
+          _timezone: string
+          _website: string
+        }
+        Returns: string
+      }
       create_personal_workspace: {
         Args: { _name: string; _user: string }
         Returns: string

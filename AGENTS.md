@@ -22,3 +22,5 @@
 - Mailbox slots reserve atomically in a service-only RPC before dispatch; missing reply verification pauses follow-ups to prevent unsafe sends.
 - LinkedIn due candidates filter sending readiness before lane limits; persisted per-account campaign turns mix actions with message priority within each turn. Chat-linked or unambiguous outbound evidence alone earns reply credit.
 - Search history stores caller-owned filters in the active workspace; reports count distinct recipient events and preserve selected metrics on save.
+- Agency association never grants workspace access; client creation uses the existing plan/onboarding primitives, and project links use composite workspace foreign keys to prevent cross-tenant assignments.
+- Project knowledge is approved workspace-scoped data; draft generation resolves it server-side and project selection cannot override recipient consent or activate campaigns.
