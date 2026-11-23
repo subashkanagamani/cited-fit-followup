@@ -31,13 +31,14 @@ const dataOptions = queryOptions({ queryKey: ['ai-outreach-data'], queryFn: asyn
     contacts.push(...data);
     if (data.length < 1000) break;
   }
-  const [lists, saved, settings] = await Promise.all([
+  const [lists, saved, settings, projects] = await Promise.all([
     supabase.from('contact_lists').select('id,name,contact_ids').order('name'),
     supabase.from('saved_configurations').select('*').eq('entity', 'ai_outreach').eq('kind', 'view').order('created_at', { ascending: false }),
     supabase.from('outreach_settings').select('offer,tone,ai_paused_reason,offering_profile').maybeSingle(),
+    supabase.from('client_projects').select('id,name,profile,status').not('status', 'in', '(archived,failed)').order('name'),
   ]);
-  for (const result of [lists, saved, settings]) if (result.error) throw result.error;
-  return { contacts, lists: lists.data ?? [], saved: saved.data ?? [], settings: settings.data };
+  for (const result of [lists, saved, settings, projects]) if (result.error) throw result.error;
+  return { contacts, lists: lists.data ?? [], saved: saved.data ?? [], settings: settings.data, projects: projects.data ?? [] };
 } });
 
 export const Route = createFileRoute('/_authenticated/ai-outreach')({
@@ -52,7 +53,7 @@ export const Route = createFileRoute('/_authenticated/ai-outreach')({
   component: AiOutreach,
 });
 
-const savedSchema = z.object({ brief: outreachBriefSchema, selected: z.array(z.string()), drafts: z.array(outreachDraftSchema) });
+const savedSchema = z.object({ brief: outreachBriefSchema, selected: z.array(z.string()), drafts: z.array(outreachDraftSchema), projectId: z.string().optional() });
 function AiOutreach() {
   const { data } = useSuspenseQuery(dataOptions);
   const qc = useQueryClient();
@@ -62,6 +63,7 @@ function AiOutreach() {
   const learn = useServerFn(learnOffering);
   const savedOffering = offeringProfileSchema.safeParse(data.settings?.offering_profile);
   const [tab, setTab] = useState('leads');
+  const [projectId, setProjectId] = useState('');
   const [query, setQuery] = useState('');
   const [listId, setListId] = useState('all');
   const [selected, setSelected] = useState<string[]>([]);
@@ -119,7 +121,7 @@ function AiOutreach() {
     finally { setLearning(false); }
   };
   const saveDrafts = async (next = drafts, currentId = savedId) => {
-    const config = { brief, selected, drafts: next } as unknown as Json;
+    const config = { brief, selected, drafts: next, projectId } as unknown as Json;
     const values = { name: name.trim() || `Outreach ${new Date().toLocaleDateString()}`, kind: 'view', entity: 'ai_outreach', config };
     const result = currentId ? await supabase.from('saved_configurations').update(values).eq('id', currentId).select('id').single() : await supabase.from('saved_configurations').insert(values).select('id').single();
     if (result.error) throw result.error;
@@ -141,7 +143,7 @@ function AiOutreach() {
       for (let i = 0; i < remaining.length; i += 5) {
         if (pause.current) break;
         const batch = remaining.slice(i, i + 5);
-        const generated = await generate({ data: { brief: parsed.data, contactIds: batch.map(c => c.id) } });
+        const generated = await generate({ data: { brief: parsed.data, contactIds: batch.map(c => c.id), ...(projectId ? { projectId } : {}) } });
         next = [...next, ...generated]; setDrafts(next);
         id = await saveDrafts(next, id);
         setProgress({ completed: Math.min(i + batch.length, remaining.length), total: remaining.length });
@@ -158,7 +160,7 @@ function AiOutreach() {
     const row = data.saved.find(s => s.id === id);
     const parsed = savedSchema.safeParse(row?.config);
     if (!row || !parsed.success) { toast.error('This saved draft could not be opened'); return; }
-    setName(row.name); setSavedId(id); setBrief(parsed.data.brief); setSelected(parsed.data.selected); setDrafts(parsed.data.drafts); setActiveId(''); setStep(0); setCampaign(null); setTab('drafts');
+    setName(row.name); setSavedId(id); setBrief(parsed.data.brief); setProjectId(parsed.data.projectId ?? ''); setSelected(parsed.data.selected); setDrafts(parsed.data.drafts); setActiveId(''); setStep(0); setCampaign(null); setTab('drafts');
   };
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -173,6 +175,7 @@ function AiOutreach() {
     </div>
     {data.settings?.ai_paused_reason && <div role="alert" className="border-l-2 border-destructive pl-4 text-sm text-destructive">{data.settings.ai_paused_reason} <Button asChild variant="link"><Link to="/settings">Settings</Link></Button></div>}
     <div className="flex flex-wrap gap-2">
+      <Select value={projectId || 'workspace'} disabled={busy} onValueChange={v => { if (drafts.length && !confirm('Changing project clears current drafts. Continue?')) return; const p = data.projects.find(p => p.id === v); const parsed = offeringProfileSchema.safeParse(p?.profile); setProjectId(v === 'workspace' ? '' : v); if (parsed.success) { setOffering(parsed.data); setBrief(b => ({ ...b, offering: parsed.data })); } setDrafts([]); setCampaign(null); }}><SelectTrigger className="w-56" aria-label="Outreach project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="workspace">Workspace offering</SelectItem>{data.projects.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
       <Input className="max-w-xs" placeholder="Outreach name" aria-label="Outreach name" maxLength={100} value={name} disabled={busy} onChange={e => setName(e.target.value)} />
       <Select value={savedId} disabled={busy} onValueChange={loadSaved}><SelectTrigger className="w-56" aria-label="Saved outreach"><SelectValue placeholder="Open saved outreach" /></SelectTrigger><SelectContent>{data.saved.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}{!data.saved.length && <SelectItem value="empty" disabled>No saved outreach</SelectItem>}</SelectContent></Select>
       <Button variant="outline" size="icon" title="Save outreach" aria-label="Save outreach" disabled={busy || saving} onClick={async () => { setSaving(true); try { await saveDrafts(); toast.success('Outreach saved'); } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); } }}><Save className="size-4" /></Button>
@@ -213,6 +216,6 @@ function AiOutreach() {
         </div>}
       </TabsContent>
     </Tabs>
-    <Dialog open={campaignDialog} onOpenChange={setCampaignDialog}><DialogContent><DialogHeader><DialogTitle>Create {brief.channel === 'email' ? 'email sequence' : 'LinkedIn campaign'} draft</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{approved.length} approved leads · {brief.followups + 1} messages each · stops on reply</p><Input aria-label="Campaign draft name" placeholder="Campaign name" maxLength={100} value={name} onChange={e => setName(e.target.value)} /><DialogFooter><Button variant="outline" onClick={() => setCampaignDialog(false)}>Cancel</Button><Button disabled={creating || !name.trim()} onClick={async () => { setCreating(true); try { await saveDrafts(); const created = await createCampaign({ data: { name, brief, drafts: approved } }); setCampaign(created); setCampaignDialog(false); qc.invalidateQueries(); toast.success('Campaign draft saved; review the sender and schedule before launching'); } catch (e) { toast.error((e as Error).message); } finally { setCreating(false); } }}>{creating ? 'Saving…' : 'Save campaign draft'}</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={campaignDialog} onOpenChange={setCampaignDialog}><DialogContent><DialogHeader><DialogTitle>Create {brief.channel === 'email' ? 'email sequence' : 'LinkedIn campaign'} draft</DialogTitle></DialogHeader><p className="text-sm text-muted-foreground">{approved.length} approved leads · {brief.followups + 1} messages each · stops on reply</p><Input aria-label="Campaign draft name" placeholder="Campaign name" maxLength={100} value={name} onChange={e => setName(e.target.value)} /><DialogFooter><Button variant="outline" onClick={() => setCampaignDialog(false)}>Cancel</Button><Button disabled={creating || !name.trim()} onClick={async () => { setCreating(true); try { await saveDrafts(); const created = await createCampaign({ data: { name, brief, drafts: approved, ...(projectId ? { projectId } : {}) } }); setCampaign(created); setCampaignDialog(false); qc.invalidateQueries(); toast.success('Campaign draft saved; review the sender and schedule before launching'); } catch (e) { toast.error((e as Error).message); } finally { setCreating(false); } }}>{creating ? 'Saving…' : 'Save campaign draft'}</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }

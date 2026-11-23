@@ -1,0 +1,19 @@
+import { queryOptions, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { useState } from 'react';
+import { Plus, Trash2, ShieldBan } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { addAgencyExclusion, deleteAgencyExclusion, listAgencyExclusions } from '@/lib/agency.functions';
+import { ListPagination } from './ListPagination';
+import { usePagination } from '@/hooks/usePagination';
+export const agencyExclusionOptions = queryOptions({ queryKey: ['agency-exclusions'], queryFn: () => listAgencyExclusions() });
+export function AgencySuppression({ agencyId, manager }: { agencyId: string; manager: boolean }) {
+  const { data } = useSuspenseQuery(agencyExclusionOptions), qc = useQueryClient();
+  const add = useServerFn(addAgencyExclusion), remove = useServerFn(deleteAgencyExclusion);
+  const [field, setField] = useState<'email' | 'domain' | 'linkedin_url'>('email'), [value, setValue] = useState(''), [reason, setReason] = useState(''), [busy, setBusy] = useState(false);
+  const rows = data.filter(x => x.agency_id === agencyId), pages = usePagination(rows, agencyId);
+  return <section className="space-y-4 border-t pt-6"><h2 className="flex items-center gap-2 font-semibold"><ShieldBan className="size-4 text-destructive" />Agency do-not-contact</h2>{manager && <form className="flex flex-wrap gap-2" onSubmit={async e => { e.preventDefault(); setBusy(true); try { await add({ data: { agencyId, field, value, reason } }); setValue(''); setReason(''); await qc.invalidateQueries({ queryKey: agencyExclusionOptions.queryKey }); toast.success('Agency suppression saved'); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }}><Select value={field} onValueChange={v => { if (v === 'email' || v === 'domain' || v === 'linkedin_url') setField(v); }}><SelectTrigger className="w-40" aria-label="Suppression type"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="email">Email</SelectItem><SelectItem value="domain">Domain</SelectItem><SelectItem value="linkedin_url">LinkedIn profile</SelectItem></SelectContent></Select><Input aria-label="Suppressed identity" className="min-w-44 flex-1" required placeholder={field === 'email' ? 'person@company.com' : field === 'domain' ? 'company.com' : 'https://www.linkedin.com/in/…'} value={value} onChange={e => setValue(e.target.value)} /><Input aria-label="Suppression reason" className="min-w-40 flex-1" placeholder="Reason" value={reason} onChange={e => setReason(e.target.value)} /><Button type="submit" disabled={busy || !agencyId}><Plus className="size-4" />Add</Button></form>}<div className="divide-y border-y">{pages.pageRows.map(x => <div key={x.id} className="flex items-start gap-3 py-3"><div className="min-w-0 flex-1"><p className="break-all text-sm font-medium">{x.match_value}</p><p className="text-xs text-muted-foreground">{x.match_field} · {x.reason}</p></div>{manager && <Button variant="ghost" size="icon" title="Remove suppression" aria-label={`Remove ${x.match_value}`} onClick={async () => { if (!confirm('Remove this agency-wide suppression?')) return; try { await remove({ data: { id: x.id } }); await qc.invalidateQueries({ queryKey: agencyExclusionOptions.queryKey }); } catch (e) { toast.error((e as Error).message); } }}><Trash2 className="size-4" /></Button>}</div>)}{!rows.length && <p className="py-7 text-center text-sm text-muted-foreground">No agency suppressions</p>}</div><ListPagination {...pages} /></section>;
+}

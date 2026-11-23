@@ -204,6 +204,20 @@
       "when": 1795417246244,
       "tag": "0028_agency_projects_and_knowledge",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795417588264,
+      "tag": "0029_agency_suppression_and_cost_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795417683047,
+      "tag": "0030_agency_safety_permissions_and_pause_boundary",
+      "breakpoints": true
     }
   ]
 }

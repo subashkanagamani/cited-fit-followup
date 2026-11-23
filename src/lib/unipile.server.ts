@@ -230,6 +230,10 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (!reuseView && !inviteFetch && (views ?? 0) >= acct.daily_views) continue;
         const releaseReservation = async (reason: string) => { if (eventId) { await db.from("outreach_action_events").update({ status: "failed", error: reason }).eq("id", eventId); eventId = null; } };
         let profile: Record<string, unknown>;
+        const bill = async (kind: string) => {
+          const { reserveCost } = await import('./cost-controls.server');
+          await reserveCost({ workspace: camp.workspace_id, project: camp.project_id, campaign: camp.id, category: 'linkedin', key: `linkedin:${t.id}:${kind}:${t.attempts}` });
+        };
         if (reuseView) {
           profile = { provider_id: contact.linkedin_provider_id, public_identifier: contact.linkedin_public_id ?? slug };
         } else if (inviteFetch) {
@@ -237,12 +241,14 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"invite",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
           processed++;
+          await bill('invite-profile');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
         } else {
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
           processed++;
+          await bill('view');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           await update({ profile_viewed_at: now.toISOString() });
           if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
@@ -273,7 +279,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
         if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
         const text = individual?.body ?? personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
-        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;actionStarted=true;processed++;};
+        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;await bill(kind);actionStarted=true;processed++;};
         if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
           if (connected) { await releaseReservation("Already connected"); await skip("Already connected"); continue; }
           if (!providerId) throw new Error("LinkedIn did not return a profile identifier");

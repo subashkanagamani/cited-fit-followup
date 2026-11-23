@@ -203,6 +203,8 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
       if(claimError)throw claimError;if(!claimed)continue;
       const c: Record<string, string | null> = { first_name: contact.first_name, last_name: contact.last_name, email: contact.email, job_title: contact.job_title };
       try {
+        const { reserveCost } = await import('./cost-controls.server');
+        await reserveCost({ workspace: camp.workspace_id, project: data.channel === 'email' ? camp.project_id : null, campaign: camp.id, category: data.channel, key: `campaign:${r.id}` });
         const { prepareMarketingEmail } = await import('./marketing-unsubscribe.server');
         const email = data.channel === 'email' ? await prepareMarketingEmail(r.id, (/^\s*<(!doctype|html)/i.test(camp.body) ? fill(camp.body, Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v == null ? v : String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")]))) : fill(camp.body, c).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'))) : null;
         const id = data.channel === "email"

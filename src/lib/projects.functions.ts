@@ -8,13 +8,17 @@ export const listProjectData = createServerFn({ method: 'GET' }).middleware([req
   const { data: workspace, error } = await context.supabase.rpc('current_workspace_id');
   if (error) throw error;
   if (!workspace) throw new Error('Select a workspace');
+  const { data: memberRole, error: memberError } = await context.supabase.rpc('workspace_role', { _workspace: workspace });
+  if (memberError) throw memberError;
+  if (!memberRole) throw new Error('Workspace membership required');
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const [projects, knowledge, email, linkedin, marketing, mailboxes, role] = await Promise.all([
     context.supabase.from('client_projects').select('*').eq('workspace_id', workspace).order('created_at', { ascending: false }),
     context.supabase.from('project_knowledge').select('*').eq('workspace_id', workspace).order('created_at', { ascending: false }),
     context.supabase.from('email_sequences').select('id,name,status,project_id').eq('workspace_id', workspace),
     context.supabase.from('linkedin_campaigns').select('id,name,status,project_id').eq('workspace_id', workspace),
     context.supabase.from('email_campaigns').select('id,name,status,project_id').eq('workspace_id', workspace),
-    context.supabase.from('mailboxes').select('id,email,name,project_id,status').eq('workspace_id', workspace),
+    supabaseAdmin.from('mailboxes').select('id,email,name,project_id,status').eq('workspace_id', workspace).eq('user_id', context.userId),
     context.supabase.rpc('workspace_role', { _workspace: workspace }),
   ]);
   for (const result of [projects, knowledge, email, linkedin, marketing, mailboxes, role]) if (result.error) throw result.error;
@@ -50,6 +54,16 @@ export const assignProjectResource = createServerFn({ method: 'POST' }).middlewa
   const { data: role, error: roleError } = await context.supabase.rpc('workspace_role', { _workspace: workspace });
   if (roleError) throw roleError;
   if (!role || !['owner', 'admin'].includes(role)) throw new Error('Only a workspace owner or admin can assign campaigns and mailboxes');
+  if (data.kind === 'mailboxes') {
+    if (data.projectId) {
+      const { error } = await context.supabase.from('client_projects').select('id').eq('id', data.projectId).eq('workspace_id', workspace).single();
+      if (error) throw error;
+    }
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { error } = await supabaseAdmin.from('mailboxes').update({ project_id: data.projectId }).eq('id', data.id).eq('workspace_id', workspace).eq('user_id', context.userId).select('id').single();
+    if (error) throw error;
+    return { ok: true };
+  }
   const { error } = await context.supabase.from(data.kind).update({ project_id: data.projectId }).eq('id', data.id).eq('workspace_id', workspace).select('id').single();
   if (error) throw error;
   return { ok: true };

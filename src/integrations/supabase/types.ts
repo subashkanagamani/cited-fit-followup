@@ -79,6 +79,44 @@ export type Database = {
         }
         Relationships: []
       }
+      agency_exclusions: {
+        Row: {
+          agency_id: string
+          created_at: string
+          created_by: string
+          id: string
+          match_field: string
+          match_value: string
+          reason: string
+        }
+        Insert: {
+          agency_id: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          match_field: string
+          match_value: string
+          reason?: string
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          match_field?: string
+          match_value?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_exclusions_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agency_members: {
         Row: {
           agency_id: string
@@ -2032,6 +2070,127 @@ export type Database = {
           },
         ]
       }
+      outreach_cost_events: {
+        Row: {
+          campaign_id: string | null
+          category: string
+          created_at: string
+          estimated_micros: number
+          id: string
+          operation_key: string
+          project_id: string | null
+          quantity: number
+          workspace_id: string
+        }
+        Insert: {
+          campaign_id?: string | null
+          category: string
+          created_at?: string
+          estimated_micros: number
+          id?: string
+          operation_key: string
+          project_id?: string | null
+          quantity: number
+          workspace_id: string
+        }
+        Update: {
+          campaign_id?: string | null
+          category?: string
+          created_at?: string
+          estimated_micros?: number
+          id?: string
+          operation_key?: string
+          project_id?: string | null
+          quantity?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_cost_events_project_id_workspace_id_fkey"
+            columns: ["project_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "client_projects"
+            referencedColumns: ["id", "workspace_id"]
+          },
+          {
+            foreignKeyName: "outreach_cost_events_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_cost_limits: {
+        Row: {
+          daily_micros: number | null
+          id: string
+          monthly_micros: number | null
+          paused: boolean
+          resource_id: string
+          scope: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          daily_micros?: number | null
+          id?: string
+          monthly_micros?: number | null
+          paused?: boolean
+          resource_id: string
+          scope: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          daily_micros?: number | null
+          id?: string
+          monthly_micros?: number | null
+          paused?: boolean
+          resource_id?: string
+          scope?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_cost_limits_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      outreach_cost_rates: {
+        Row: {
+          category: string
+          unit_micros: number
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          category: string
+          unit_micros: number
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          category?: string
+          unit_micros?: number
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_cost_rates_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outreach_exclusions: {
         Row: {
           created_at: string
@@ -2745,6 +2904,7 @@ export type Database = {
         Row: {
           access_mode: string
           agency_id: string | null
+          agency_paused: boolean
           archived_at: string | null
           client_details: Json
           company_domain: string | null
@@ -2757,6 +2917,7 @@ export type Database = {
         Insert: {
           access_mode?: string
           agency_id?: string | null
+          agency_paused?: boolean
           archived_at?: string | null
           client_details?: Json
           company_domain?: string | null
@@ -2769,6 +2930,7 @@ export type Database = {
         Update: {
           access_mode?: string
           agency_id?: string | null
+          agency_paused?: boolean
           archived_at?: string | null
           client_details?: Json
           company_domain?: string | null
@@ -3253,6 +3415,11 @@ export type Database = {
     Functions: {
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      agency_identity_suppressed: {
+        Args: { _email: string; _linkedin: string; _workspace: string }
+        Returns: boolean
+      }
+      agency_manager: { Args: { _agency: string }; Returns: boolean }
       agency_member: { Args: { _agency: string }; Returns: boolean }
       attach_agency_workspace: {
         Args: { _agency: string; _workspace: string }
@@ -3385,6 +3552,17 @@ export type Database = {
         Args: { _mailbox: string; _workspace: string }
         Returns: boolean
       }
+      reserve_outreach_cost: {
+        Args: {
+          _campaign: string
+          _category: string
+          _key: string
+          _project: string
+          _quantity: number
+          _workspace: string
+        }
+        Returns: string
+      }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
         Args: {
@@ -3396,6 +3574,10 @@ export type Database = {
         Returns: undefined
       }
       save_company_onboarding: { Args: { _details: Json }; Returns: Json }
+      set_agency_client_state: {
+        Args: { _archived: boolean; _paused: boolean; _workspace: string }
+        Returns: undefined
+      }
       set_workspace_member_role: {
         Args: { _role: string; _user: string }
         Returns: undefined

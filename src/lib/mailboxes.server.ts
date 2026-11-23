@@ -55,6 +55,14 @@ export async function runDueEmailSequences(max = 5) {
     if (busy.has(e.mailbox_id)) continue;
     const { data: seq } = await db.from("email_sequences").select("*").eq("id", e.sequence_id).maybeSingle();
     if (!seq || seq.status !== "active") continue;
+    const { data: workspaceState, error: workspaceError } = await db.from('saas_workspaces').select('status,agency_paused,archived_at').eq('id', e.workspace_id).single();
+    if (workspaceError) throw workspaceError;
+    if (workspaceState.status !== 'active' || workspaceState.agency_paused || workspaceState.archived_at) continue;
+    if (seq.project_id) {
+      const { data: project, error: projectError } = await db.from('client_projects').select('status').eq('id', seq.project_id).eq('workspace_id', e.workspace_id).single();
+      if (projectError) throw projectError;
+      if (project.status === 'archived' || project.status === 'failed') continue;
+    }
     const steps = (seq.steps as SeqStep[]) ?? [];
     const settings = seq.settings as SeqSettings;
     const step = steps[e.current_step];
@@ -99,7 +107,9 @@ export async function runDueEmailSequences(max = 5) {
     if (sentToday >= mb.daily_limit) { busy.add(mb.id); continue; }
 
     const { data: c } = await db.from("contacts").select("*, companies(name)").eq("id", e.contact_id).maybeSingle();
-    if (!c || !c.email || c.do_not_contact || c.exclusion_reason || c.email_opt_in === false) {
+    const { data: contactAllowed, error: allowError } = await db.rpc('outreach_contact_allowed', { _contact: e.contact_id });
+    if (allowError) throw allowError;
+    if (!contactAllowed || !c || !c.email || c.do_not_contact || c.exclusion_reason || c.email_opt_in === false) {
       await db.from("email_sequence_enrollments").update({ status: "unenrolled", last_error: !c?.email ? "Contact has no email address" : c.email_opt_in === false ? "Contact unsubscribed or their address bounced" : "Contact is marked do-not-contact" }).eq("id", e.id);
       continue;
     }
@@ -129,6 +139,8 @@ export async function runDueEmailSequences(max = 5) {
     const prevSubject = threaded ? (await db.from("email_sequence_messages").select("subject").eq("enrollment_id", e.id).eq("kind", "email").eq("status", "sent").order("created_at").limit(1).maybeSingle()).data?.subject : null;
     const subject = threaded && prevSubject ? (prevSubject.startsWith("Re:") ? prevSubject : `Re: ${prevSubject}`) : individual?.subject ?? fillTokens(step.subject || "(no subject)", contact, sender);
     try {
+      const { reserveCost } = await import('./cost-controls.server');
+      await reserveCost({ workspace: e.workspace_id, project: seq.project_id, campaign: seq.id, category: 'email', key: `email:${e.id}:${e.current_step}` });
       const ref = await sendFromMailbox(mb, { email: c.email, name: `${c.first_name ?? ""} ${c.last_name ?? ""}`.trim() }, subject, toHtml(individual ? esc(individual.body).replace(/\n/g, '<br>') : fillTokens(step.body ?? "", contact, sender, true), mb.signature), threaded ? e.thread_ref : null);
       await log("email", "sent", { subject, provider_ref: ref });
       await db.from("activities").insert({ entity_type: "contact", entity_id: c.id, kind: "email_sent", summary: `Sequence email sent: ${subject}`.slice(0, 300), owner_id: e.enrolled_by, workspace_id: e.workspace_id });
