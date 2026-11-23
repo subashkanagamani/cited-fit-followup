@@ -3,7 +3,7 @@
 ## Goal
 Extend RevoLogic into agency → client workspace → project → campaign. Preserve existing users, memberships, leads, messages, accounts and sending history.
 
-All 21 modules are covered across releases. A feature is complete only after its records, permissions, jobs and workflow pass checks—not merely when an integration card exists.
+All 21 modules are covered. Completion requires verified records, permissions, jobs and workflows—not integration cards.
 
 ## Confirmed scope
 - **Keep the SaaS:** preserve public signup, billing and plan entitlements; add agency tools alongside them. Do not impose internal-only SSO or unlock paid features globally.
