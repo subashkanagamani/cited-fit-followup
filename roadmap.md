@@ -2,11 +2,13 @@
 - [x] Parse the supplied document and draft a complete 21-module rollout that preserves current campaigns and data.
 - [x] Preserve public SaaS signup and billing; add agency tools without internal-only conversion.
 - [x] Keep uploaded leads only; omit provider prospect discovery, lookalikes and search refill from this rollout.
-- [ ] Release 1: client workspace access, projects/knowledge, agency suppression and atomic cost budgets.
+- [x] Release 1 foundations: isolated agency/client creation and explicit verified staff invitations; projects with profiles, facts, editable documents/private TXT/Word/PDF files; campaign/mailbox links; project-grounded uploaded-lead drafts; agency DNC at import/dispatch; estimated cost ledger and atomic workspace/project/campaign caps; client pause/archive/restore without overriding platform suspension.
+- [ ] Release 1 remaining: staff offboarding/ownership transfer and provider-invoice reconciliation; extend monetary reservations to every manual reply and auxiliary provider operation. Current costs are configured estimates, not provider invoices.
 - [ ] Release 2: campaign ICP/review, staged import, provider verification, copy variants, local scheduling and mailbox infrastructure.
 - [ ] Release 3: unified email/LinkedIn inbox, grounded replies, absence/referral handling and hot-lead pipeline.
 - [ ] Release 4: agency reporting, notifications, CRM/webhooks/calendar, autopilot, client portal and internal API.
-- [ ] Verify permission isolation, budget concurrency, dispatch idempotency, signed-in flows and responsive layouts; external live tests require connected providers and consenting recipients.
+- [x] Verify first-release import/DNC isolation, foreign project rejection, concurrent spending caps, fail-closed rates, revoked/email-bound invitations and existing sending safeguards; signed-in client creation, project/fact readback, TXT/Word/PDF review/upload/download, invitations and narrow layouts checked without sending outreach.
+- [ ] Remaining releases and external delivery/reply tests are not completed; live tests require connected providers and consenting recipients. No automatic sending, existing-limit migration or payment activation performed.
 
 # Audit fixes (done 2026-10-23; publish to go live)
 - [x] LinkedIn webhook contact matching scoped to the receiving account's workspace; manager account controls scoped to their workspace; conversation contact links validated against the workspace.

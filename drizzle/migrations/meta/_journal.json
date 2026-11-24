@@ -239,6 +239,13 @@
       "when": 1795488856252,
       "tag": "0033_agency_staff_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795545680547,
+      "tag": "0034_reject_revoked_agency_inviters",
+      "breakpoints": true
     }
   ]
 }

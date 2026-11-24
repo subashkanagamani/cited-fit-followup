@@ -24,3 +24,6 @@
 - Search history stores caller-owned filters in the active workspace; reports count distinct recipient events and preserve selected metrics on save.
 - Agency association never grants workspace access; client creation uses the existing plan/onboarding primitives, and project links use composite workspace foreign keys to prevent cross-tenant assignments.
 - Project knowledge is approved workspace-scoped data; draft generation resolves it server-side and project selection cannot override recipient consent or activate campaigns.
+- Project files stay in private workspace/project paths and are parsed client-side into reviewable text, so document libraries never enter the server runtime.
+- Estimated-cost reservations and control edits share a workspace lock; missing rates fail closed under configured caps, and mailbox project assignments cannot bypass sequence budgets.
+- Agency invitations verify the recipient email and both inviter roles before granting only the explicitly invited client; association alone never grants client membership.

@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { projectSchema, knowledgeSchema } from './agency-rules';
 import type { Json } from '@/integrations/supabase/types';
+import { offeringProfileSchema } from './personalized-outreach';
 
 export const listProjectData = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data: workspace, error } = await context.supabase.rpc('current_workspace_id');
@@ -31,6 +32,11 @@ export const saveProject = createServerFn({ method: 'POST' }).middleware([requir
   const result = id ? await context.supabase.from('client_projects').update(payload).eq('id', id).select('id').single() : await context.supabase.from('client_projects').insert(payload).select('id').single();
   if (result.error) throw result.error;
   return result.data;
+});
+export const saveProjectOfferingProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid(), profile: offeringProfileSchema }).parse(v)).handler(async ({ data, context }) => {
+  const { error } = await context.supabase.from('client_projects').update({ profile: data.profile as Json }).eq('id', data.id).select('id').single();
+  if (error) throw error;
+  return { saved: true };
 });
 
 export const saveProjectKnowledge = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => knowledgeSchema.parse(v)).handler(async ({ data, context }) => {

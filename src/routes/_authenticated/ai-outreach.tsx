@@ -19,6 +19,7 @@ import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { usePagination } from '@/hooks/usePagination';
 import { generateLeadOutreach, createPersonalizedCampaign, saveOfferingProfile, learnOffering } from '@/lib/personalized-outreach.functions';
+import { saveProjectOfferingProfile } from '@/lib/projects.functions';
 import { emptyOffering, offeringProfileSchema, outreachBriefSchema, outreachDraftSchema, type OfferingProfile, type OutreachBrief, type OutreachDraft } from '@/lib/personalized-outreach';
 import { download, toCsv } from '@/lib/csv';
 import { z } from 'zod';
@@ -60,6 +61,7 @@ function AiOutreach() {
   const generate = useServerFn(generateLeadOutreach);
   const createCampaign = useServerFn(createPersonalizedCampaign);
   const saveOffering = useServerFn(saveOfferingProfile);
+  const saveProjectOffering = useServerFn(saveProjectOfferingProfile);
   const learn = useServerFn(learnOffering);
   const savedOffering = offeringProfileSchema.safeParse(data.settings?.offering_profile);
   const [tab, setTab] = useState('leads');
@@ -107,7 +109,7 @@ function AiOutreach() {
   const persistOffering = async () => {
     const parsed = offeringProfileSchema.safeParse(offering);
     if (!parsed.success) { toast.error('Check the offering details'); return; }
-    try { await saveOffering({ data: parsed.data }); setOfferingSaved(true); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); toast.success('Offering profile saved for this workspace'); }
+    try { if (projectId) await saveProjectOffering({ data: { id: projectId, profile: parsed.data } }); else await saveOffering({ data: parsed.data }); setOfferingSaved(true); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); toast.success(projectId ? 'Offering saved for this project' : 'Offering profile saved for this workspace'); }
     catch (e) { toast.error((e as Error).message); }
   };
   const learnFromWebsite = async () => {
@@ -136,10 +138,13 @@ function AiOutreach() {
     const remaining = selectedLeads.filter(c => !drafts.some(d => d.contactId === c.id));
     if (!remaining.length) { setTab('drafts'); return; }
     setBusy(true); pause.current = false; setTab('drafts');
-    if (!offeringSaved) saveOffering({ data: offering }).then(() => setOfferingSaved(true)).catch(() => { /* generation still proceeds */ });
     setProgress({ completed: 0, total: remaining.length });
     let next = [...drafts], id = savedId;
     try {
+      if (!offeringSaved) {
+        if (projectId) await saveProjectOffering({ data: { id: projectId, profile: offering } }); else await saveOffering({ data: offering });
+        setOfferingSaved(true);
+      }
       for (let i = 0; i < remaining.length; i += 5) {
         if (pause.current) break;
         const batch = remaining.slice(i, i + 5);
@@ -175,7 +180,7 @@ function AiOutreach() {
     </div>
     {data.settings?.ai_paused_reason && <div role="alert" className="border-l-2 border-destructive pl-4 text-sm text-destructive">{data.settings.ai_paused_reason} <Button asChild variant="link"><Link to="/settings">Settings</Link></Button></div>}
     <div className="flex flex-wrap gap-2">
-      <Select value={projectId || 'workspace'} disabled={busy} onValueChange={v => { if (drafts.length && !confirm('Changing project clears current drafts. Continue?')) return; const p = data.projects.find(p => p.id === v); const parsed = offeringProfileSchema.safeParse(p?.profile); setProjectId(v === 'workspace' ? '' : v); if (parsed.success) { setOffering(parsed.data); setBrief(b => ({ ...b, offering: parsed.data })); } setDrafts([]); setCampaign(null); }}><SelectTrigger className="w-56" aria-label="Outreach project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="workspace">Workspace offering</SelectItem>{data.projects.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
+      <Select value={projectId || 'workspace'} disabled={busy} onValueChange={v => { if (drafts.length && !confirm('Changing project clears current drafts. Continue?')) return; const p = data.projects.find(p => p.id === v); const parsed = offeringProfileSchema.safeParse(v === 'workspace' ? data.settings?.offering_profile : p?.profile); const profile = parsed.success ? parsed.data : emptyOffering; setProjectId(v === 'workspace' ? '' : v); setOffering(profile); setBrief(b => ({ ...b, offering: profile })); setOfferingSaved(true); setDrafts([]); setCampaign(null); }}><SelectTrigger className="w-56" aria-label="Outreach project"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="workspace">Workspace offering</SelectItem>{data.projects.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select>
       <Input className="max-w-xs" placeholder="Outreach name" aria-label="Outreach name" maxLength={100} value={name} disabled={busy} onChange={e => setName(e.target.value)} />
       <Select value={savedId} disabled={busy} onValueChange={loadSaved}><SelectTrigger className="w-56" aria-label="Saved outreach"><SelectValue placeholder="Open saved outreach" /></SelectTrigger><SelectContent>{data.saved.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}{!data.saved.length && <SelectItem value="empty" disabled>No saved outreach</SelectItem>}</SelectContent></Select>
       <Button variant="outline" size="icon" title="Save outreach" aria-label="Save outreach" disabled={busy || saving} onClick={async () => { setSaving(true); try { await saveDrafts(); toast.success('Outreach saved'); } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); } }}><Save className="size-4" /></Button>
