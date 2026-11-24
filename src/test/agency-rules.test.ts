@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { coldDomainAllowed, healthPauseReason, knowledgeSchema, moneyMicros } from '@/lib/agency-rules';
+import { coldDomainAllowed, healthPauseReason, knowledgeSchema, moneyMicros, mailboxProjectAllowed } from '@/lib/agency-rules';
 import { projectFileLimit, validateProjectFile } from '@/lib/project-files';
 
 describe('agency safeguards', () => {
+  it('does not let an unassigned sequence bypass a mailbox project budget', () => {
+    expect(mailboxProjectAllowed(null, 'project-a')).toBe(false);
+    expect(mailboxProjectAllowed('project-b', 'project-a')).toBe(false);
+    expect(mailboxProjectAllowed('project-a', 'project-a')).toBe(true);
+    expect(mailboxProjectAllowed('project-a', null)).toBe(true);
+  });
   it('accepts a 25 MB project file and rejects larger files', () => {
     expect(() => validateProjectFile({ name: 'knowledge.pdf', size: projectFileLimit })).not.toThrow();
     expect(() => validateProjectFile({ name: 'knowledge.pdf', size: projectFileLimit + 1 })).toThrow('25 MB');

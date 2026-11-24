@@ -44,6 +44,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
 import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
+import { Route as AgencyInviteTokenRouteImport } from './routes/agency-invite.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './routes/_authenticated/campaign-details.$campaignId'
 import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authenticated/contacts.index'
@@ -240,6 +241,11 @@ const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
   path: '/whatsapp',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AgencyInviteTokenRoute = AgencyInviteTokenRouteImport.update({
+  id: '/agency-invite/$token',
+  path: '/agency-invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -347,6 +353,7 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
@@ -396,6 +403,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
   '/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
@@ -447,6 +455,7 @@ export interface FileRoutesById {
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
   '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
+  '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/_authenticated/contacts/$id': typeof AuthenticatedContactsIdRoute
@@ -498,6 +507,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/whatsapp'
+    | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
     | '/contacts/$id'
@@ -547,6 +557,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/team'
     | '/whatsapp'
+    | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
     | '/contacts/$id'
@@ -597,6 +608,7 @@ export interface FileRouteTypes {
     | '/_authenticated/tasks'
     | '/_authenticated/team'
     | '/_authenticated/whatsapp'
+    | '/agency-invite/$token'
     | '/invite/$token'
     | '/_authenticated/campaign-details/$campaignId'
     | '/_authenticated/contacts/$id'
@@ -620,6 +632,7 @@ export interface RootRouteChildren {
   IntegrationsOverviewRoute: typeof IntegrationsOverviewRoute
   PricingRoute: typeof PricingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  AgencyInviteTokenRoute: typeof AgencyInviteTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
   ApiOauthMailReturnRoute: typeof ApiOauthMailReturnRoute
   ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
@@ -879,6 +892,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/agency-invite/$token': {
+      id: '/agency-invite/$token'
+      path: '/agency-invite/$token'
+      fullPath: '/agency-invite/$token'
+      preLoaderRoute: typeof AgencyInviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -1053,6 +1073,7 @@ const rootRouteChildren: RootRouteChildren = {
   IntegrationsOverviewRoute: IntegrationsOverviewRoute,
   PricingRoute: PricingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  AgencyInviteTokenRoute: AgencyInviteTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
   ApiOauthMailReturnRoute: ApiOauthMailReturnRoute,
   ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,

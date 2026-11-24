@@ -19,6 +19,9 @@ export function moneyMicros(value: number) {
   if (!Number.isFinite(value) || value < 0 || value > 100000000) throw new Error('Enter a valid nonnegative amount');
   return Math.round(value * 1000000);
 }
+export function mailboxProjectAllowed(sequenceProject: string | null, mailboxProject: string | null) {
+  return mailboxProject === null || mailboxProject === sequenceProject;
+}
 export function healthPauseReason(sent: number, bounces: number, complaints: number) {
   if (sent <= 0) return null;
   if (complaints / sent > 0.001) return 'Complaint rate exceeds 0.1%';

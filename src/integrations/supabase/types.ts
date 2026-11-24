@@ -117,6 +117,60 @@ export type Database = {
           },
         ]
       }
+      agency_invites: {
+        Row: {
+          agency_id: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          role: string
+          status: string
+          token: string
+          workspace_id: string
+        }
+        Insert: {
+          agency_id: string
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          role: string
+          status?: string
+          token?: string
+          workspace_id: string
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          role?: string
+          status?: string
+          token?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_invites_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_invites_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agency_members: {
         Row: {
           agency_id: string
@@ -3413,6 +3467,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_agency_invite: { Args: { _token: string }; Returns: string }
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
       agency_identity_suppressed: {
@@ -3441,6 +3496,15 @@ export type Database = {
           _name: string
           _timezone: string
           _website: string
+        }
+        Returns: string
+      }
+      create_agency_invite: {
+        Args: {
+          _agency: string
+          _email: string
+          _role: string
+          _workspace: string
         }
         Returns: string
       }
@@ -3490,6 +3554,16 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      get_agency_invite: {
+        Args: { _token: string }
+        Returns: {
+          agency_name: string
+          client_name: string
+          expired: boolean
+          role: string
+          status: string
+        }[]
       }
       get_workspace_invite: {
         Args: { _token: string }
@@ -3564,6 +3638,7 @@ export type Database = {
         }
         Returns: string
       }
+      revoke_agency_invite: { Args: { _id: string }; Returns: undefined }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
         Args: {

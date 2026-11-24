@@ -14,7 +14,8 @@ export async function extractProjectFile(file: File) {
   const pdf = await import('pdfjs-dist');
   const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdf.GlobalWorkerOptions.workerSrc = worker.default;
-  const document = await pdf.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const task = pdf.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const document = await task.promise;
   try {
     let text = '';
     for (let page = 1; page <= document.numPages && text.length < 100000; page++) {
@@ -22,5 +23,5 @@ export async function extractProjectFile(file: File) {
       text += content.items.map(item => 'str' in item ? item.str : '').join(' ') + '\n';
     }
     return text.slice(0, 100000).trim();
-  } finally { await document.destroy(); }
+  } finally { await task.destroy(); }
 }

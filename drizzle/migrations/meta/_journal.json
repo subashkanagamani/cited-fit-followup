@@ -225,6 +225,20 @@
       "when": 1795418539358,
       "tag": "0031_private_project_file_access",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1795488722348,
+      "tag": "0032_serialize_spending_control_edits",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1795488856252,
+      "tag": "0033_agency_staff_invitations",
+      "breakpoints": true
     }
   ]
 }

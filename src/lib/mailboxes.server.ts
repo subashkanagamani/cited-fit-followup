@@ -1,6 +1,7 @@
 // Sales sequences: 1:1 emails sent from each teammate's own connected mailbox (server only).
 import { contactReplied, ReconnectNeeded, sendFromMailbox, type MailboxRow } from "./mail-senders.server";
 import { recipientContent, type PersonalizedContent } from './personalized-outreach';
+import { mailboxProjectAllowed } from './agency-rules';
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -100,6 +101,10 @@ export async function runDueEmailSequences(max = 5) {
     if (!inWindow(settings)) continue;
     const { data: mb } = await db.from("mailboxes").select("*").eq("id", e.mailbox_id).maybeSingle();
     if (!mb) { await db.from("email_sequence_enrollments").update({ status: "paused", last_error: "Sending email account was removed" }).eq("id", e.id); continue; }
+    if (!mailboxProjectAllowed(seq.project_id, mb.project_id)) {
+      await db.from('email_sequence_enrollments').update({ status: 'paused', last_error: 'Assign this sequence to the mailbox project before sending' }).eq('id', e.id);
+      continue;
+    }
     if (mb.paused || mb.status !== "ok") continue;
     if (mb.next_send_at && new Date(mb.next_send_at) > now) { busy.add(mb.id); continue; }
     const today = now.toISOString().slice(0, 10);

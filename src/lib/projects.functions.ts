@@ -34,8 +34,8 @@ export const saveProject = createServerFn({ method: 'POST' }).middleware([requir
 });
 
 export const saveProjectKnowledge = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => knowledgeSchema.parse(v)).handler(async ({ data, context }) => {
-  const { id, projectId, ...values } = data;
-  const payload = { ...values, project_id: projectId };
+  const { id, projectId, file_path, byte_size, ...values } = data;
+  const payload = { ...values, project_id: projectId, ...(file_path === undefined ? {} : { file_path }), ...(byte_size === undefined ? {} : { byte_size }) };
   const result = id ? await context.supabase.from('project_knowledge').update(payload).eq('id', id).eq('project_id', projectId).select('id').single() : await context.supabase.from('project_knowledge').insert(payload).select('id').single();
   if (result.error) throw result.error;
   return result.data;
