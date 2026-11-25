@@ -7,7 +7,8 @@
 - [x] Provider invoice entry and monthly estimate-vs-invoice reconciliation (Spending controls → Invoices).
 - [ ] Release 1 remaining: extend monetary reservations to every manual reply and auxiliary provider operation. Current costs are configured estimates, not provider invoices.
 - [ ] Release 2: campaign ICP/review, staged import, provider verification, copy variants, local scheduling and mailbox infrastructure.
-- [ ] Release 3: unified email/LinkedIn inbox, grounded replies, absence/referral handling and hot-lead pipeline.
+- [x] Release 3: unified "All replies" inbox across email, LinkedIn and WhatsApp with Hot filter (4 tests).
+- [ ] Release 3 remaining: grounded replies, absence/referral handling and hot-lead pipeline.
 - [ ] Release 4: agency reporting, notifications, CRM/webhooks/calendar, autopilot, client portal and internal API.
 - [x] Verify first-release import/DNC isolation, foreign project rejection, concurrent spending caps, fail-closed rates, revoked/email-bound invitations and existing sending safeguards; signed-in client creation, project/fact readback, TXT/Word/PDF review/upload/download, invitations and narrow layouts checked without sending outreach.
 - [ ] Remaining releases and external delivery/reply tests are not completed; live tests require connected providers and consenting recipients. No automatic sending, existing-limit migration or payment activation performed.
