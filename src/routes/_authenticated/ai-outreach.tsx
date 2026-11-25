@@ -79,9 +79,9 @@ function AiOutreach() {
   const [offeringSaved, setOfferingSaved] = useState(true);
   const [learning, setLearning] = useState(false);
   const [researchJobId, setResearchJobId] = useState('');
-  const [autoResearch, setAutoResearchState] = useState(true);
+  const [autoResearch, setAutoResearchState] = useState(false);
   const [pendingAuto, setPendingAuto] = useState<string[]>([]);
-  useEffect(() => { if (localStorage.getItem('revologic:auto-research') === 'off') setAutoResearchState(false); }, []);
+  useEffect(() => { if (localStorage.getItem('revologic:auto-research') === 'on') setAutoResearchState(true); }, []);
   const setAutoResearch = (v: boolean) => { setAutoResearchState(v); localStorage.setItem('revologic:auto-research', v ? 'on' : 'off'); };
   const [offeringSources, setOfferingSources] = useState<ResearchSource[]>(() => {
     const parsed = z.array(researchSourceSchema).safeParse(data.settings?.offering_sources); return parsed.success ? parsed.data : [];
@@ -168,7 +168,7 @@ function AiOutreach() {
     finally { setBusy(false); }
   };
   const run = () => research(selectedLeads.map(c => c.id));
-  const imported = (ids: string[]) => { setSelected(ids); setListId('all'); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); if (autoResearch) void research(ids); else setTab('brief'); };
+  const imported = (ids: string[]) => { setSelected(ids); setListId('all'); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); if (autoResearch) void research(ids); else toast.success('Leads saved as contacts. Research was not run.'); };
   useEffect(() => { if (autoResearch && pendingAuto.length && offeringSaved && offeringSources.length && !busy) { const ids = pendingAuto; setPendingAuto([]); toast.message('Service profile saved — starting research for your uploaded leads'); void research(ids); } }, [autoResearch, pendingAuto, offeringSaved, offeringSources.length, busy]);
   const editMessage = (patch: Partial<{ subject: string; body: string }>) => {
     if (!active) return;
@@ -199,7 +199,7 @@ function AiOutreach() {
       <Button variant="outline" size="icon" title="Save outreach" aria-label="Save outreach" disabled={busy || saving} onClick={async () => { setSaving(true); try { await saveDrafts(); toast.success('Outreach saved'); } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); } }}><Save className="size-4" /></Button>
       {savedId && <Button variant="ghost" size="icon" title="Delete saved outreach" aria-label="Delete saved outreach" disabled={busy} onClick={async () => { if (!confirm('Delete this saved outreach?')) return; const { error } = await supabase.from('saved_configurations').delete().eq('id', savedId); if (error) toast.error(error.message); else { setSavedId(''); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); } }}><Trash2 className="size-4" /></Button>}
     </div>
-    <label className="flex items-center gap-2 text-sm"><Checkbox checked={autoResearch} disabled={busy} onCheckedChange={v=>setAutoResearch(v===true)}/>Research after approved upload</label>
+    <label className="flex items-center gap-2 text-sm"><Checkbox checked={autoResearch} disabled={busy} onCheckedChange={v=>setAutoResearch(v===true)}/>Research leads automatically after upload <span className="text-muted-foreground">(off: leads are only saved as contacts)</span></label>
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-5 flex h-auto w-fit max-w-full flex-wrap"><TabsTrigger value="leads">1. Leads</TabsTrigger><TabsTrigger value="brief">2. Brief</TabsTrigger><TabsTrigger value="research">3. Research & copy</TabsTrigger><TabsTrigger value="drafts">4. Campaign drafts</TabsTrigger></TabsList>
       <TabsContent value="leads" className="space-y-4">
