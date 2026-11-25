@@ -3061,6 +3061,50 @@ export type Database = {
           },
         ]
       }
+      outreach_message_templates: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          id: string
+          name: string
+          owner_id: string
+          updated_at: string
+          variant_b: string | null
+          workspace_id: string
+        }
+        Insert: {
+          body: string
+          channel: string
+          created_at?: string
+          id?: string
+          name: string
+          owner_id?: string
+          updated_at?: string
+          variant_b?: string | null
+          workspace_id?: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string
+          updated_at?: string
+          variant_b?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "outreach_message_templates_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       outreach_privacy_requests: {
         Row: {
           completed_at: string | null

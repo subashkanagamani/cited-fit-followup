@@ -379,6 +379,13 @@
       "when": 1795600938760,
       "tag": "0053_outreach_settings_manager_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795612655623,
+      "tag": "0054_outreach_message_templates",
+      "breakpoints": true
     }
   ]
 }

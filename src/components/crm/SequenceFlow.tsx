@@ -9,6 +9,10 @@ import { Select, SelectTrigger, SelectContent, SelectValue, SelectItem } from "@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { BookmarkPlus } from "lucide-react";
 import { insertSequenceStep, nextTarget, reachableSequenceSteps, removeSequenceStep, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
 
 const labels: Record<SequenceAction, string> = { view_profile: "View profile", send_invitation: "Send invite with note", send_invitation_plain: "Send invite", send_message: "Message", withdraw_invitation: "Withdraw invite", send_email: "Send email", send_whatsapp: "WhatsApp template" };
@@ -190,6 +194,7 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
       <DialogContent className="z-[60] max-h-[90dvh] overflow-y-auto sm:max-w-[700px]" onCloseAutoFocus={event => event.preventDefault()}>
         <DialogHeader><DialogTitle>{messageTitle}</DialogTitle></DialogHeader>
         <div className="flex gap-2 border-b pb-3" role="group" aria-label="Message variant"><Button variant={!variant ? "secondary" : "ghost"} aria-pressed={!variant} onClick={() => setVariant(false)}>Primary message</Button>{messageStep?.a !== "send_whatsapp" && <Button variant={variant ? "secondary" : "ghost"} aria-pressed={variant} onClick={() => setVariant(true)}>Variant B</Button>}</div>
+        {messageStep && <MessageTemplates channel={messageStep.a} canEdit={editableMessages} body={note} variantB={alternateNote} onUse={(body, b) => { setNote(body.slice(0, messageLimit)); setAlternateNote((b ?? "").slice(0, messageLimit)); setVariant(false); }} />}
         <div className="flex flex-wrap gap-2 py-2">
           {[["First name", "first_name"], ["Last name", "last_name"], ["Position", "job_title"], ["City", "city"], ["Country", "country"]].map(([label, key]) => <Button key={key} variant="outline" size="sm" className="border-dashed text-primary" disabled={!editableMessages || draft.length + (key?.length ?? 0) + 4 > messageLimit} onClick={() => setDraft(current => current + `{{${key}}}`)}>{label}</Button>)}
         </div>
@@ -203,5 +208,40 @@ function SequenceFlowInner({ steps, setSteps, readOnly, editableDelays = !readOn
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  </div>;
+}
+const TEMPLATE_CHANNELS = ["send_invitation", "send_message", "send_email", "send_whatsapp"] as const;
+type TemplateChannel = typeof TEMPLATE_CHANNELS[number];
+function MessageTemplates({ channel, canEdit, body, variantB, onUse }: { channel: SequenceAction; canEdit: boolean; body: string; variantB: string; onUse: (body: string, variantB: string | null) => void }) {
+  const qc = useQueryClient();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const supported = (TEMPLATE_CHANNELS as readonly string[]).includes(channel);
+  const { data: templates = [] } = useQuery({ queryKey: ["outreach_message_templates", channel], enabled: supported, queryFn: async () => { const { data, error } = await supabase.from("outreach_message_templates").select("id,name,body,variant_b").eq("channel", channel).order("created_at", { ascending: false }).limit(200); if (error) throw error; return data ?? []; } });
+  if (!supported) return null;
+  const save = async () => {
+    if (!name.trim() || !body.trim()) return;
+    setBusy(true);
+    const { data: auth } = await supabase.auth.getUser();
+    const { error } = await supabase.from("outreach_message_templates").insert({ name: name.trim(), body, variant_b: variantB.trim() ? variantB : null, channel: channel as TemplateChannel, owner_id: auth.user?.id ?? "" });
+    setBusy(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Message saved as a template"); setNaming(false); setName("");
+    void qc.invalidateQueries({ queryKey: ["outreach_message_templates", channel] });
+  };
+  const remove = async (id: string) => { const { error } = await supabase.from("outreach_message_templates").delete().eq("id", id); if (error) toast.error(error.message); else { toast.success("Template deleted"); void qc.invalidateQueries({ queryKey: ["outreach_message_templates", channel] }); } };
+  return <div className="flex flex-wrap items-center gap-2 pt-2">
+    <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!canEdit}>Use saved template{templates.length ? ` (${templates.length})` : ""}</Button></DropdownMenuTrigger>
+      <DropdownMenuContent className="z-[70] w-72 max-h-72 overflow-y-auto" align="start">
+        {templates.length === 0 && <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">No saved templates for this step yet.</DropdownMenuLabel>}
+        {templates.map(t => <DropdownMenuItem key={t.id} className="flex items-start justify-between gap-2" onSelect={() => onUse(t.body, t.variant_b)}>
+          <span className="min-w-0"><span className="block truncate font-medium">{t.name}</span><span className="block truncate text-xs text-muted-foreground">{t.body}</span></span>
+          <span role="button" tabIndex={0} aria-label={`Delete template ${t.name}`} className="shrink-0 rounded p-1 hover:text-destructive" onClick={e => { e.preventDefault(); e.stopPropagation(); void remove(t.id); }}><Trash2 className="size-3.5" /></span>
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+    {naming ? <div className="flex flex-1 items-center gap-2"><Input autoFocus aria-label="Template name" className="h-8 min-w-[140px] flex-1" placeholder="Template name" maxLength={120} value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void save(); }} /><Button size="sm" disabled={busy || !name.trim() || !body.trim()} onClick={() => void save()}>Save</Button><Button size="sm" variant="ghost" onClick={() => setNaming(false)}>Cancel</Button></div>
+      : <Button variant="ghost" size="sm" disabled={!canEdit || !body.trim()} onClick={() => setNaming(true)}><BookmarkPlus className="size-4" />Save as template</Button>}
   </div>;
 }
