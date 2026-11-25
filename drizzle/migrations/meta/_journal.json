@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795625914571,
+      "tag": "0000_restore_platform_linkedin_workspace",
+      "breakpoints": true
+    }
+  ]
 }
