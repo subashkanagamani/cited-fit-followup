@@ -117,6 +117,79 @@ export type Database = {
           },
         ]
       }
+      agency_integration_setup: {
+        Row: {
+          active: boolean
+          provider: string
+          revision: number
+          settings: Json
+          updated_at: string
+          updated_by: string
+          workspace_id: string
+        }
+        Insert: {
+          active?: boolean
+          provider: string
+          revision?: number
+          settings?: Json
+          updated_at?: string
+          updated_by: string
+          workspace_id: string
+        }
+        Update: {
+          active?: boolean
+          provider?: string
+          revision?: number
+          settings?: Json
+          updated_at?: string
+          updated_by?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_integration_setup_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_integration_setup_history: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          provider: string
+          revision: number
+          workspace_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          provider: string
+          revision: number
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          provider?: string
+          revision?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_integration_setup_history_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agency_invites: {
         Row: {
           agency_id: string
@@ -1507,6 +1580,188 @@ export type Database = {
           },
         ]
       }
+      lead_import_jobs: {
+        Row: {
+          created_at: string
+          id: string
+          list_id: string | null
+          source: string
+          state: string
+          total_rows: number
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          list_id?: string | null
+          source: string
+          state?: string
+          total_rows: number
+          user_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          list_id?: string | null
+          source?: string
+          state?: string
+          total_rows?: number
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_import_jobs_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: false
+            referencedRelation: "contact_lists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_import_rows: {
+        Row: {
+          contact_id: string | null
+          job_id: string
+          payload: Json
+          reason: string
+          row_number: number
+          state: string
+        }
+        Insert: {
+          contact_id?: string | null
+          job_id: string
+          payload: Json
+          reason?: string
+          row_number: number
+          state?: string
+        }
+        Update: {
+          contact_id?: string | null
+          job_id?: string
+          payload?: Json
+          reason?: string
+          row_number?: number
+          state?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_import_rows_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "lead_import_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_pipeline: {
+        Row: {
+          assignee_id: string | null
+          contact_id: string
+          follow_up_at: string | null
+          next_step: string
+          revision: number
+          stage: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          contact_id: string
+          follow_up_at?: string | null
+          next_step?: string
+          revision?: number
+          stage?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          assignee_id?: string | null
+          contact_id?: string
+          follow_up_at?: string | null
+          next_step?: string
+          revision?: number
+          stage?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_pipeline_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: true
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_pipeline_history: {
+        Row: {
+          actor_id: string
+          body: string
+          contact_id: string
+          created_at: string
+          details: Json
+          id: string
+          kind: string
+          stage: string
+          workspace_id: string
+        }
+        Insert: {
+          actor_id: string
+          body?: string
+          contact_id: string
+          created_at?: string
+          details?: Json
+          id?: string
+          kind: string
+          stage: string
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string
+          body?: string
+          contact_id?: string
+          created_at?: string
+          details?: Json
+          id?: string
+          kind?: string
+          stage?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_pipeline_history_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_pipeline_stages: {
+        Row: {
+          created_by: string
+          key: string
+          label: string
+          workspace_id: string
+        }
+        Insert: {
+          created_by: string
+          key: string
+          label: string
+          workspace_id: string
+        }
+        Update: {
+          created_by?: string
+          key?: string
+          label?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       linkedin_accounts: {
         Row: {
           created_at: string
@@ -1960,6 +2215,54 @@ export type Database = {
           },
           {
             foreignKeyName: "mailbox_setup_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      mailbox_test_operations: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          mailbox_id: string
+          recipient: string
+          request_key: string
+          status: string
+          workspace_id: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          mailbox_id: string
+          recipient: string
+          request_key: string
+          status?: string
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          mailbox_id?: string
+          recipient?: string
+          request_key?: string
+          status?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailbox_test_operations_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailbox_test_operations_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "saas_workspaces"
@@ -3769,6 +4072,7 @@ export type Database = {
           id: string
           phone_number_id: string
           provider_message_id: string | null
+          request_key: string | null
           status: string
           workspace_id: string
         }
@@ -3781,6 +4085,7 @@ export type Database = {
           id?: string
           phone_number_id: string
           provider_message_id?: string | null
+          request_key?: string | null
           status?: string
           workspace_id: string
         }
@@ -3793,6 +4098,7 @@ export type Database = {
           id?: string
           phone_number_id?: string
           provider_message_id?: string | null
+          request_key?: string | null
           status?: string
           workspace_id?: string
         }
@@ -3965,6 +4271,10 @@ export type Database = {
       accept_agency_invite: { Args: { _token: string }; Returns: string }
       accept_workspace_invite: { Args: { _token: string }; Returns: string }
       acquire_linkedin_lease: { Args: { _token: string }; Returns: boolean }
+      add_lead_pipeline_stage: {
+        Args: { _key: string; _label: string }
+        Returns: undefined
+      }
       agency_identity_suppressed: {
         Args: { _email: string; _linkedin: string; _workspace: string }
         Returns: boolean
@@ -4012,6 +4322,7 @@ export type Database = {
         Returns: boolean
       }
       claim_workspace_report: { Args: { _id: string }; Returns: boolean }
+      commit_lead_import: { Args: { _job: string }; Returns: Json }
       company_website_domain: { Args: { _website: string }; Returns: string }
       configure_mailbox_setup: {
         Args: { _cold: boolean; _mailbox: string }
@@ -4138,10 +4449,20 @@ export type Database = {
           user_id: string
         }[]
       }
+      list_lead_pipeline: {
+        Args: {
+          _page?: number
+          _search?: string
+          _size?: number
+          _stage?: string
+        }
+        Returns: Json
+      }
       merge_outreach_contacts: {
         Args: { _keep: string; _remove: string }
         Returns: undefined
       }
+      normalize_import_linkedin: { Args: { _url: string }; Returns: string }
       offboard_agency_member: {
         Args: { _agency: string; _transfer_to: string; _user: string }
         Returns: number
@@ -4188,6 +4509,16 @@ export type Database = {
         Args: { _mailbox: string; _workspace: string }
         Returns: boolean
       }
+      reserve_mailbox_test: {
+        Args: {
+          _actor: string
+          _key: string
+          _mailbox: string
+          _recipient: string
+          _workspace: string
+        }
+        Returns: string
+      }
       reserve_outreach_cost: {
         Args: {
           _campaign: string
@@ -4199,7 +4530,23 @@ export type Database = {
         }
         Returns: string
       }
+      reserve_whatsapp_manual_reply: {
+        Args: {
+          _actor: string
+          _address: string
+          _body: string
+          _contact: string
+          _key: string
+          _phone: string
+          _workspace: string
+        }
+        Returns: string
+      }
       retry_workspace_report: { Args: { _id: string }; Returns: undefined }
+      review_lead_import_rows: {
+        Args: { _exclude: boolean; _job: string; _rows: number[] }
+        Returns: undefined
+      }
       revoke_agency_invite: { Args: { _id: string }; Returns: undefined }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
@@ -4211,6 +4558,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_agency_integration_setup: {
+        Args: { _provider: string; _revision: number; _settings: Json }
+        Returns: number
+      }
       save_campaign_review: {
         Args: {
           _brief: Json
@@ -4221,6 +4572,18 @@ export type Database = {
         Returns: undefined
       }
       save_company_onboarding: { Args: { _details: Json }; Returns: Json }
+      save_lead_pipeline: {
+        Args: {
+          _assignee: string
+          _contact: string
+          _follow_up: string
+          _next_step: string
+          _note?: string
+          _revision: number
+          _stage: string
+        }
+        Returns: number
+      }
       save_workspace_report_settings: {
         Args: {
           _digest: boolean
@@ -4240,6 +4603,19 @@ export type Database = {
       set_workspace_member_role: {
         Args: { _role: string; _user: string }
         Returns: undefined
+      }
+      stage_lead_import: {
+        Args: { _job: string; _offset: number; _rows: Json }
+        Returns: number
+      }
+      start_lead_import: {
+        Args: {
+          _list?: string
+          _list_name?: string
+          _source: string
+          _total: number
+        }
+        Returns: string
       }
       switch_workspace: { Args: { _workspace: string }; Returns: string }
       unsubscribe_marketing_recipient: {

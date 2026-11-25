@@ -1,0 +1,6 @@
+import { z } from 'zod';
+export const defaultPipelineStages = [{ key: 'new', label: 'New' }, { key: 'hot', label: 'Hot' }, { key: 'demo', label: 'Demo' }, { key: 'won', label: 'Won' }, { key: 'lost', label: 'Lost' }, { key: 'unqualified', label: 'Unqualified' }];
+export const pipelineSaveSchema = z.object({ contactId: z.string().uuid(), revision: z.number().int().min(0), stage: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), assigneeId: z.string().uuid().nullable(), nextStep: z.string().max(2000), followUp: z.string().datetime().nullable(), note: z.string().max(4000) });
+export const pipelineRowSchema = z.object({ contact_id: z.string(), first_name: z.string(), last_name: z.string().nullable(), email: z.string().nullable(), stage: z.string(), assignee_id: z.string().nullable(), next_step: z.string(), follow_up_at: z.string().nullable(), revision: z.number() });
+export const pipelineListSchema = z.object({ rows: z.array(pipelineRowSchema), total: z.number() });
+export type PipelineLead = z.infer<typeof pipelineRowSchema>;

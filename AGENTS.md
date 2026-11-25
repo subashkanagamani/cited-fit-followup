@@ -32,3 +32,7 @@
 - New mailbox cold safeguards use persisted setup records and atomic workspace/domain reservations; legacy mailboxes retain their settings until explicitly reviewed.
 - Agency reports require both agency membership and workspace reporting permissions; notification events retain sender-owner visibility, per-user read receipts and workspace-specific preferences to prevent cross-client disclosure.
 - Scheduled workspace reports are owner-configured, opt-in, workspace-only snapshots; period/recipient keys, atomic claims, authorization rechecks and provider idempotency prevent duplicate or revoked deliveries, and uncertain receipts never auto-retry.
+- Uploaded lead imports persist caller-owned review rows; bounded atomic commit RPCs normalize workspace-wide identities under a shared lock, preserve existing consent and never enroll campaigns.
+- Shared pipeline updates use revisioned workspace-validated RPCs and append-only attributed history; inbox review records only shared stages and next steps, not private conversation text.
+- Agency integration preparation accepts only nonsensitive mappings and remains database-enforced inactive; setup previews are not provider authorization, deployed connectors or issued API credentials.
+- Auxiliary channel steps reserve estimated costs at their operation-owning call sites; manual WhatsApp replies and own-address mailbox tests use atomic, service-only request-key reservations to prevent replay and bypassed caps.

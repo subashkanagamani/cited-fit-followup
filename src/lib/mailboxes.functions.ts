@@ -169,15 +169,25 @@ export const disconnectMailbox = createServerFn({ method: "POST" })
 
 export const sendTestFromMailbox = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), to: z.string().email() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), to: z.string().email(), key: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const db = await admin();
     const { data: mb } = await db.from("mailboxes").select("*").eq("id", data.id).eq("workspace_id", await ws(ctx)).maybeSingle();
     if (!mb || (mb.user_id !== ctx.userId && !(await isMgr(ctx)))) throw new Error("Email account not found");
+    const actor = await context.supabase.auth.getUser();
+    if (actor.error || !actor.data.user?.email || actor.data.user.email.toLowerCase() !== data.to.trim().toLowerCase()) throw new Error('Test emails can only go to your own sign-in address');
+    const reserved = await db.rpc('reserve_mailbox_test', { _workspace: mb.workspace_id, _mailbox: mb.id, _actor: ctx.userId, _recipient: data.to, _key: data.key });
+    if (reserved.error) throw new Error(reserved.error.message);
     const m = await import("./mailboxes.server");
-    await m.sendSingleEmail(mb, data.to, "Test email from RevoLogic", "This is a test to confirm your email account is connected and can send.");
-    await db.from("mailboxes").update({ status: "ok", last_error: null }).eq("id", mb.id);
+    try {
+      await m.sendSingleEmail(mb, data.to, "Test email from RevoLogic", "This is a test to confirm your email account is connected and can send.");
+      const receipt = await db.from('mailbox_test_operations').update({ status: 'sent' }).eq('id',reserved.data);
+      if (receipt.error) throw receipt.error;
+    } catch {
+      await db.from('mailbox_test_operations').update({ status: 'uncertain' }).eq('id',reserved.data);
+      throw new Error('Test delivery could not be confirmed. Check your own mailbox before trying again.');
+    }
     return { ok: true };
   });
 

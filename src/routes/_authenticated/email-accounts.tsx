@@ -144,6 +144,8 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
   const test = useServerFn(sendTestFromMailbox);
   const [f, setF] = useState({ name: "", daily_limit: 25, min_gap_minutes: 3, signature: "" });
   const [to, setTo] = useState("");
+  const [testBusy, setTestBusy] = useState(false);
+  const [testKey, setTestKey] = useState<string | null>(null);
   useEffect(() => { if (mb) setF({ name: mb.name, daily_limit: mb.daily_limit, min_gap_minutes: mb.min_gap_minutes, signature: mb.signature }); }, [mb]);
   if (!mb) return null;
   return (
@@ -158,8 +160,8 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
           </div>
           <div><Label>Signature</Label><Textarea rows={4} value={f.signature} onChange={(e) => setF({ ...f, signature: e.target.value })} placeholder={"Best,\nYour name\nCompany"} /></div>
           <div className="rounded-lg border p-3">
-            <Label>Send a test email</Label>
-            <div className="mt-2 flex gap-2"><Input type="email" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} /><Button variant="outline" disabled={!to} onClick={async () => { try { await test({ data: { id: mb.id, to } }); toast.success("Test email sent"); } catch (e) { toast.error((e as Error).message); } }}><Send className="size-4" />Send</Button></div>
+            <Label>Send a test to your own sign-in address</Label>
+            <div className="mt-2 flex gap-2"><Input type="email" placeholder="you@example.com" value={to} onChange={(e) => setTo(e.target.value)} /><Button variant="outline" disabled={!to || testBusy || !!testKey} onClick={async () => { const key = crypto.randomUUID(); setTestKey(key); setTestBusy(true); try { await test({ data: { id: mb.id, to, key } }); toast.success("Test email sent"); } catch (e) { toast.error((e as Error).message); } finally { setTestBusy(false); } }}><Send className="size-4" />Send</Button></div>
           </div>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={async () => { try { await update({ data: { id: mb.id, ...f } }); toast.success("Saved"); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); } catch (e) { toast.error((e as Error).message); } }}>Save</Button></DialogFooter>

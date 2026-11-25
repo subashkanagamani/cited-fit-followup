@@ -302,6 +302,48 @@
       "when": 1795580300160,
       "tag": "0042_owner_report_delivery_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1795588938840,
+      "tag": "0043_reviewed_staged_lead_imports",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1795589066463,
+      "tag": "0044_shared_lead_pipeline_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795589139284,
+      "tag": "0045_pipeline_paging_and_stage_lock",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795589296976,
+      "tag": "0046_inactive_agency_integration_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795589662483,
+      "tag": "0047_manual_reply_dispatch_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795589946583,
+      "tag": "0048_manual_reply_uncertain_delivery_guard",
+      "breakpoints": true
     }
   ]
 }

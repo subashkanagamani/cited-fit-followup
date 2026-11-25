@@ -6,11 +6,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
+import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
+import { startLeadImport, stageLeadImport } from "@/lib/staged-import.functions";
+import { IMPORT_MAX_ROWS, IMPORT_BATCH_ROWS, importContactSchema } from "@/lib/staged-import";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { download } from "@/lib/csv";
+import { InlineImportReview } from './InlineImportReview';
 
 const FIELDS: { key: string; label: string; aliases: string[] }[] = [
   { key: "first_name", label: "First name", aliases: ["firstname", "first", "givenname", "name"] },
@@ -56,7 +60,7 @@ function toGrid(all: string[][], source: string): Grid {
   return { headers: headers.map((h, i) => String(h).trim() || `Column ${i + 1}`), rows: rows.map((r) => headers.map((_, i) => String(r[i] ?? "").trim())), source };
 }
 
-export function ContactImportDialog({ onImported, label = 'Import contacts' }: { onImported?: (ids: string[]) => void; label?: string } = {}) {
+export function ContactImportDialog({ onImported, label = 'Import contacts', resumeJob }: { onImported?: (ids: string[]) => void; label?: string; resumeJob?: { id: string; total: number } } = {}) {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -67,15 +71,21 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
   const [listMode, setListMode] = useState<"none" | "existing" | "new">("none");
   const [listId, setListId] = useState("");
   const [newList, setNewList] = useState("");
-  const [skipDupes, setSkipDupes] = useState(true);
+  const startUpload = useServerFn(startLeadImport);
+  const stageUpload = useServerFn(stageLeadImport);
+  const navigate = useNavigate();
+  const [uploaded, setUploaded] = useState(0);
+  const [uploadJob, setUploadJob] = useState<string | null>(null);
+  const [reviewJob, setReviewJob] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const { data: lists = [] } = useQuery({ queryKey: ["contact_lists", "import-picker"], enabled: open, queryFn: async () => (await supabase.from("contact_lists").select("id, name, contact_ids").order("name")).data ?? [] });
 
-  const reset = () => { setMode("pick"); setPaste(""); setGrid(null); setMap([]); setListMode("none"); setListId(""); setNewList(""); };
+  const reset = () => { setMode("pick"); setPaste(""); setGrid(null); setMap([]); setListMode("none"); setListId(""); setNewList(""); setUploaded(0); setUploadJob(null); setReviewJob(null); };
   const load = (g: Grid) => {
     if (!g.headers.length || !g.rows.length) return void toast.error("No rows found. The first row must contain column names.");
-    if (g.rows.length > 10000) return void toast.error("Please import at most 10,000 contacts at a time.");
+    if (g.rows.length > IMPORT_MAX_ROWS) return void toast.error("Please import at most 30,000 contacts at a time.");
+    if (resumeJob && g.rows.length !== resumeJob.total) return void toast.error(`The original upload contains ${resumeJob.total} rows. Choose the same file.`);
     setGrid(g); setMap(g.headers.map(autoMap));
   };
   const onFile = async (f?: File) => {
@@ -93,60 +103,25 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
     if (listMode === "new" && !newList.trim()) return void toast.error("Name the new list.");
     setBusy(true);
     try {
-      const recs: any[] = grid.rows.map((r) => {
-        const o: any = {};
-        map.forEach((k, i) => {
-          const v = r[i]?.slice(0, 1000);
-          if (k === 'outreach_context' && v) o.custom_fields = { ...o.custom_fields, outreach_context: v };
-          else if (k !== NONE && v) o[k] = k === "tags" ? v.split(/[;,]/).map((t) => t.trim()).filter(Boolean) : v;
+      const records = grid.rows.map(row => {
+        const record: Record<string, unknown> = {};
+        map.forEach((key, i) => {
+          const value = row[i]?.slice(0, 1000);
+          if (key !== NONE && value) record[key] = key === 'tags' ? value.split(/[;,]/).map(t => t.trim()).filter(Boolean) : value;
         });
-        if (o.email) o.email = String(o.email).toLowerCase();
-        return o;
-      }).filter((o) => o.first_name);
-      // companies
-      const names = [...new Set(recs.map((r) => r.company).filter(Boolean))] as string[];
-      const compId = new Map<string, string>();
-      if (names.length) {
-        const { data: ex } = await supabase.from("companies").select("id, name");
-        ex?.forEach((c) => compId.set(c.name.toLowerCase(), c.id));
-        const missing = names.filter((n) => !compId.has(n.toLowerCase()));
-        for (let i = 0; i < missing.length; i += 500) {
-          const { data, error } = await supabase.from("companies").insert(missing.slice(i, i + 500).map((name) => ({ name }))).select("id, name");
-          if (error) throw error;
-          data?.forEach((c) => compId.set(c.name.toLowerCase(), c.id));
-        }
+        return importContactSchema.parse(record);
+      });
+      const id = uploadJob ?? resumeJob?.id ?? await startUpload({ data: { source: grid.source.slice(0,200), total: records.length, listId: listMode === 'existing' ? listId : null, listName: listMode === 'new' ? newList.trim() : '' } });
+      setUploadJob(id);
+      for (let offset = uploaded; offset < records.length; offset += IMPORT_BATCH_ROWS) {
+        await stageUpload({ data: { id, offset, rows: records.slice(offset, offset + IMPORT_BATCH_ROWS) } });
+        setUploaded(Math.min(offset + IMPORT_BATCH_ROWS, records.length));
       }
-      // duplicates
-      let existing = new Map<string, string>();
-      if (skipDupes) {
-        const { data } = await supabase.from("contacts").select("id, email, linkedin_url");
-        data?.forEach((c) => { if (c.email) existing.set(c.email.toLowerCase(), c.id); if (c.linkedin_url) existing.set(c.linkedin_url.toLowerCase().replace(/\/$/, ""), c.id); });
-      }
-      const ids: string[] = []; const toInsert: any[] = []; let dupes = 0;
-      for (const r of recs) {
-        const hit = skipDupes && ((r.email && existing.get(r.email)) || (r.linkedin_url && existing.get(String(r.linkedin_url).toLowerCase().replace(/\/$/, ""))));
-        if (hit) { dupes++; ids.push(hit); continue; }
-        const { company, ...rest } = r;
-        toInsert.push({ ...rest, source: "import", company_id: company ? compId.get(company.toLowerCase()) ?? null : null });
-        if (r.email) existing.set(r.email, "pending");
-      }
-      for (let i = 0; i < toInsert.length; i += 500) {
-        const { data, error } = await supabase.from("contacts").insert(toInsert.slice(i, i + 500)).select("id");
-        if (error) throw error;
-        data?.forEach((d) => ids.push(d.id));
-      }
-      const uniq = [...new Set(ids.filter((x) => x !== "pending"))];
-      if (listMode === "existing") {
-        const l = lists.find((x) => x.id === listId);
-        if (!l) throw new Error('The selected list is no longer available');
-        const { error } = await supabase.from("contact_lists").update({ contact_ids: [...new Set([...(l.contact_ids ?? []), ...uniq])] }).eq("id", listId);
-        if (error) throw error;
-      } else if (listMode === "new") {
-        const { error } = await supabase.from("contact_lists").insert({ name: newList.trim(), contact_ids: uniq });
-        if (error) throw error;
-      }
-      toast.success(`Imported ${toInsert.length} new contacts${dupes ? `, ${dupes} already existed` : ""}${listMode !== "none" ? " and added them to the list" : ""}.`);
-      qc.invalidateQueries(); onImported?.(uniq); setOpen(false); reset();
+      toast.success('Upload saved for review. No campaign has been started.');
+      qc.invalidateQueries({ queryKey: ['lead-imports'] });
+      if (onImported) { setReviewJob(id); return; }
+      setOpen(false); reset();
+      await navigate({ to: '/imports', search: { job: id } });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
 
@@ -159,14 +134,15 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}><Upload className="size-4" />{label}</Button>
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
+      <Dialog open={open} onOpenChange={(o) => { if (busy) return; setOpen(o); if (!o) reset(); }}>
         <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{mode === "pick" ? "Import contacts for bulk creation" : mode === "file" ? "Import contacts from a file" : "Copy-paste your contacts"}</DialogTitle>
             <DialogDescription>Create contacts in bulk. Make sure you have your contacts' consent before sending them campaigns.</DialogDescription>
           </DialogHeader>
 
-          {mode === "pick" && (
+          {reviewJob && <InlineImportReview id={reviewJob} onBusy={setBusy} onApproved={ids => { onImported?.(ids); setOpen(false); reset(); toast.success('Approved leads added to your outreach selection. No campaign started.'); }} />}
+          {!reviewJob && mode === "pick" && (
             <div className="grid gap-4 sm:grid-cols-2">
               {[{ m: "file" as const, icon: FileUp, t: "Import from a file", d: "Import your contacts from a .csv, .xlsx or .txt file." },
                 { m: "paste" as const, icon: ClipboardPaste, t: "Copy-paste", d: "Paste the contacts as text from a spreadsheet or a similar list." }].map((o) => (
@@ -177,12 +153,12 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
             </div>
           )}
 
-          {mode !== "pick" && (
+          {!reviewJob && mode !== "pick" && (
             <div className="space-y-6">
               <section className="space-y-3 border-b pb-6">
                 <div className="grid min-w-0 grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <Step n={1} title={mode === "file" ? "Upload your file" : "Paste your contacts"} done={!!grid} active />
-                  {grid ? <Button variant="link" onClick={() => setGrid(null)}>Edit</Button> :
+                  {grid ? <Button variant="link" disabled={busy || !!uploadJob} onClick={() => setGrid(null)}>Edit</Button> :
                     <Button variant="link" className="h-auto min-w-0 justify-start whitespace-normal px-0 text-left sm:justify-end" onClick={() => download("contacts-example.csv", "first_name,last_name,email,mobile,job_title,company,linkedin_url\nPriya,Sharma,priya@example.com,+919800000000,Head of Sales,Acme,https://www.linkedin.com/in/priyasharma\n")}><Download className="size-4 shrink-0" />Download example file (.csv)</Button>}
                 </div>
                 {grid ? <p className="text-sm text-muted-foreground">{grid.source}: {grid.rows.length} lines and {grid.headers.length} columns</p> : mode === "file" ? (
@@ -230,7 +206,7 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
                 <Step n={3} title="Select a list" active={!!grid} />
                 {grid && (
                   <div className="space-y-3">
-                    <Select value={listMode} onValueChange={(v) => setListMode(v as typeof listMode)}>
+                    <Select value={listMode} disabled={!!resumeJob || !!uploadJob || busy} onValueChange={(v) => setListMode(v as typeof listMode)}>
                       <SelectTrigger className="max-w-sm"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">Don't add to a list</SelectItem>
@@ -245,10 +221,10 @@ export function ContactImportDialog({ onImported, label = 'Import contacts' }: {
                       </Select>
                     )}
                     {listMode === "new" && <Input className="max-w-sm" maxLength={120} value={newList} onChange={(e) => setNewList(e.target.value)} placeholder="List name" />}
-                    <label className="flex items-center gap-2 text-sm"><Checkbox checked={skipDupes} onCheckedChange={(v) => setSkipDupes(!!v)} />Don't create duplicates (match by email or LinkedIn URL)</label>
+                    <p className="text-sm text-muted-foreground">Duplicates are matched by email or LinkedIn identity across this workspace. Existing consent stays unchanged.</p>
                     <div className="flex flex-wrap justify-end gap-3 pt-2">
-                      <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-                      <Button onClick={run} disabled={busy || !hasName}>{busy ? "Importing…" : `Import ${grid.rows.length} contacts`}</Button>
+                      <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
+                      <Button onClick={run} disabled={busy || !hasName}>{busy ? `Saving ${uploaded} / ${grid.rows.length}…` : uploadJob ? "Resume upload" : `Review ${grid.rows.length} contacts`}</Button>
                     </div>
                   </div>
                 )}

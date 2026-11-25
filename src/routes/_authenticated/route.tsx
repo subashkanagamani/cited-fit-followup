@@ -45,6 +45,7 @@ const NAV = [
     { to: "/notifications", label: "Notifications", icon: Bell },
     { to: "/projects", label: "Client projects", icon: FolderKanban },
     { to: "/cost-controls", label: "Spending controls", icon: Wallet },
+    { to: "/recommendations", label: "Weekly review", icon: ClipboardCheck },
   ]},
   { group: "Campaigns", icon: Send, items: [
     { to: '/campaign-review', label: 'Campaign review', icon: ClipboardCheck },
@@ -59,6 +60,8 @@ const NAV = [
   ]},
   { group: "CRM", icon: Users, items: [
     { to: "/contacts", label: "Leads", icon: Users },
+    { to: "/imports", label: "Upload review", icon: ListChecks },
+    { to: "/lead-pipeline", label: "Lead pipeline", icon: FolderKanban },
     { to: "/companies", label: "Companies", icon: Building2 },
     { to: "/lists", label: "List", icon: ListChecks },
     { to: "/segments", label: "Segments", icon: Filter },
@@ -70,6 +73,7 @@ const NAV = [
     { to: "/lead-finder", label: "Lead finder", icon: Sparkles },
     { to: "/report-builder", label: "Report Builder", icon: FileChartColumn },
     { to: "/integrations", label: "Integration", icon: Plug },
+    { to: "/agency-integrations", label: "Integration preparation", icon: Plug },
   ]},
 ] as const;
 

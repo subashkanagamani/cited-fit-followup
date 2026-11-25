@@ -17,6 +17,7 @@ import { Route as IntegrationsOverviewRouteImport } from './routes/integrations-
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAgencyRouteImport } from './routes/_authenticated/agency'
+import { Route as AuthenticatedAgencyIntegrationsRouteImport } from './routes/_authenticated/agency-integrations'
 import { Route as AuthenticatedAgencyReportsRouteImport } from './routes/_authenticated/agency-reports'
 import { Route as AuthenticatedAiOutreachRouteImport } from './routes/_authenticated/ai-outreach'
 import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authenticated/analytics'
@@ -31,15 +32,18 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
 import { Route as AuthenticatedEmailAccountsRouteImport } from './routes/_authenticated/email-accounts'
+import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticated/imports'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLeadFinderRouteImport } from './routes/_authenticated/lead-finder'
+import { Route as AuthenticatedLeadPipelineRouteImport } from './routes/_authenticated/lead-pipeline'
 import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticated/linkedin'
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
 import { Route as AuthenticatedPlatformAdminRouteImport } from './routes/_authenticated/platform-admin'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
+import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_authenticated/recommendations'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
@@ -102,6 +106,12 @@ const AuthenticatedAgencyRoute = AuthenticatedAgencyRouteImport.update({
   path: '/agency',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAgencyIntegrationsRoute =
+  AuthenticatedAgencyIntegrationsRouteImport.update({
+    id: '/agency-integrations',
+    path: '/agency-integrations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedAgencyReportsRoute =
   AuthenticatedAgencyReportsRouteImport.update({
     id: '/agency-reports',
@@ -179,6 +189,11 @@ const AuthenticatedEmailAccountsRoute =
     path: '/email-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedImportsRoute = AuthenticatedImportsRouteImport.update({
+  id: '/imports',
+  path: '/imports',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedInboxRoute = AuthenticatedInboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
@@ -195,6 +210,12 @@ const AuthenticatedLeadFinderRoute = AuthenticatedLeadFinderRouteImport.update({
   path: '/lead-finder',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedLeadPipelineRoute =
+  AuthenticatedLeadPipelineRouteImport.update({
+    id: '/lead-pipeline',
+    path: '/lead-pipeline',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedLinkedinRoute = AuthenticatedLinkedinRouteImport.update({
   id: '/linkedin',
   path: '/linkedin',
@@ -227,6 +248,12 @@ const AuthenticatedProjectsRoute = AuthenticatedProjectsRouteImport.update({
   path: '/projects',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRecommendationsRoute =
+  AuthenticatedRecommendationsRouteImport.update({
+    id: '/recommendations',
+    path: '/recommendations',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedReportBuilderRoute =
   AuthenticatedReportBuilderRouteImport.update({
     id: '/report-builder',
@@ -354,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/agency-integrations': typeof AuthenticatedAgencyIntegrationsRoute
   '/agency-reports': typeof AuthenticatedAgencyReportsRoute
   '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
@@ -368,15 +396,18 @@ export interface FileRoutesByFullPath {
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/lead-finder': typeof AuthenticatedLeadFinderRoute
+  '/lead-pipeline': typeof AuthenticatedLeadPipelineRoute
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -408,6 +439,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/agency': typeof AuthenticatedAgencyRoute
+  '/agency-integrations': typeof AuthenticatedAgencyIntegrationsRoute
   '/agency-reports': typeof AuthenticatedAgencyReportsRoute
   '/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/analytics': typeof AuthenticatedAnalyticsRoute
@@ -422,15 +454,18 @@ export interface FileRoutesByTo {
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/lead-finder': typeof AuthenticatedLeadFinderRoute
+  '/lead-pipeline': typeof AuthenticatedLeadPipelineRoute
   '/linkedin': typeof AuthenticatedLinkedinRoute
   '/lists': typeof AuthenticatedListsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/projects': typeof AuthenticatedProjectsRoute
+  '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
@@ -464,6 +499,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/agency': typeof AuthenticatedAgencyRoute
+  '/_authenticated/agency-integrations': typeof AuthenticatedAgencyIntegrationsRoute
   '/_authenticated/agency-reports': typeof AuthenticatedAgencyReportsRoute
   '/_authenticated/ai-outreach': typeof AuthenticatedAiOutreachRoute
   '/_authenticated/analytics': typeof AuthenticatedAnalyticsRoute
@@ -478,15 +514,18 @@ export interface FileRoutesById {
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
   '/_authenticated/email': typeof AuthenticatedEmailRoute
   '/_authenticated/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/_authenticated/imports': typeof AuthenticatedImportsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/lead-finder': typeof AuthenticatedLeadFinderRoute
+  '/_authenticated/lead-pipeline': typeof AuthenticatedLeadPipelineRoute
   '/_authenticated/linkedin': typeof AuthenticatedLinkedinRoute
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
   '/_authenticated/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
+  '/_authenticated/recommendations': typeof AuthenticatedRecommendationsRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
@@ -520,6 +559,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/reset-password'
     | '/agency'
+    | '/agency-integrations'
     | '/agency-reports'
     | '/ai-outreach'
     | '/analytics'
@@ -534,15 +574,18 @@ export interface FileRouteTypes {
     | '/deals'
     | '/email'
     | '/email-accounts'
+    | '/imports'
     | '/inbox'
     | '/integrations'
     | '/lead-finder'
+    | '/lead-pipeline'
     | '/linkedin'
     | '/lists'
     | '/notifications'
     | '/onboarding'
     | '/platform-admin'
     | '/projects'
+    | '/recommendations'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -574,6 +617,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/reset-password'
     | '/agency'
+    | '/agency-integrations'
     | '/agency-reports'
     | '/ai-outreach'
     | '/analytics'
@@ -588,15 +632,18 @@ export interface FileRouteTypes {
     | '/deals'
     | '/email'
     | '/email-accounts'
+    | '/imports'
     | '/inbox'
     | '/integrations'
     | '/lead-finder'
+    | '/lead-pipeline'
     | '/linkedin'
     | '/lists'
     | '/notifications'
     | '/onboarding'
     | '/platform-admin'
     | '/projects'
+    | '/recommendations'
     | '/report-builder'
     | '/segments'
     | '/sequences'
@@ -629,6 +676,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/reset-password'
     | '/_authenticated/agency'
+    | '/_authenticated/agency-integrations'
     | '/_authenticated/agency-reports'
     | '/_authenticated/ai-outreach'
     | '/_authenticated/analytics'
@@ -643,15 +691,18 @@ export interface FileRouteTypes {
     | '/_authenticated/deals'
     | '/_authenticated/email'
     | '/_authenticated/email-accounts'
+    | '/_authenticated/imports'
     | '/_authenticated/inbox'
     | '/_authenticated/integrations'
     | '/_authenticated/lead-finder'
+    | '/_authenticated/lead-pipeline'
     | '/_authenticated/linkedin'
     | '/_authenticated/lists'
     | '/_authenticated/notifications'
     | '/_authenticated/onboarding'
     | '/_authenticated/platform-admin'
     | '/_authenticated/projects'
+    | '/_authenticated/recommendations'
     | '/_authenticated/report-builder'
     | '/_authenticated/segments'
     | '/_authenticated/sequences'
@@ -756,6 +807,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAgencyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/agency-integrations': {
+      id: '/_authenticated/agency-integrations'
+      path: '/agency-integrations'
+      fullPath: '/agency-integrations'
+      preLoaderRoute: typeof AuthenticatedAgencyIntegrationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/agency-reports': {
       id: '/_authenticated/agency-reports'
       path: '/agency-reports'
@@ -854,6 +912,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEmailAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/imports': {
+      id: '/_authenticated/imports'
+      path: '/imports'
+      fullPath: '/imports'
+      preLoaderRoute: typeof AuthenticatedImportsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/inbox': {
       id: '/_authenticated/inbox'
       path: '/inbox'
@@ -873,6 +938,13 @@ declare module '@tanstack/react-router' {
       path: '/lead-finder'
       fullPath: '/lead-finder'
       preLoaderRoute: typeof AuthenticatedLeadFinderRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lead-pipeline': {
+      id: '/_authenticated/lead-pipeline'
+      path: '/lead-pipeline'
+      fullPath: '/lead-pipeline'
+      preLoaderRoute: typeof AuthenticatedLeadPipelineRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/linkedin': {
@@ -915,6 +987,13 @@ declare module '@tanstack/react-router' {
       path: '/projects'
       fullPath: '/projects'
       preLoaderRoute: typeof AuthenticatedProjectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/recommendations': {
+      id: '/_authenticated/recommendations'
+      path: '/recommendations'
+      fullPath: '/recommendations'
+      preLoaderRoute: typeof AuthenticatedRecommendationsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/report-builder': {
@@ -1076,6 +1155,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
+  AuthenticatedAgencyIntegrationsRoute: typeof AuthenticatedAgencyIntegrationsRoute
   AuthenticatedAgencyReportsRoute: typeof AuthenticatedAgencyReportsRoute
   AuthenticatedAiOutreachRoute: typeof AuthenticatedAiOutreachRoute
   AuthenticatedAnalyticsRoute: typeof AuthenticatedAnalyticsRoute
@@ -1090,15 +1170,18 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
   AuthenticatedEmailAccountsRoute: typeof AuthenticatedEmailAccountsRoute
+  AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLeadFinderRoute: typeof AuthenticatedLeadFinderRoute
+  AuthenticatedLeadPipelineRoute: typeof AuthenticatedLeadPipelineRoute
   AuthenticatedLinkedinRoute: typeof AuthenticatedLinkedinRoute
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
   AuthenticatedPlatformAdminRoute: typeof AuthenticatedPlatformAdminRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
+  AuthenticatedRecommendationsRoute: typeof AuthenticatedRecommendationsRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
@@ -1113,6 +1196,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
+  AuthenticatedAgencyIntegrationsRoute: AuthenticatedAgencyIntegrationsRoute,
   AuthenticatedAgencyReportsRoute: AuthenticatedAgencyReportsRoute,
   AuthenticatedAiOutreachRoute: AuthenticatedAiOutreachRoute,
   AuthenticatedAnalyticsRoute: AuthenticatedAnalyticsRoute,
@@ -1127,15 +1211,18 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
   AuthenticatedEmailAccountsRoute: AuthenticatedEmailAccountsRoute,
+  AuthenticatedImportsRoute: AuthenticatedImportsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLeadFinderRoute: AuthenticatedLeadFinderRoute,
+  AuthenticatedLeadPipelineRoute: AuthenticatedLeadPipelineRoute,
   AuthenticatedLinkedinRoute: AuthenticatedLinkedinRoute,
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
   AuthenticatedPlatformAdminRoute: AuthenticatedPlatformAdminRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
+  AuthenticatedRecommendationsRoute: AuthenticatedRecommendationsRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
