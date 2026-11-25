@@ -9,6 +9,8 @@
 - [ ] Release 2: campaign ICP/review, staged import, provider verification, copy variants, local scheduling and mailbox infrastructure.
 - [x] Release 3: unified "All replies" inbox across email, LinkedIn and WhatsApp with Hot filter (4 tests).
 - [ ] Release 3 remaining: grounded replies, absence/referral handling and hot-lead pipeline.
+- [x] Continue Release 3: persisted Google/Microsoft enrolled-thread text, original-inbound threaded replies, project-grounded draft assistance, reviewed absence/referral outcomes, assignments and Hot/Demo/Won/Lost/Unqualified next steps; 37 safety/adapter/database tests and signed-in real AI → edit → review/save → reopen checked on desktop/phone with no sends.
+- [ ] Email sync activation: manual bounded sync is implemented; connected-provider live ingestion/send verification and automated sync/IMAP require authorized mailbox access and approved recipients. CC/attachments, delayed automatic replies, calendar confirmation and shared pipeline history remain unimplemented.
 - [ ] Release 4: agency reporting, notifications, CRM/webhooks/calendar, autopilot, client portal and internal API.
 - [x] Verify first-release import/DNC isolation, foreign project rejection, concurrent spending caps, fail-closed rates, revoked/email-bound invitations and existing sending safeguards; signed-in client creation, project/fact readback, TXT/Word/PDF review/upload/download, invitations and narrow layouts checked without sending outreach.
 - [ ] Remaining releases and external delivery/reply tests are not completed; live tests require connected providers and consenting recipients. No automatic sending, existing-limit migration or payment activation performed.

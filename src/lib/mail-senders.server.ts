@@ -1,6 +1,7 @@
 // Direct mailbox sending (server only): Google, Microsoft and any SMTP provider.
 import { open } from "./secure-box.server";
 import { buildMime, smtpSend, type SmtpConfig } from "./smtp.server";
+import { normalizedEmail, threadReference, type ThreadMessage } from './email-inbox';
 
 export const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
 export const GOOGLE_SCOPES = [
@@ -93,4 +94,49 @@ export async function providerProfile(provider: "GOOGLE" | "OUTLOOK", key: strin
   }
   const j = (await (await gw(mb, key, "/me?$select=mail,userPrincipalName,displayName")).json()) as { mail?: string; userPrincipalName?: string; displayName?: string };
   return { email: j.mail || j.userPrincipalName || "", name: j.displayName ?? "" };
+}
+
+type GmailPart = { mimeType?: string; body?: { data?: string }; parts?: GmailPart[]; headers?: { name: string; value: string }[] };
+const decodeBody = (s: string) => {
+  const raw = s.replace(/-/g, '+').replace(/_/g, '/');
+  return new TextDecoder().decode(Uint8Array.from(atob(raw.padEnd(Math.ceil(raw.length / 4) * 4, '=')), c => c.charCodeAt(0)));
+};
+function partText(part: GmailPart): string {
+  if (part.mimeType === 'text/plain' && part.body?.data) return decodeBody(part.body.data);
+  const plain = (part.parts ?? []).map(partText).filter(Boolean);
+  if (plain.length) return plain.join('\n');
+  if (part.mimeType === 'text/html' && part.body?.data) return decodeBody(part.body.data).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+  return '';
+}
+
+/** Read only the enrolled provider thread; never perform a mailbox-wide contact match. */
+export async function readMailboxThread(mb: MailboxRow, ref: string): Promise<ThreadMessage[]> {
+  const prev = threadReference(ref);
+  if (!prev) throw new Error('This enrollment has no readable provider thread');
+  const s = await secretOf(mb);
+  if (s.kind !== 'oauth') throw new Error('SMTP sends only; Google or Microsoft access is required to read replies');
+  if (mb.provider === 'GOOGLE') {
+    const j = await (await gw(mb, s.key, `/gmail/v1/users/me/threads/${encodeURIComponent(prev.tid)}?format=full`)).json() as { messages?: { id: string; internalDate: string; payload: GmailPart }[] };
+    return (j.messages ?? []).map(m => {
+      const header = (name: string) => m.payload.headers?.find(h => h.name.toLowerCase() === name)?.value ?? '';
+      const from = normalizedEmail(header('from'));
+      return { providerId: m.id, at: new Date(Number(m.internalDate)).toISOString(), from, body: partText(m.payload).slice(0, 100000), subject: header('subject'), inbound: from !== normalizedEmail(mb.email), messageId: header('message-id') || null };
+    });
+  }
+  const f = encodeURIComponent(`conversationId eq '${prev.tid.replace(/'/g, "''")}'`);
+  const j = await (await gw(mb, s.key, `/me/messages?$top=100&$select=id,receivedDateTime,from,body,subject,internetMessageId&$filter=${f}`, { headers: { Prefer: 'outlook.body-content-type="text"' } })).json() as { value?: { id: string; receivedDateTime: string; from?: { emailAddress?: { address?: string } }; body?: { content?: string }; subject?: string; internetMessageId?: string }[] };
+  return (j.value ?? []).map(m => {
+    const from = normalizedEmail(m.from?.emailAddress?.address ?? '');
+    return { providerId: m.id, at: new Date(m.receivedDateTime).toISOString(), from, body: (m.body?.content ?? '').slice(0, 100000), subject: m.subject ?? '', inbound: from !== normalizedEmail(mb.email), messageId: m.internetMessageId ?? null };
+  });
+}
+
+export async function replyToMailboxThread(mb: MailboxRow, inboundId: string, to: { email: string; name: string }, subject: string, html: string, ref: string) {
+  const s = await secretOf(mb);
+  if (s.kind !== 'oauth') throw new Error('This mailbox cannot read or reply to provider threads');
+  if (mb.provider === 'OUTLOOK') {
+    await gw(mb, s.key, `/me/messages/${encodeURIComponent(inboundId)}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { body: { contentType: 'HTML', content: html } } }) });
+    return ref;
+  }
+  return sendFromMailbox(mb, to, subject, html, ref);
 }

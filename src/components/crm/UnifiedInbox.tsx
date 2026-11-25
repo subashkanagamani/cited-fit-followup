@@ -13,7 +13,7 @@ const options = queryOptions({ queryKey: ['unified-inbox'], queryFn: () => listU
 const icons = { linkedin: Linkedin, email: Mail, whatsapp: MessageCircle } as const;
 const filters = [['all', 'All'], ['hot', 'Hot'], ['linkedin', 'LinkedIn'], ['email', 'Email'], ['whatsapp', 'WhatsApp']] as const;
 
-export function UnifiedInbox({ onOpen }: { onOpen: (c: InboxChannel) => void }) {
+export function UnifiedInbox({ onOpen }: { onOpen: (c: InboxChannel, id?: string) => void }) {
   const { data, isLoading, error } = useQuery(options);
   const [filter, setFilter] = useState<(typeof filters)[number][0]>('all');
   const rows = useMemo(() => (data ?? []).filter(r => filter === 'all' || (filter === 'hot' ? r.hot : r.channel === filter)), [data, filter]);
@@ -25,7 +25,7 @@ export function UnifiedInbox({ onOpen }: { onOpen: (c: InboxChannel) => void }) 
         <Icon className="size-4 shrink-0 text-primary" aria-label={r.channel} />
         <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{r.contactId ? <Link to="/contacts/$id" params={{ id: r.contactId }} className="hover:underline">{r.name}</Link> : r.name}{r.hot && <Badge variant="secondary" className="ml-2"><Flame className="mr-1 size-3" />Hot</Badge>}</p><p className="truncate text-xs text-muted-foreground">{r.preview}</p></div>
         <span className="hidden text-xs text-muted-foreground sm:block">{new Date(r.at).toLocaleString()}</span>
-        {r.channel !== 'email' && <Button size="sm" variant="ghost" onClick={() => onOpen(r.channel)}>Open</Button>}
+        <Button size="sm" variant="ghost" onClick={() => onOpen(r.channel, r.channel === 'email' ? r.key.slice(3) : undefined)}>Open</Button>
       </div>; }) : <p className="py-8 text-center text-sm text-muted-foreground">No replies yet</p>}</div>}
     <ListPagination {...pages} />
   </div>;

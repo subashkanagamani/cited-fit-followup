@@ -27,3 +27,4 @@
 - Project files stay in private workspace/project paths and are parsed client-side into reviewable text, so document libraries never enter the server runtime.
 - Estimated-cost reservations and control edits share a workspace lock; missing rates fail closed under configured caps, and mailbox project assignments cannot bypass sequence budgets.
 - Agency invitations verify the recipient email and both inviter roles before granting only the explicitly invited client; association alone never grants client membership.
+- Email inbox sync reads enrolled provider threads only; actual sender-matched replies stop follow-ups, drafts use approved project facts, and manual sends atomically reserve costs/caps and reject stale or uncertain dispatches to avoid duplicate or cross-tenant outreach.

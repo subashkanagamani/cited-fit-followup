@@ -15,6 +15,7 @@ import { outreachAccounts, saveConversation, assistOutreachReply } from "@/lib/o
 import { useRows } from "@/lib/crm-data";
 import { ConversationAvatar, InboxContactDetails } from "./InboxContactDetails";
 import { cn } from "@/lib/utils";
+import { listProjectData } from '@/lib/projects.functions';
 
 type Sentiment = "positive" | "negative" | "neutral" | "unknown";
 const chatName = (chat: Record<string, unknown>) => String(chat["name"] || chat["subject"] || chat["attendee_name"] || "LinkedIn conversation");
@@ -30,6 +31,8 @@ export function LinkedinInbox() {
   const reply = useServerFn(replyLinkedinMessage);
   const saveMeta = useServerFn(saveConversation);
   const assist = useServerFn(assistOutreachReply);
+  const [projectId, setProjectId] = useState('');
+  const projectsQuery = useQuery({ queryKey: ['project-data'], queryFn: () => listProjectData() });
   const accountsQuery = useQuery({ queryKey: ["outreach-accounts"], queryFn: () => list() });
   const accounts = accountsQuery.data ?? [];
   const { data: profiles = [] } = useRows("profiles");
@@ -82,7 +85,7 @@ export function LinkedinInbox() {
   const assistance = async (mode: "reply" | "classify") => {
     setAssisting(true);
     try {
-      const result = await assist({ data: { mode, text: allMessages.map(message => `${message.is_sender ? "Me" : "Lead"}: ${message.text}`).join("\n").slice(-16000) } });
+      const result = await assist({ data: { mode, projectId: projectId || null, text: allMessages.map(message => `${message.is_sender ? "Me" : "Lead"}: ${message.text}`).join("\n").slice(-16000) } });
       setClassification(result.classification); setSentiment(result.sentiment); setSentimentReason(result.sentiment_reason);
       await saveMeta({ data: { ...meta(), classification: result.classification, sentiment: result.sentiment, sentimentReason: result.sentiment_reason } });
       await qc.invalidateQueries({ queryKey: ["li-inbox", accountId] });
@@ -91,6 +94,7 @@ export function LinkedinInbox() {
     } catch (error) { toast.error((error as Error).message); } finally { setAssisting(false); }
   };
   const settings = <>
+    <label className="block space-y-1.5 text-xs text-muted-foreground"><span>Reply knowledge</span><Select value={projectId || 'workspace'} onValueChange={v => setProjectId(v === 'workspace' ? '' : v)}><SelectTrigger className="w-full text-foreground"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="workspace">Workspace offering</SelectItem>{(projectsQuery.data?.projects ?? []).filter(p => !['archived','failed'].includes(p.status)).map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent></Select></label>
     <label className="block space-y-1.5 text-xs text-muted-foreground"><span>Linked contact</span><Select value={contactId || "none"} onValueChange={value => setContactId(value === "none" ? "" : value)}><SelectTrigger className="w-full text-foreground"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Not linked</SelectItem>{contacts.map(contact => <SelectItem key={contact.id} value={contact.id}>{[contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email || "Contact"}</SelectItem>)}</SelectContent></Select></label>
     <label className="block space-y-1.5 text-xs text-muted-foreground"><span>Outcome</span><Select value={classification} onValueChange={setClassification}><SelectTrigger className="w-full text-foreground"><SelectValue /></SelectTrigger><SelectContent>{["unclassified", "interested", "not_interested", "later", "referral", "out_of_office", "booked"].map(value => <SelectItem key={value} value={value}>{value.replaceAll("_", " ")}</SelectItem>)}</SelectContent></Select></label>
     <label className="block space-y-1.5 text-xs text-muted-foreground"><span>Assigned to</span><Select value={assignee || "none"} onValueChange={value => setAssignee(value === "none" ? "" : value)}><SelectTrigger className="w-full text-foreground"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{profiles.map(profile => <SelectItem key={profile.id} value={profile.id}>{profile.full_name || profile.email || "Teammate"}</SelectItem>)}</SelectContent></Select></label>

@@ -893,6 +893,160 @@ export type Database = {
           },
         ]
       }
+      email_reply_messages: {
+        Row: {
+          actor_id: string | null
+          body: string
+          created_at: string
+          direction: string
+          id: string
+          message_at: string
+          operation_key: string | null
+          provider_id: string | null
+          provider_ref: string | null
+          sender_email: string
+          status: string
+          thread_id: string
+          workspace_id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          body: string
+          created_at?: string
+          direction: string
+          id?: string
+          message_at: string
+          operation_key?: string | null
+          provider_id?: string | null
+          provider_ref?: string | null
+          sender_email: string
+          status: string
+          thread_id: string
+          workspace_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string
+          created_at?: string
+          direction?: string
+          id?: string
+          message_at?: string
+          operation_key?: string | null
+          provider_id?: string | null
+          provider_ref?: string | null
+          sender_email?: string
+          status?: string
+          thread_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_reply_messages_thread_id_workspace_id_fkey"
+            columns: ["thread_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "email_reply_threads"
+            referencedColumns: ["id", "workspace_id"]
+          },
+        ]
+      }
+      email_reply_threads: {
+        Row: {
+          assignee_id: string | null
+          classification: string
+          contact_id: string
+          created_at: string
+          draft: string
+          draft_inbound_at: string | null
+          enrollment_id: string
+          id: string
+          last_inbound_at: string
+          mailbox_id: string
+          next_step: string
+          preview: string
+          provider_thread_id: string
+          return_at: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          stage: string
+          subject: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          assignee_id?: string | null
+          classification?: string
+          contact_id: string
+          created_at?: string
+          draft?: string
+          draft_inbound_at?: string | null
+          enrollment_id: string
+          id?: string
+          last_inbound_at: string
+          mailbox_id: string
+          next_step?: string
+          preview?: string
+          provider_thread_id: string
+          return_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          stage?: string
+          subject?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          assignee_id?: string | null
+          classification?: string
+          contact_id?: string
+          created_at?: string
+          draft?: string
+          draft_inbound_at?: string | null
+          enrollment_id?: string
+          id?: string
+          last_inbound_at?: string
+          mailbox_id?: string
+          next_step?: string
+          preview?: string
+          provider_thread_id?: string
+          return_at?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          stage?: string
+          subject?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_reply_threads_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_reply_threads_enrollment_id_fkey"
+            columns: ["enrollment_id"]
+            isOneToOne: false
+            referencedRelation: "email_sequence_enrollments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_reply_threads_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: false
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "email_reply_threads_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_sequence_enrollments: {
         Row: {
           contact_id: string
@@ -3680,6 +3834,16 @@ export type Database = {
         Returns: undefined
       }
       remove_workspace_member: { Args: { _user: string }; Returns: undefined }
+      reserve_email_inbox_reply: {
+        Args: {
+          _actor: string
+          _body: string
+          _key: string
+          _revision: string
+          _thread: string
+        }
+        Returns: string
+      }
       reserve_mailbox_send: {
         Args: { _mailbox: string; _workspace: string }
         Returns: boolean
