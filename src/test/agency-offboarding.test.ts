@@ -47,7 +47,7 @@ database('agency staff offboarding', () => {
     const left = await db.from('saas_workspace_members').select('workspace_id').eq('user_id', memberId); check(left);
     expect(left.data).toEqual([]);
     const newOwner = await db.from('saas_workspace_members').select('role').eq('workspace_id', clientA).eq('user_id', adminId).single(); check(newOwner);
-    expect(newOwner.data.role).toBe('owner');
+    expect(newOwner.data?.role).toBe('owner');
     const agencyRow = await db.from('agency_members').select('user_id').eq('agency_id', agency).eq('user_id', memberId); check(agencyRow);
     expect(agencyRow.data).toEqual([]);
   });
