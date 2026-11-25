@@ -3592,9 +3592,22 @@ export type Database = {
         Args: { _campaign: string; _sender?: string }
         Returns: number
       }
+      list_agency_staff: {
+        Args: { _agency: string }
+        Returns: {
+          client_count: number
+          email: string
+          role: string
+          user_id: string
+        }[]
+      }
       merge_outreach_contacts: {
         Args: { _keep: string; _remove: string }
         Returns: undefined
+      }
+      offboard_agency_member: {
+        Args: { _agency: string; _transfer_to: string; _user: string }
+        Returns: number
       }
       outreach_contact_allowed: { Args: { _contact: string }; Returns: boolean }
       outreach_enroll: {

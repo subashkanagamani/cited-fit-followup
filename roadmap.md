@@ -3,7 +3,8 @@
 - [x] Preserve public SaaS signup and billing; add agency tools without internal-only conversion.
 - [x] Keep uploaded leads only; omit provider prospect discovery, lookalikes and search refill from this rollout.
 - [x] Release 1 foundations: isolated agency/client creation and explicit verified staff invitations; projects with profiles, facts, editable documents/private TXT/Word/PDF files; campaign/mailbox links; project-grounded uploaded-lead drafts; agency DNC at import/dispatch; estimated cost ledger and atomic workspace/project/campaign caps; client pause/archive/restore without overriding platform suspension.
-- [ ] Release 1 remaining: staff offboarding/ownership transfer and provider-invoice reconciliation; extend monetary reservations to every manual reply and auxiliary provider operation. Current costs are configured estimates, not provider invoices.
+- [x] Staff offboarding with client ownership transfer, invite revocation and audit (4 DB tests).
+- [ ] Release 1 remaining: provider-invoice reconciliation; extend monetary reservations to every manual reply and auxiliary provider operation. Current costs are configured estimates, not provider invoices.
 - [ ] Release 2: campaign ICP/review, staged import, provider verification, copy variants, local scheduling and mailbox infrastructure.
 - [ ] Release 3: unified email/LinkedIn inbox, grounded replies, absence/referral handling and hot-lead pipeline.
 - [ ] Release 4: agency reporting, notifications, CRM/webhooks/calendar, autopilot, client portal and internal API.

@@ -246,6 +246,13 @@
       "when": 1795545680547,
       "tag": "0034_reject_revoked_agency_inviters",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795576245397,
+      "tag": "0035_agency_staff_offboarding",
+      "breakpoints": true
     }
   ]
 }

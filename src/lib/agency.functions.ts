@@ -51,3 +51,14 @@ export const deleteAgencyExclusion = createServerFn({ method: 'POST' }).middlewa
   if (error) throw error;
   return { ok: true };
 });
+export const listAgencyStaff = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ agencyId: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const { data: rows, error } = await context.supabase.rpc('list_agency_staff', { _agency: data.agencyId });
+  if (error) throw new Error(error.message);
+  return rows ?? [];
+});
+
+export const offboardAgencyMember = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ agencyId: z.string().uuid(), userId: z.string().uuid(), transferTo: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const { data: moved, error } = await context.supabase.rpc('offboard_agency_member', { _agency: data.agencyId, _user: data.userId, _transfer_to: data.transferTo });
+  if (error) throw new Error(error.message);
+  return { ownershipTransferred: moved ?? 0 };
+});
