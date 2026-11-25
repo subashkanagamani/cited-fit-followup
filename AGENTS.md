@@ -36,3 +36,4 @@
 - Shared pipeline updates use revisioned workspace-validated RPCs and append-only attributed history; inbox review records only shared stages and next steps, not private conversation text.
 - Agency integration preparation accepts only nonsensitive mappings and remains database-enforced inactive; setup previews are not provider authorization, deployed connectors or issued API credentials.
 - Auxiliary channel steps reserve estimated costs at their operation-owning call sites; manual WhatsApp replies and own-address mailbox tests use atomic, service-only request-key reservations to prevent replay and bypassed caps.
+- Research-first uploaded outreach uses caller-owned durable phased jobs, service-only exclusive leases, cited public sources and qualified reviewed copy; interrupted calls require review, and campaign handoff rechecks persisted recipient/copy approval to prevent leaks or unreviewed sending.

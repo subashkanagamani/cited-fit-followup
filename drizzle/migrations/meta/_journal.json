@@ -344,6 +344,34 @@
       "when": 1795589946583,
       "tag": "0048_manual_reply_uncertain_delivery_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795590812314,
+      "tag": "0049_research_first_uploaded_lead_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795591016144,
+      "tag": "0050_research_source_context_and_upload_mapping",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1795591131925,
+      "tag": "0051_research_optional_project_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1795591571556,
+      "tag": "0052_research_worker_claim_alias_fix",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,10 @@ export const importContactSchema = z.object({
   state: z.string().max(1000).optional(), country: z.string().max(1000).optional(),
   time_zone: z.string().max(100).optional(), tags: z.array(z.string().max(100)).max(100).default([]),
   outreach_context: z.string().max(1000).optional(),
+  company_website: z.string().max(1000).optional(),
+  company_size: z.string().max(1000).optional(),
+  company_services: z.string().max(1000).optional(),
+  resource_urls: z.string().max(1000).optional(),
 });
 export const startImportSchema = z.object({ source: z.string().trim().min(1).max(200), total: z.number().int().min(1).max(IMPORT_MAX_ROWS), listId: z.string().uuid().nullable().default(null), listName: z.string().trim().max(120).default('') });
 export const stageImportSchema = z.object({ id: z.string().uuid(), offset: z.number().int().min(0).max(IMPORT_MAX_ROWS - 1), rows: z.array(importContactSchema).min(1).max(IMPORT_BATCH_ROWS) });

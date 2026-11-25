@@ -70,6 +70,21 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
     if (error) throw error;
     if (contacts?.length !== ids.length) throw new Error('Some leads are unavailable in this workspace');
     if (contacts.some(c => c.do_not_contact || c.exclusion_reason || (data.brief.channel === 'email' ? !c.email || !c.email_opt_in : !c.linkedin_url))) throw new Error('Some selected leads are suppressed or missing a usable address');
+    // Research-derived copy must still match persisted approval, recipient and brief.
+    for (const draft of data.drafts.filter(d => d.researchItemId)) {
+      const { data: item, error: itemError } = await context.supabase.from('lead_research_items').select('*').eq('id', draft.researchItemId ?? '').eq('workspace_id', workspace).single();
+      if (itemError || !item || item.contact_id !== draft.contactId || !item.approved || item.state !== 'review') throw new Error('Research approval is missing or belongs to another lead');
+      const { qualificationSchema, researchSourceSchema, researchCopySchema, researchCanPitch } = await import('./lead-research');
+      const q = qualificationSchema.parse(item.qualification), sources = z.array(researchSourceSchema).parse(item.sources);
+      if (!researchCanPitch(q, sources)) throw new Error('Research is stale or no longer qualified');
+      const copy = researchCopySchema.parse(item.copy);
+      const variant = draft.researchVariant ?? 'primary';
+      if (variant !== item.selected_variant || JSON.stringify(draft.messages) !== JSON.stringify(copy[data.brief.channel][variant])) throw new Error('Copy changed after research approval; review and approve it again');
+      const job = await context.supabase.from('lead_research_jobs').select('brief,project_id').eq('id', item.job_id).single();
+      if (job.error) throw job.error;
+      const reviewedBrief = outreachBriefSchema.parse(job.data.brief);
+      if (job.data.project_id !== (data.projectId ?? null) || JSON.stringify({ ...reviewedBrief, channel: data.brief.channel }) !== JSON.stringify(data.brief)) throw new Error('Campaign brief changed after research approval');
+    }
     const emailSteps = personalizedEmailSteps(data.drafts, data.brief.delayDays);
     if (emailSteps.length !== data.brief.followups + 1) throw new Error('Draft steps do not match the chosen sequence');
     if (data.brief.channel === 'email') {

@@ -36,6 +36,8 @@ export const outreachDraftSchema = z.object({
   missingDetails: z.array(z.string().max(500)).max(20),
   messages: z.array(z.object({ subject: z.string().max(200), body: z.string().trim().min(1).max(4000) })).min(1).max(4),
   approved: z.boolean(),
+  researchItemId: z.string().uuid().optional(),
+  researchVariant: z.enum(['primary', 'alternative']).optional(),
 });
 export type OutreachDraft = z.infer<typeof outreachDraftSchema>;
 export type PersonalizedContent = Record<string, { subject: string; body: string }>;

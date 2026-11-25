@@ -453,6 +453,8 @@ export type Database = {
           defaults: Json
           id: string
           name: string
+          offering_learned_at: string | null
+          offering_sources: Json
           personas: Json
           profile: Json
           reply_cc: string[]
@@ -469,6 +471,8 @@ export type Database = {
           defaults?: Json
           id?: string
           name: string
+          offering_learned_at?: string | null
+          offering_sources?: Json
           personas?: Json
           profile?: Json
           reply_cc?: string[]
@@ -485,6 +489,8 @@ export type Database = {
           defaults?: Json
           id?: string
           name?: string
+          offering_learned_at?: string | null
+          offering_sources?: Json
           personas?: Json
           profile?: Json
           reply_cc?: string[]
@@ -1759,6 +1765,162 @@ export type Database = {
           key?: string
           label?: string
           workspace_id?: string
+        }
+        Relationships: []
+      }
+      lead_research_items: {
+        Row: {
+          approved: boolean
+          approved_at: string | null
+          approved_by: string | null
+          attempts: number
+          contact_id: string
+          copy: Json | null
+          created_at: string
+          cursor: number
+          feedback: string
+          id: string
+          in_flight: boolean
+          job_id: string
+          next_attempt_at: string
+          pending_urls: Json
+          qualification: Json | null
+          reason: string
+          revision: number
+          selected_variant: string
+          sources: Json
+          state: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          approved?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          contact_id: string
+          copy?: Json | null
+          created_at?: string
+          cursor?: number
+          feedback?: string
+          id?: string
+          in_flight?: boolean
+          job_id: string
+          next_attempt_at?: string
+          pending_urls?: Json
+          qualification?: Json | null
+          reason?: string
+          revision?: number
+          selected_variant?: string
+          sources?: Json
+          state?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          approved?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          attempts?: number
+          contact_id?: string
+          copy?: Json | null
+          created_at?: string
+          cursor?: number
+          feedback?: string
+          id?: string
+          in_flight?: boolean
+          job_id?: string
+          next_attempt_at?: string
+          pending_urls?: Json
+          qualification?: Json | null
+          reason?: string
+          revision?: number
+          selected_variant?: string
+          sources?: Json
+          state?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_research_items_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_research_items_workspace_id_job_id_fkey"
+            columns: ["workspace_id", "job_id"]
+            isOneToOne: false
+            referencedRelation: "lead_research_jobs"
+            referencedColumns: ["workspace_id", "id"]
+          },
+        ]
+      }
+      lead_research_jobs: {
+        Row: {
+          brief: Json
+          created_at: string
+          id: string
+          lease_token: string | null
+          lease_until: string | null
+          name: string
+          pause_reason: string
+          project_id: string | null
+          request_key: string
+          state: string
+          updated_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          brief: Json
+          created_at?: string
+          id?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          name: string
+          pause_reason?: string
+          project_id?: string | null
+          request_key: string
+          state?: string
+          updated_at?: string
+          user_id: string
+          workspace_id: string
+        }
+        Update: {
+          brief?: Json
+          created_at?: string
+          id?: string
+          lease_token?: string | null
+          lease_until?: string | null
+          name?: string
+          pause_reason?: string
+          project_id?: string | null
+          request_key?: string
+          state?: string
+          updated_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      lead_research_worker_lock: {
+        Row: {
+          expires_at: string | null
+          key: string
+          token: string | null
+        }
+        Insert: {
+          expires_at?: string | null
+          key: string
+          token?: string | null
+        }
+        Update: {
+          expires_at?: string | null
+          key?: string
+          token?: string | null
         }
         Relationships: []
       }
@@ -3078,7 +3240,9 @@ export type Database = {
           id: string
           ideal_customer: string
           offer: string
+          offering_learned_at: string | null
           offering_profile: Json
+          offering_sources: Json
           onboarding_completed: boolean
           report_email: string
           retention_days: number
@@ -3097,7 +3261,9 @@ export type Database = {
           id?: string
           ideal_customer?: string
           offer?: string
+          offering_learned_at?: string | null
           offering_profile?: Json
+          offering_sources?: Json
           onboarding_completed?: boolean
           report_email?: string
           retention_days?: number
@@ -3116,7 +3282,9 @@ export type Database = {
           id?: string
           ideal_customer?: string
           offer?: string
+          offering_learned_at?: string | null
           offering_profile?: Json
+          offering_sources?: Json
           onboarding_completed?: boolean
           report_email?: string
           retention_days?: number
@@ -4321,11 +4489,16 @@ export type Database = {
         Args: { _account: string }
         Returns: boolean
       }
+      claim_lead_research_work: { Args: { _job?: string }; Returns: Json }
       claim_workspace_report: { Args: { _id: string }; Returns: boolean }
       commit_lead_import: { Args: { _job: string }; Returns: Json }
       company_website_domain: { Args: { _website: string }; Returns: string }
       configure_mailbox_setup: {
         Args: { _cold: boolean; _mailbox: string }
+        Returns: undefined
+      }
+      control_lead_research: {
+        Args: { _action: string; _job: string }
         Returns: undefined
       }
       create_agency: { Args: { _name: string }; Returns: string }
@@ -4402,6 +4575,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      finish_lead_research_work: {
+        Args: { _job: string; _token: string }
+        Returns: undefined
       }
       get_agency_invite: {
         Args: { _token: string }
@@ -4547,6 +4724,17 @@ export type Database = {
         Args: { _exclude: boolean; _job: string; _rows: number[] }
         Returns: undefined
       }
+      review_lead_research: {
+        Args: {
+          _approved: boolean
+          _copy: Json
+          _feedback: string
+          _item: string
+          _revision: number
+          _variant: string
+        }
+        Returns: number
+      }
       revoke_agency_invite: { Args: { _id: string }; Returns: undefined }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
@@ -4614,6 +4802,16 @@ export type Database = {
           _list_name?: string
           _source: string
           _total: number
+        }
+        Returns: string
+      }
+      start_lead_research: {
+        Args: {
+          _brief: Json
+          _contacts: string[]
+          _key?: string
+          _name: string
+          _project?: string
         }
         Returns: string
       }

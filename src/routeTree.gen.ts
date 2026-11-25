@@ -60,6 +60,7 @@ import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/
 import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/email/events'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
+import { Route as ApiPublicJobsLeadResearchRouteImport } from './routes/api/public/jobs/lead-research'
 import { Route as ApiPublicJobsWorkspaceReportsRouteImport } from './routes/api/public/jobs/workspace-reports'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
 import { Route as ApiPublicTrackWorkspaceRouteImport } from './routes/api/public/track/$workspace'
@@ -339,6 +340,12 @@ const ApiPublicHooksLinkedinRunnerRoute =
     path: '/api/public/hooks/linkedin-runner',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsLeadResearchRoute =
+  ApiPublicJobsLeadResearchRouteImport.update({
+    id: '/api/public/jobs/lead-research',
+    path: '/api/public/jobs/lead-research',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicJobsWorkspaceReportsRoute =
   ApiPublicJobsWorkspaceReportsRouteImport.update({
     id: '/api/public/jobs/workspace-reports',
@@ -424,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
+  '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
@@ -482,6 +490,7 @@ export interface FileRoutesByTo {
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
+  '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
@@ -542,6 +551,7 @@ export interface FileRoutesById {
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
+  '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
   '/api/public/track/$workspace': typeof ApiPublicTrackWorkspaceRoute
@@ -602,6 +612,7 @@ export interface FileRouteTypes {
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
+    | '/api/public/jobs/lead-research'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
     | '/api/public/track/$workspace'
@@ -660,6 +671,7 @@ export interface FileRouteTypes {
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
+    | '/api/public/jobs/lead-research'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
     | '/api/public/track/$workspace'
@@ -719,6 +731,7 @@ export interface FileRouteTypes {
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
+    | '/api/public/jobs/lead-research'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
     | '/api/public/track/$workspace'
@@ -741,6 +754,7 @@ export interface RootRouteChildren {
   ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
+  ApiPublicJobsLeadResearchRoute: typeof ApiPublicJobsLeadResearchRoute
   ApiPublicJobsWorkspaceReportsRoute: typeof ApiPublicJobsWorkspaceReportsRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
   ApiPublicTrackWorkspaceRoute: typeof ApiPublicTrackWorkspaceRoute
@@ -1108,6 +1122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLinkedinRunnerRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/lead-research': {
+      id: '/api/public/jobs/lead-research'
+      path: '/api/public/jobs/lead-research'
+      fullPath: '/api/public/jobs/lead-research'
+      preLoaderRoute: typeof ApiPublicJobsLeadResearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/workspace-reports': {
       id: '/api/public/jobs/workspace-reports'
       path: '/api/public/jobs/workspace-reports'
@@ -1253,6 +1274,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,
+  ApiPublicJobsLeadResearchRoute: ApiPublicJobsLeadResearchRoute,
   ApiPublicJobsWorkspaceReportsRoute: ApiPublicJobsWorkspaceReportsRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,
   ApiPublicTrackWorkspaceRoute: ApiPublicTrackWorkspaceRoute,
