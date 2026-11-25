@@ -2749,6 +2749,50 @@ export type Database = {
           },
         ]
       }
+      provider_invoices: {
+        Row: {
+          amount_micros: number
+          category: string
+          created_at: string
+          created_by: string
+          id: string
+          notes: string
+          period_month: string
+          reference: string
+          workspace_id: string
+        }
+        Insert: {
+          amount_micros: number
+          category: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          notes?: string
+          period_month: string
+          reference?: string
+          workspace_id?: string
+        }
+        Update: {
+          amount_micros?: number
+          category?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          notes?: string
+          period_month?: string
+          reference?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_invoices_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       saas_billing_documents: {
         Row: {
           amount_minor: number
