@@ -372,6 +372,13 @@
       "when": 1795591571556,
       "tag": "0052_research_worker_claim_alias_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795600938760,
+      "tag": "0053_outreach_settings_manager_writes",
+      "breakpoints": true
     }
   ]
 }

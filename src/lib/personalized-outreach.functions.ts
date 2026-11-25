@@ -12,6 +12,8 @@ export const saveOfferingProfile = createServerFn({ method: 'POST' })
     const { data: workspace, error: wsError } = await context.supabase.rpc('current_workspace_id');
     if (wsError) throw wsError;
     if (!workspace) throw new Error('Select a workspace');
+    const role = await context.supabase.rpc('workspace_role', { _workspace: workspace });
+    if (role.error || !['owner', 'admin'].includes(role.data ?? '')) throw new Error('Only a workspace owner or admin can change the offering');
     const { error } = await context.supabase.from('outreach_settings').upsert({ workspace_id: workspace, offering_profile: data as unknown as Json }, { onConflict: 'workspace_id' });
     if (error) throw error;
     return { saved: true };
