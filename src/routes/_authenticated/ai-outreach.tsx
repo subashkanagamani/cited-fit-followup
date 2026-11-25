@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useSuspenseQuery, useQueryClient, queryOptions } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Download, FileText, Globe, Linkedin, Loader2, Mail, Pause, Save, Search, ShieldCheck, Sparkles, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -79,7 +79,10 @@ function AiOutreach() {
   const [offeringSaved, setOfferingSaved] = useState(true);
   const [learning, setLearning] = useState(false);
   const [researchJobId, setResearchJobId] = useState('');
-  const [autoResearch, setAutoResearch] = useState(true);
+  const [autoResearch, setAutoResearchState] = useState(true);
+  const [pendingAuto, setPendingAuto] = useState<string[]>([]);
+  useEffect(() => { if (localStorage.getItem('revologic:auto-research') === 'off') setAutoResearchState(false); }, []);
+  const setAutoResearch = (v: boolean) => { setAutoResearchState(v); localStorage.setItem('revologic:auto-research', v ? 'on' : 'off'); };
   const [offeringSources, setOfferingSources] = useState<ResearchSource[]>(() => {
     const parsed = z.array(researchSourceSchema).safeParse(data.settings?.offering_sources); return parsed.success ? parsed.data : [];
   });
@@ -148,11 +151,15 @@ function AiOutreach() {
     const parsed = outreachBriefSchema.safeParse(brief);
     if (!parsed.success) { setTab('brief'); toast.error('Add your offer, goal, tone and language'); return; }
     if (!ids.length) { toast.error('Select at least one eligible lead'); return; }
-    if (!offeringSaved || !offeringSources.length) { setTab('brief'); toast.error('Learn from your website, review the sources and save your offering first'); return; }
+    if (!offeringSaved || !offeringSources.length) { setPendingAuto(ids); setTab('brief'); toast.error('Learn from your website, review the sources and save your offering first'); return; }
     setBusy(true); setTab('research');
     try {
-      const job = await startResearch({ data: { name: name.trim() || `Lead research ${new Date().toLocaleDateString()}`, brief: parsed.data, contactIds: ids.slice(0,2000), requestKey: crypto.randomUUID(), ...(projectId ? { projectId } : {}) } });
+      const batches: string[][] = []; for (let i = 0; i < ids.length; i += 2000) batches.push(ids.slice(i, i + 2000));
+      const base = name.trim() || `Lead research ${new Date().toLocaleDateString()}`;
+      let job = { id: '' };
+      for (const [i, batch] of batches.entries()) job = await startResearch({ data: { name: batches.length > 1 ? `${base} (${i + 1}/${batches.length})` : base, brief: parsed.data, contactIds: batch, requestKey: crypto.randomUUID(), ...(projectId ? { projectId } : {}) } });
       setResearchJobId(job.id); await qc.invalidateQueries({ queryKey: ['lead-research-jobs'] });
+      if (batches.length > 1) toast.message(`${ids.length} leads split into ${batches.length} research batches; all continue hourly`);
       toast.success('Research queued; results are saved and nothing will be sent');
       await continueResearch(job.id);
       await qc.invalidateQueries({ queryKey: ['lead-research-items'] });
@@ -161,7 +168,8 @@ function AiOutreach() {
     finally { setBusy(false); }
   };
   const run = () => research(selectedLeads.map(c => c.id));
-  const imported = (ids: string[]) => { setSelected(ids.slice(0,2000)); setListId('all'); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); if (autoResearch) void research(ids); else setTab('brief'); };
+  const imported = (ids: string[]) => { setSelected(ids); setListId('all'); qc.invalidateQueries({ queryKey: dataOptions.queryKey }); if (autoResearch) void research(ids); else setTab('brief'); };
+  useEffect(() => { if (autoResearch && pendingAuto.length && offeringSaved && offeringSources.length && !busy) { const ids = pendingAuto; setPendingAuto([]); toast.message('Service profile saved — starting research for your uploaded leads'); void research(ids); } }, [autoResearch, pendingAuto, offeringSaved, offeringSources.length, busy]);
   const editMessage = (patch: Partial<{ subject: string; body: string }>) => {
     if (!active) return;
     setDrafts(ds => ds.map(d => d.contactId === active.contactId ? { ...d, approved: false, messages: d.messages.map((m, i) => i === step ? { ...m, ...patch } : m) } : d)); setCampaign(null);
