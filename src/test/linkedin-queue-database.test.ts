@@ -20,7 +20,7 @@ databaseTest('keeps messages and every campaign selectable under a large view ba
     check(await db.from('contacts').insert({ id: contact, workspace_id: ws, first_name: 'Queue verification' }));
     check(await db.from('linkedin_campaigns').insert(campaigns.map((id, i) => ({ id, workspace_id: ws, name: `Queue verification ${i}`, status: 'sent', timezone: 'UTC', start_hour: 0, end_hour: 24, work_days: [0,1,2,3,4,5,6] }))));
     check(await db.from('linkedin_enrollments').insert(campaigns.map(campaign_id => ({ workspace_id: ws, campaign_id, contact_id: contact, sender_account_id: account, connected_at: '2026-01-01' }))));
-    for (let i = 0; i < 1100; i += 500) check(await db.from('linkedin_tasks').insert(Array.from({ length: Math.min(500,1100-i) }, () => ({ workspace_id: ws, owner_id: owner, campaign_id: campaigns[0], contact_id: contact, sender_account_id: account, step_order: 1, action: 'view_profile', automated: true, due_at: '2020-01-01' }))));
+    for (let i = 0; i < 1100; i += 100) check(await db.from('linkedin_tasks').insert(Array.from({ length: Math.min(100,1100-i) }, () => ({ workspace_id: ws, owner_id: owner, campaign_id: campaigns[0], contact_id: contact, sender_account_id: account, step_order: 1, action: 'view_profile', automated: true, due_at: '2020-01-01' }))));
     check(await db.from('linkedin_tasks').insert(campaigns.slice(1).map((campaign_id, i) => ({ workspace_id: ws, owner_id: owner, campaign_id, contact_id: contact, sender_account_id: account, step_order: 1, action: i === 0 ? 'send_message' : 'send_invitation', automated: true, due_at: '2020-01-01' }))));
     const ready = await db.rpc('fair_linkedin_candidates', {}); check(ready);
     const ours = (ready.data ?? []).filter(t => t.workspace_id === ws);

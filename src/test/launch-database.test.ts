@@ -25,7 +25,9 @@ databaseTest('enforces unsubscribe isolation, mailbox caps and queue fairness', 
     expect((await db.from('campaign_recipients').select('status').eq('campaign_id', queuedCampaign).single()).data?.status).toBe('skipped');
     check(await db.rpc('unsubscribe_marketing_recipient', { _hash: hash }));
     expect((await db.from('email_delivery_events').select('id', { count: 'exact', head: true }).eq('recipient_id', recipient)).count).toBe(1);
-    check(await db.from('mailboxes').insert({ id: mailbox, workspace_id: ws, user_id: crypto.randomUUID(), unipile_account_id: crypto.randomUUID(), email: 'launch-test@example.invalid', daily_limit: 1 }));
+    check(await db.from('mailboxes').insert({ id: mailbox, workspace_id: ws, user_id: crypto.randomUUID(), unipile_account_id: crypto.randomUUID(), email: 'launch-test@example.invalid', status: 'ok', daily_limit: 1 }));
+    // New mailboxes default to cold-outreach safeguards; this fixture checks the per-mailbox cap only.
+    check(await db.from('mailbox_setup').update({ cold_outreach: false }).eq('mailbox_id', mailbox));
     const reservations = await Promise.all([db.rpc('reserve_mailbox_send', { _mailbox: mailbox, _workspace: ws }), db.rpc('reserve_mailbox_send', { _mailbox: mailbox, _workspace: ws })]);
     reservations.forEach(check); expect(reservations.filter(r => r.data).length).toBe(1);
     check(await db.from('mailboxes').update({ next_send_at: '2020-01-01' }).eq('id', mailbox));
