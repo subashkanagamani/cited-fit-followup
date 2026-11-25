@@ -1,3 +1,4 @@
+import { PUBLIC_APP_URL } from "./public-url";
 // Unipile LinkedIn automation (server only).
 import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
 import { branchTarget, conditionMatches, DAY_MS, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "./linkedin-rules";
@@ -38,12 +39,13 @@ async function ensurePlatformUnipile() {
   const db = await admin();
   const { data: row } = await db.from("integrations").select("config").eq("provider", "unipile").eq("workspace_id", PLATFORM_WORKSPACE_ID).maybeSingle();
   const cfg = (row?.config ?? {}) as Record<string, unknown>;
-  if (row && cfg["dsn"] === dsn && cfg["platform"] === true) return;
+  const webhookUrl = `${PUBLIC_APP_URL}/api/public/unipile/events`;
+  if (row && cfg["dsn"] === dsn && cfg["platform"] === true && cfg["webhook_url"] === webhookUrl) return;
   const { seal, randomToken } = await import("./secure-box.server");
   const token = randomToken(24);
-  const ids = await registerWebhooks(dsn, apiKey, "https://outreach.consultwithprofessionals.com/api/public/unipile/events", token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
+  const ids = await registerWebhooks(dsn, apiKey, webhookUrl, token, (cfg["webhook_ids"] as string[] | undefined) ?? []);
   const { error } = await db.from("integrations").upsert({
-    provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true } as never,
+    provider: "unipile", workspace_id: PLATFORM_WORKSPACE_ID, config: { dsn, webhook_ids: ids, platform: true, webhook_url: webhookUrl } as never,
     secret_ciphertext: await seal({ api_key: apiKey, webhook_token: token }), updated_at: new Date().toISOString(),
   }, { onConflict: "provider,workspace_id" });
   if (error) { console.error("Platform LinkedIn setup failed", error); throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly."); }

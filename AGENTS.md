@@ -37,3 +37,5 @@
 - Agency integration preparation accepts only nonsensitive mappings and remains database-enforced inactive; setup previews are not provider authorization, deployed connectors or issued API credentials.
 - Auxiliary channel steps reserve estimated costs at their operation-owning call sites; manual WhatsApp replies and own-address mailbox tests use atomic, service-only request-key reservations to prevent replay and bypassed caps.
 - Research-first uploaded outreach uses caller-owned durable phased jobs, service-only exclusive leases, cited public sources and qualified reviewed copy; interrupted calls require review, and campaign handoff rechecks persisted recipient/copy approval to prevent leaks or unreviewed sending.
+
+- Rule: anything outside services or recipients use (LinkedIn update hooks, unsubscribe links, tracking snippet) points at `src/lib/public-url.ts`; a remix only needs that one value changed.
