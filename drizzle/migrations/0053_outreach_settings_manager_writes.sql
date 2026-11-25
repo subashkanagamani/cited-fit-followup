@@ -1,3 +1,0 @@
-GRANT SELECT, INSERT, UPDATE ON public.outreach_settings TO authenticated;
-CREATE POLICY settings_manager_insert ON public.outreach_settings FOR INSERT TO authenticated WITH CHECK (public.workspace_role(workspace_id) IN ('owner','admin'));
-CREATE POLICY settings_manager_update ON public.outreach_settings FOR UPDATE TO authenticated USING (public.workspace_role(workspace_id) IN ('owner','admin')) WITH CHECK (public.workspace_role(workspace_id) IN ('owner','admin'));

@@ -1,11 +1,11 @@
 {
-  "version": 1,
   "asset_id": "3ac3d4d1-cfa6-494c-b273-48b8697dcf52",
-  "project_id": "97d6e6da-85cd-41bd-bfa8-ece43c93df82",
-  "url": "/__l5e/assets-v1/3ac3d4d1-cfa6-494c-b273-48b8697dcf52/revologic-logo.svg",
-  "r2_key": "a/v1/97d6e6da-85cd-41bd-bfa8-ece43c93df82/3ac3d4d1-cfa6-494c-b273-48b8697dcf52/revologic-logo.svg",
-  "original_filename": "revologic-logo.svg",
-  "size": 9732,
   "content_type": "image/svg+xml",
-  "created_at": "2026-10-14T09:00:19Z"
+  "created_at": "2026-10-14T09:00:19Z",
+  "original_filename": "revologic-logo.svg",
+  "project_id": "4ace82f7-6779-4b8c-9f97-6df350c72e39",
+  "r2_key": "a/v1/4ace82f7-6779-4b8c-9f97-6df350c72e39/3ac3d4d1-cfa6-494c-b273-48b8697dcf52/revologic-logo.svg",
+  "size": 9732,
+  "url": "/__l5e/assets-v1/3ac3d4d1-cfa6-494c-b273-48b8697dcf52/revologic-logo.svg",
+  "version": 1
 }

@@ -1,1 +1,0 @@
-DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.accept_agency_invite(text)'::regprocedure) INTO definition; definition:=replace(definition,'IF NOT public.agency_manager(i.agency_id) AND NOT EXISTS','IF NOT EXISTS'); EXECUTE definition; END $$;

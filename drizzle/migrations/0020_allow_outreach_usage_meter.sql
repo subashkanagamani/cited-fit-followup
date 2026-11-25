@@ -1,2 +1,0 @@
-ALTER TABLE public.saas_usage_events DROP CONSTRAINT saas_usage_events_meter_check;
-ALTER TABLE public.saas_usage_events ADD CONSTRAINT saas_usage_events_meter_check CHECK (meter = ANY (ARRAY['ai_credits','imports','intent_people','outreach_actions']));

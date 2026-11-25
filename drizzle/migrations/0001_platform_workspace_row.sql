@@ -1,1 +1,0 @@
-INSERT INTO public.saas_workspaces (id, name, status) VALUES ('11111111-1111-4111-8111-111111111111', 'Platform', 'active') ON CONFLICT (id) DO NOTHING;
