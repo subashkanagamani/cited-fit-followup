@@ -318,6 +318,59 @@ export type Database = {
           },
         ]
       }
+      campaign_reviews: {
+        Row: {
+          approved_snapshot: string | null
+          brief: Json
+          campaign_id: string
+          channel: string
+          id: string
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision: number
+          state: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          approved_snapshot?: string | null
+          brief?: Json
+          campaign_id: string
+          channel: string
+          id?: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
+          state?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          approved_snapshot?: string | null
+          brief?: Json
+          campaign_id?: string
+          channel?: string
+          id?: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
+          state?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_reviews_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_projects: {
         Row: {
           booking_url: string
@@ -1875,6 +1928,45 @@ export type Database = {
           },
         ]
       }
+      mailbox_setup: {
+        Row: {
+          cold_outreach: boolean
+          domain_daily_limit: number
+          mailbox_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          cold_outreach?: boolean
+          domain_daily_limit?: number
+          mailbox_id: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          cold_outreach?: boolean
+          domain_daily_limit?: number
+          mailbox_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mailbox_setup_mailbox_id_fkey"
+            columns: ["mailbox_id"]
+            isOneToOne: true
+            referencedRelation: "mailboxes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mailbox_setup_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mailboxes: {
         Row: {
           created_at: string
@@ -1993,6 +2085,67 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "saas_workspaces"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_preferences: {
+        Row: {
+          blocked_campaign: boolean
+          daily_digest: boolean
+          hot_lead: boolean
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          blocked_campaign?: boolean
+          daily_digest?: boolean
+          hot_lead?: boolean
+          user_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          blocked_campaign?: boolean
+          daily_digest?: boolean
+          hot_lead?: boolean
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_preferences_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_receipts: {
+        Row: {
+          notification_id: string
+          read_at: string
+          user_id: string
+          workspace_id: string
+        }
+        Insert: {
+          notification_id: string
+          read_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          notification_id?: string
+          read_at?: string
+          user_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_receipts_notification_id_workspace_id_fkey"
+            columns: ["notification_id", "workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace_notifications"
+            referencedColumns: ["id", "workspace_id"]
           },
         ]
       }
@@ -3660,6 +3813,150 @@ export type Database = {
           },
         ]
       }
+      workspace_notifications: {
+        Row: {
+          created_at: string
+          event_key: string
+          id: string
+          kind: string
+          message: string
+          target_user_id: string | null
+          title: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_key: string
+          id?: string
+          kind: string
+          message: string
+          target_user_id?: string | null
+          title: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          event_key?: string
+          id?: string
+          kind?: string
+          message?: string
+          target_user_id?: string | null
+          title?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_notifications_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_report_deliveries: {
+        Row: {
+          attempts: number
+          created_at: string
+          error: string | null
+          id: string
+          period_key: string
+          provider_id: string | null
+          recipient: string
+          settings_revision: number
+          snapshot: Json
+          status: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          period_key: string
+          provider_id?: string | null
+          recipient: string
+          settings_revision: number
+          snapshot: Json
+          status?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          period_key?: string
+          provider_id?: string | null
+          recipient?: string
+          settings_revision?: number
+          snapshot?: Json
+          status?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_report_deliveries_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_report_settings: {
+        Row: {
+          configured_by: string
+          enabled: boolean
+          frequency: string
+          include_digest: boolean
+          local_hour: number
+          recipients: string[]
+          revision: number
+          timezone: string
+          updated_at: string
+          weekday: number
+          workspace_id: string
+        }
+        Insert: {
+          configured_by: string
+          enabled?: boolean
+          frequency?: string
+          include_digest?: boolean
+          local_hour?: number
+          recipients?: string[]
+          revision?: number
+          timezone?: string
+          updated_at?: string
+          weekday?: number
+          workspace_id?: string
+        }
+        Update: {
+          configured_by?: string
+          enabled?: boolean
+          frequency?: string
+          include_digest?: boolean
+          local_hour?: number
+          recipients?: string[]
+          revision?: number
+          timezone?: string
+          updated_at?: string
+          weekday?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_report_settings_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: true
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3674,6 +3971,26 @@ export type Database = {
       }
       agency_manager: { Args: { _agency: string }; Returns: boolean }
       agency_member: { Args: { _agency: string }; Returns: boolean }
+      agency_outreach_report: {
+        Args: { _agency: string; _from: string; _to: string }
+        Returns: {
+          bounced: number
+          client_name: string
+          complained: number
+          email_replied: number
+          email_sent: number
+          estimated_micros: number
+          first_touch: number
+          follow_up: number
+          hot_leads: number
+          invoiced_micros: number
+          linkedin_connected: number
+          linkedin_replied: number
+          linkedin_sent: number
+          marketing_sent: number
+          workspace_id: string
+        }[]
+      }
       attach_agency_workspace: {
         Args: { _agency: string; _workspace: string }
         Returns: undefined
@@ -3682,11 +3999,24 @@ export type Database = {
         Args: { _field: string; _op: string; _record: Json; _value: string }
         Returns: boolean
       }
+      campaign_review_ready: {
+        Args: { _campaign: string; _channel: string; _workspace: string }
+        Returns: boolean
+      }
+      campaign_review_snapshot: {
+        Args: { _campaign: string; _channel: string; _workspace: string }
+        Returns: string
+      }
       can_read_outreach_account: {
         Args: { _account: string }
         Returns: boolean
       }
+      claim_workspace_report: { Args: { _id: string }; Returns: boolean }
       company_website_domain: { Args: { _website: string }; Returns: string }
+      configure_mailbox_setup: {
+        Args: { _cold: boolean; _mailbox: string }
+        Returns: undefined
+      }
       create_agency: { Args: { _name: string }; Returns: string }
       create_agency_client: {
         Args: {
@@ -3715,6 +4045,15 @@ export type Database = {
         Returns: string
       }
       current_workspace_id: { Args: never; Returns: string }
+      decide_campaign_review: {
+        Args: {
+          _approve: boolean
+          _id: string
+          _note: string
+          _revision: number
+        }
+        Returns: undefined
+      }
       ensure_current_workspace: { Args: never; Returns: string }
       fair_linkedin_candidates: {
         Args: { _campaign?: string }
@@ -3828,6 +4167,7 @@ export type Database = {
         Returns: string
       }
       project_file_access: { Args: { _path: string }; Returns: boolean }
+      queue_workspace_reports: { Args: { _at: string }; Returns: number }
       recalculate_outreach_scores: { Args: never; Returns: number }
       refresh_email_engagement: {
         Args: { _campaign: string }
@@ -3859,6 +4199,7 @@ export type Database = {
         }
         Returns: string
       }
+      retry_workspace_report: { Args: { _id: string }; Returns: undefined }
       revoke_agency_invite: { Args: { _id: string }; Returns: undefined }
       revoke_workspace_invite: { Args: { _id: string }; Returns: undefined }
       run_automations: {
@@ -3870,7 +4211,28 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_campaign_review: {
+        Args: {
+          _brief: Json
+          _campaign: string
+          _channel: string
+          _revision: number
+        }
+        Returns: undefined
+      }
       save_company_onboarding: { Args: { _details: Json }; Returns: Json }
+      save_workspace_report_settings: {
+        Args: {
+          _digest: boolean
+          _enabled: boolean
+          _frequency: string
+          _hour: number
+          _recipients: string[]
+          _timezone: string
+          _weekday: number
+        }
+        Returns: undefined
+      }
       set_agency_client_state: {
         Args: { _archived: boolean; _paused: boolean; _workspace: string }
         Returns: undefined

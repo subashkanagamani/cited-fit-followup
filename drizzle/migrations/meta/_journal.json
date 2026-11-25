@@ -274,6 +274,34 @@
       "when": 1795579201078,
       "tag": "0038_email_reply_evidence_and_suppression",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795579671795,
+      "tag": "0039_agency_campaign_reviews_reports_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795579721620,
+      "tag": "0040_new_mailbox_cold_setup_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795580069570,
+      "tag": "0041_mailbox_setup_disconnect_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1795580300160,
+      "tag": "0042_owner_report_delivery_preferences",
+      "breakpoints": true
     }
   ]
 }

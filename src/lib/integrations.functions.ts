@@ -157,6 +157,10 @@ export const sendCampaignBatch = createServerFn({ method: "POST" })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const camp = campRow as any;
     if (error || !campRow) throw new Error("Campaign not found");
+    if (data.channel === 'email') {
+      const { campaignReviewReady } = await import('./campaign-review.server');
+      if (!(await campaignReviewReady('email_campaigns',camp.id,camp.workspace_id))) throw new Error('Campaign is awaiting manager review');
+    }
     const p = await import("./providers.server");
     const db = await admin();
     const integ = await p.loadIntegration(data.channel === "email" ? "resend" : "whatsapp", camp.workspace_id);

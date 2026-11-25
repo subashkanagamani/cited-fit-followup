@@ -13,6 +13,8 @@ database('email inbox tenant and dispatch rules', () => {
     check(await db.from('saas_workspaces').insert([{ id: workspace, name: 'Inbox safety fixture only', status: 'active' }, { id: other, name: 'Inbox foreign fixture only', status: 'active' }]));
     check(await db.from('saas_workspace_members').insert({ workspace_id: workspace, user_id: actor, role: 'owner' }));
     check(await db.from('mailboxes').insert({ id: mailbox, workspace_id: workspace, user_id: actor, provider: 'GOOGLE', email: 'sender@example.invalid', status: 'ok', daily_limit: 25 }));
+    // Inbox replies use an established non-cold mailbox; cold-primary-domain checks are tested separately.
+    check(await db.from('mailbox_setup').update({cold_outreach:false}).eq('mailbox_id',mailbox));
     check(await db.from('contacts').insert({ id: contact, workspace_id: workspace, first_name: 'Buyer', email: 'buyer@example.invalid', email_opt_in: true }));
     check(await db.from('email_sequences').insert({ id: sequence, workspace_id: workspace, owner_id: actor, name: 'Inbox test — never send', status: 'draft' }));
     check(await db.from('email_sequence_enrollments').insert({ id: enrollment, workspace_id: workspace, sequence_id: sequence, mailbox_id: mailbox, contact_id: contact, enrolled_by: actor, status: 'replied', thread_ref: '{"tid":"fixture-thread"}' }));
@@ -97,7 +99,7 @@ database('email inbox tenant and dispatch rules', () => {
     expect(messages.data?.filter(m=>m.status==='reserved')).toEqual([{ status: 'reserved' }]);
   });
   afterAll(async () => {
-    for (const table of ['email_reply_messages', 'email_reply_threads', 'email_sequence_messages', 'email_sequence_enrollments', 'email_sequences', 'mailboxes', 'outreach_cost_events', 'outreach_cost_limits', 'outreach_cost_rates', 'activities', 'contacts', 'outreach_settings', 'saas_workspace_members'] as const) check(await db.from(table).delete().in('workspace_id', [workspace, other]));
+    for (const table of ['notification_receipts','workspace_notifications','email_reply_messages', 'email_reply_threads', 'email_sequence_messages', 'email_sequence_enrollments', 'email_sequences', 'mailboxes', 'outreach_cost_events', 'outreach_cost_limits', 'outreach_cost_rates', 'activities', 'contacts', 'outreach_settings', 'saas_workspace_members'] as const) check(await db.from(table).delete().in('workspace_id', [workspace, other]));
     check(await db.from('saas_workspaces').delete().in('id', [workspace, other]));
   });
 });

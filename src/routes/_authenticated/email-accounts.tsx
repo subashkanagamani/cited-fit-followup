@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Mail, Plus, Server, Settings2, Trash2, Send, Pause, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -13,10 +13,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
+import { MailboxSetup, mailboxSetupOptions } from '@/components/crm/MailboxSetup';
+
+const mailboxOptions = queryOptions({queryKey:['mailboxes'],queryFn:()=>listMailboxes()});
 
 export const Route = createFileRoute("/_authenticated/email-accounts")({
   head: () => ({ meta: [{ title: "Email accounts — RevoLogic" }, { name: "description", content: "Connect Gmail, Outlook or any IMAP/SMTP mailbox to send sales sequences from your own inbox." }, { property: "og:title", content: "Email accounts — RevoLogic" }, { property: "og:description", content: "Connect your own mailboxes for 1:1 sales sequences." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: EmailAccounts,
+  loader:({context})=>Promise.all([context.queryClient.ensureQueryData(mailboxOptions),context.queryClient.ensureQueryData(mailboxSetupOptions)]),
 });
 
 const PROVIDERS = [
@@ -30,11 +34,10 @@ type Mb = Awaited<ReturnType<typeof listMailboxes>>[number];
 
 function EmailAccounts() {
   const qc = useQueryClient();
-  const list = useServerFn(listMailboxes);
   const start = useServerFn(connectMailboxStart);
   const remove = useServerFn(disconnectMailbox);
   const update = useServerFn(updateMailbox);
-  const { data = [], isLoading } = useQuery({ queryKey: ["mailboxes"], queryFn: () => list() });
+  const { data } = useSuspenseQuery(mailboxOptions);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<Mb | null>(null);
@@ -81,9 +84,9 @@ function EmailAccounts() {
         <PageHeader title="Email accounts" />
         <Button onClick={() => setAdding(true)}><Plus className="size-4" />Add new</Button>
       </div>
-      <p className="text-sm text-muted-foreground">Connect your own mailbox. Sales sequence emails are sent 1:1 from it, appear in your Sent folder, and stop automatically when someone replies.</p>
+      {!!data.length && <MailboxSetup accounts={data} />}
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Loading…</p> : data.length === 0 ? (
+      {data.length === 0 ? (
         <div className="rounded-xl border bg-card p-10 text-center">
           <Mail className="mx-auto size-10 text-primary" />
           <h2 className="mt-3 font-semibold">No email accounts yet</h2>
@@ -119,12 +122,12 @@ function EmailAccounts() {
           <DialogHeader><DialogTitle>Connect a new email account</DialogTitle><DialogDescription>Pick your email provider. You'll sign in securely — we never see your password.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((p) => (
-              <button key={p.id} disabled={!!busy || (available && !available[p.id])} onClick={() => connect(p.id)} className="flex flex-col items-center gap-2 rounded-xl border bg-card p-6 text-center transition hover:border-primary disabled:opacity-60">
+              <Button variant="outline" key={p.id} disabled={!!busy || (available && !available[p.id])} onClick={() => connect(p.id)} className="h-auto whitespace-normal flex-col gap-2 rounded-lg p-6 text-center">
                 <span className="grid size-12 place-items-center rounded-full bg-accent text-primary"><p.icon className="size-6" /></span>
                 <span className="font-semibold">{p.title}</span>
                 <span className="text-xs text-muted-foreground">{busy === p.id ? "Waiting for sign-in…" : p.sub}</span>
                 {available && !available[p.id] && <Badge variant="secondary" className="text-[10px]">Coming soon</Badge>}
-              </button>
+              </Button>
             ))}
           </div>
         </DialogContent>
@@ -139,14 +142,14 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
   const qc = useQueryClient();
   const update = useServerFn(updateMailbox);
   const test = useServerFn(sendTestFromMailbox);
-  const [f, setF] = useState({ name: "", daily_limit: 40, min_gap_minutes: 3, signature: "" });
+  const [f, setF] = useState({ name: "", daily_limit: 25, min_gap_minutes: 3, signature: "" });
   const [to, setTo] = useState("");
   useEffect(() => { if (mb) setF({ name: mb.name, daily_limit: mb.daily_limit, min_gap_minutes: mb.min_gap_minutes, signature: mb.signature }); }, [mb]);
   if (!mb) return null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader><DialogTitle>{mb.email}</DialogTitle><DialogDescription>Sending limits keep your mailbox safe. New mailboxes should start around 20–40 a day.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{mb.email}</DialogTitle><DialogDescription>New cold-outreach mailboxes default to 25 sends per day.</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div><Label>Sender name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" /></div>
           <div className="grid grid-cols-2 gap-3">
@@ -176,10 +179,10 @@ const PRESETS = [
 function SmtpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const save = useServerFn(connectSmtpMailbox);
-  const [preset, setPreset] = useState(PRESETS[0]!);
-  const [f, setF] = useState({ email: "", name: "", host: PRESETS[0]!.host, port: PRESETS[0]!.port, username: "", password: "" });
+  const [preset, setPreset] = useState(PRESETS[0] ?? {id:'custom',label:'Other provider',host:'',port:465,help:''});
+  const [f, setF] = useState({ email: "", name: "", host: PRESETS[0]?.host ?? '', port: PRESETS[0]?.port ?? 465, username: "", password: "" });
   const [busy, setBusy] = useState(false);
-  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id)!; setPreset(p); setF({ ...f, host: p.host, port: p.port }); };
+  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id); if(!p)return; setPreset(p); setF({ ...f, host: p.host, port: p.port }); };
   const submit = async () => {
     setBusy(true);
     try { const r = await save({ data: { ...f, username: f.username || f.email } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); setF({ ...f, password: "" }); }

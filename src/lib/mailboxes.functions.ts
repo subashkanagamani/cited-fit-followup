@@ -22,6 +22,33 @@ export const mailProvidersAvailable = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => ({ GOOGLE: !!process.env["GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY"], OUTLOOK: !!process.env["MICROSOFT_OUTLOOK_APP_USER_CONNECTOR_CLIENT_API_KEY"], MAIL: true }));
 
+export const checkMailboxConnection = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const ctx = context as Ctx, db = await admin();
+  const { data: m, error } = await db.from('mailboxes').select('*').eq('id',data.id).eq('workspace_id',await ws(ctx)).maybeSingle();
+  if(error) throw new Error(error.message);
+  if(!m || (m.user_id !== ctx.userId && !(await isMgr(ctx)))) throw new Error('Mailbox owner or manager access required');
+  if(!m.secret_ciphertext) throw new Error('Reconnect this mailbox');
+  const { open } = await import('./secure-box.server');
+  const secret = await open<{ kind: string; key?: string; host?: string; port?: number; secure?: boolean; username?: string; password?: string }>(m.secret_ciphertext);
+  try {
+    if(secret.kind==='oauth' && secret.key && (m.provider==='GOOGLE'||m.provider==='OUTLOOK')) {
+      const { providerProfile } = await import('./mail-senders.server');
+      const profile=await providerProfile(m.provider,secret.key);
+      if(profile.email.toLowerCase()!==m.email.toLowerCase()) throw new Error('Mailbox identity changed; reconnect');
+    } else if(secret.kind==='smtp' && secret.host && secret.port && secret.username && secret.password) {
+      const { smtpVerify } = await import('./smtp.server');
+      await smtpVerify({host:secret.host,port:secret.port,secure:secret.secure ?? secret.port===465,username:secret.username,password:secret.password});
+    } else throw new Error('Reconnect this mailbox');
+    const {error:updateError}=await db.from('mailboxes').update({status:'ok',last_error:null,updated_at:new Date().toISOString()}).eq('id',m.id).eq('workspace_id',m.workspace_id);
+    if(updateError) throw new Error(updateError.message);
+    return {ok:true};
+  } catch(e) {
+    await db.from('mailboxes').update({status:'reconnect',last_error:'Connection check failed; reconnect this mailbox'}).eq('id',m.id).eq('workspace_id',m.workspace_id);
+    console.error('Mailbox connection check failed',e);
+    throw new Error('Connection check failed; reconnect this mailbox');
+  }
+});
+
 export const connectMailboxStart = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ provider: z.enum(["GOOGLE", "OUTLOOK"]) }).parse(d))
@@ -67,7 +94,8 @@ async function saveMailbox(ctx: Ctx, w: string, provider: string, email: string,
   const { data: existing } = await db.from("mailboxes").select("id, user_id").eq("workspace_id", w).ilike("email", email).maybeSingle();
   if (existing && existing.user_id !== ctx.userId) throw new Error("This email account is already connected by a teammate");
   if (existing) {
-    await db.from("mailboxes").update({ provider, secret_ciphertext: cipher, status: "ok", last_error: null, settings: settings as never, updated_at: new Date().toISOString() }).eq("id", existing.id);
+    const {error}=await db.from("mailboxes").update({ provider, secret_ciphertext: cipher, status: "ok", last_error: null, settings: settings as never, updated_at: new Date().toISOString() }).eq("id", existing.id);
+    if(error) throw new Error(error.message);
   } else {
     const { data: prof } = await db.from("profiles").select("full_name").eq("id", ctx.userId).maybeSingle();
     const { error } = await db.from("mailboxes").insert({ workspace_id: w, user_id: ctx.userId, provider, email: email.toLowerCase(), name: name || prof?.full_name || "", secret_ciphertext: cipher, settings: settings as never, status: "ok" });
@@ -110,8 +138,9 @@ export const updateMailbox = createServerFn({ method: "POST" })
     const { id, ...patch } = data;
     let q = db.from("mailboxes").update({ ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)), updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", await ws(ctx));
     if (!(await isMgr(ctx))) q = q.eq("user_id", ctx.userId);
-    const { error } = await q;
+    const { data: saved, error } = await q.select('id').maybeSingle();
     if (error) throw new Error(error.message);
+    if (!saved) throw new Error('Mailbox owner or manager access required');
     return { ok: true };
   });
 

@@ -1,0 +1,9 @@
+import { z } from 'zod';
+export const deliverySettingsSchema = z.object({ enabled:z.boolean(), recipients:z.array(z.string().trim().email().max(254)).max(10),frequency:z.enum(['daily','weekly']),hour:z.number().int().min(0).max(23),weekday:z.number().int().min(0).max(6),timezone:z.string().max(100).refine(v=>{try{new Intl.DateTimeFormat('en',{timeZone:v}).format();return true;}catch{return false;}},'Choose a valid timezone'),digest:z.boolean() }).refine(v=>!v.enabled||v.recipients.length>0,'Choose recipients before enabling delivery');
+const escape = (v:unknown) => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
+export function deliveryHtml(snapshot: unknown) {
+  const data=typeof snapshot==='object'&&snapshot!==null&&!Array.isArray(snapshot)?snapshot as Record<string,unknown>:{};
+  const fields=[['Sequence emails','sequence_sent'],['Sequence replied leads','sequence_replied'],['LinkedIn actions','linkedin_actions'],['LinkedIn replied leads','linkedin_replied'],['Marketing emails','marketing_sent'],['Hot-lead alerts','hot_alerts'],['Blocked-outreach alerts','blocked_alerts']] as const;
+  const cost=Number(data['estimated_micros'] ?? 0)/1000000;
+  return `<h1>RevoLogic · ${escape(data['client_name'])}</h1><p>${escape(data['from'])} — ${escape(data['to'])} (${escape(data['timezone'])})</p><table>${fields.filter(([,key])=>data[key]!==null&&data[key]!==undefined).map(([label,key])=>`<tr><td>${label}</td><td>${escape(data[key])}</td></tr>`).join('')}<tr><td>Estimated spending (USD)</td><td>${Number.isFinite(cost)?cost.toFixed(2):'Unavailable'}</td></tr></table><p>Estimates are reserved costs, not confirmed provider charges. These are this workspace's results only. Sent at the workspace owner's request.</p>`;
+}

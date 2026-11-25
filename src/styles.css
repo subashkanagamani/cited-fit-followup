@@ -282,3 +282,14 @@
 .campaign-metrics > div:nth-child(2) { border-top-color: var(--coral); }
 .campaign-metrics > div:nth-child(3) { border-top-color: var(--success); }
 .campaign-metrics > div:nth-child(4) { border-top-color: var(--warning); }
+
+@media print {
+  body:has(#agency-report) .app-sidebar,
+  body:has(#agency-report) main > .sticky,
+  body:has(#agency-report) .page-heading { display: none; }
+  body:has(#agency-report) .product-content { padding: 0; }
+  #agency-report table { min-width: 0; font-size: 8px; table-layout: fixed; }
+  #agency-report th, #agency-report td { padding: 4px; height: auto; font-size: 8px; white-space: normal; overflow-wrap: anywhere; }
+  #agency-report .overflow-x-auto { overflow: visible; }
+  #agency-report tr { break-inside: avoid; }
+}

@@ -56,6 +56,8 @@ export async function runDueEmailSequences(max = 5) {
     if (busy.has(e.mailbox_id)) continue;
     const { data: seq } = await db.from("email_sequences").select("*").eq("id", e.sequence_id).maybeSingle();
     if (!seq || seq.status !== "active") continue;
+    const { campaignReviewReady } = await import('./campaign-review.server');
+    if (!(await campaignReviewReady('email_sequences',seq.id,e.workspace_id))) continue;
     const { data: workspaceState, error: workspaceError } = await db.from('saas_workspaces').select('status,agency_paused,archived_at').eq('id', e.workspace_id).single();
     if (workspaceError) throw workspaceError;
     if (workspaceState.status !== 'active' || workspaceState.agency_paused || workspaceState.archived_at) continue;

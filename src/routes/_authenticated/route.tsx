@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } 
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
 import {
   AtSign, Building2, CheckSquare, Handshake, Inbox, LayoutDashboard, Linkedin, ListChecks, Loader2,
-  Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn, FolderKanban, Wallet,
+  Users, Filter, Menu, Plug, Send, Settings, Sparkles, Workflow, ChevronRight, Mail, MessageCircle, ChartNoAxesCombined, FileChartColumn, FolderKanban, Wallet, Bell, ClipboardCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,10 +41,13 @@ const NAV = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { to: "/tasks", label: "Tasks", icon: CheckSquare },
     { to: "/agency", label: "Agency clients", icon: Building2 },
+    { to: "/agency-reports", label: "Agency reports", icon: FileChartColumn },
+    { to: "/notifications", label: "Notifications", icon: Bell },
     { to: "/projects", label: "Client projects", icon: FolderKanban },
     { to: "/cost-controls", label: "Spending controls", icon: Wallet },
   ]},
   { group: "Campaigns", icon: Send, items: [
+    { to: '/campaign-review', label: 'Campaign review', icon: ClipboardCheck },
     { to: '/ai-outreach', label: 'AI outreach', icon: Sparkles },
     { to: '/campaigns', label: 'LinkedIn', icon: Linkedin },
     { to: '/email', label: 'Marketing email', icon: Mail },
