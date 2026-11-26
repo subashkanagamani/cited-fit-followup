@@ -80,11 +80,14 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
   if (!locked) return { processed: 0, note: "Another run is in progress" };
   let processed = 0;
   try {
+    // Provider setup and candidate selection are independent; start both together so the scheduled
+    // invocation reaches the actual LinkedIn action before the scheduler's short disconnect window.
+    const candidatesPromise = db.rpc('fair_linkedin_candidates', onlyCampaign ? { _campaign: onlyCampaign } : {});
     const u = await loadUnipile();
     if (!u) return { processed: 0, note: "LinkedIn automation not enabled" };
     // Pick only tasks whose earlier steps are finished, and prefer follow-ups (invites/messages)
     // over new profile views — otherwise a large queue of visits starves every later step.
-    const { data: candidates, error } = await db.rpc('fair_linkedin_candidates', onlyCampaign ? { _campaign: onlyCampaign } : {});
+    const { data: candidates, error } = await candidatesPromise;
     if (error) throw new Error(error.message);
     const contactIds = [...new Set((candidates ?? []).map((c) => c.contact_id).filter(Boolean))] as string[];
     const blocked = new Map<string, number>();
@@ -137,16 +140,28 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       let eventId: string | null = null;
       let actionStarted = false;
       try {
-        const { data: camp } = await db.from("linkedin_campaigns").select("*").eq("id", t.campaign_id).maybeSingle();
-        if (!camp || camp.status !== "sent" || (camp.requires_approval && camp.approval_status !== "approved") || !isSendingWindow(camp, now)) continue;
+        // These six read-only safeguards do not depend on one another. Keep them all, but run them
+        // together (the runtime permits six outbound requests) instead of spending the whole short
+        // scheduler window on sequential database round-trips.
         const { campaignReviewReady } = await import('./campaign-review.server');
-        if (!(await campaignReviewReady('linkedin_campaigns',camp.id,camp.workspace_id))) continue;
+        const [campResult, reviewResult, allowedResult, acctResult, enrResult, earlierResult] = await Promise.all([
+          db.from("linkedin_campaigns").select("*").eq("id", t.campaign_id).maybeSingle(),
+          campaignReviewReady('linkedin_campaigns', t.campaign_id, t.workspace_id),
+          db.rpc("outreach_contact_allowed", { _contact: t.contact_id ?? "00000000-0000-0000-0000-000000000000" }),
+          db.from("unipile_accounts").select("*").eq("id", t.sender_account_id ?? "").maybeSingle(),
+          db.from("linkedin_enrollments").select("*").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").maybeSingle(),
+          db.from("linkedin_tasks").select("status,done_at,step_order").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").lt("step_order", t.step_order).order("step_order", { ascending: false }),
+        ]);
+        const camp = campResult.data;
+        if (!camp || camp.status !== "sent" || (camp.requires_approval && camp.approval_status !== "approved") || !isSendingWindow(camp, now)) continue;
+        if (!reviewResult) continue;
         let stepDefinition: { personalized?: unknown } = {};
         try { stepDefinition = JSON.parse(String(camp.steps[t.step_order - 1] ?? '{}')); } catch { /* legacy plain action */ }
         const individual = recipientContent(stepDefinition.personalized, t.contact_id ?? '');
-        const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:t.contact_id??"00000000-0000-0000-0000-000000000000"});
-        if(allowError)throw allowError;if(!allowed){await skip("Contact suppressed");continue;}
-        const { data: acct } = await db.from("unipile_accounts").select("*").eq("id", t.sender_account_id ?? "").maybeSingle();
+        const { data: allowed, error: allowError } = allowedResult;
+        if (allowError) throw allowError;
+        if (!allowed) { await skip("Contact suppressed"); continue; }
+        const acct = acctResult.data;
         if (!acct) { await update({ status: "failed", error: "The sender account is no longer connected", done_at: now.toISOString() }); continue; }
         if(t.owner_id!==acct.user_id){
           const {data:grant,error:grantError}=await db.from('outreach_account_access').select('can_campaign').eq('account_id',acct.id).eq('user_id',t.owner_id??'').maybeSingle();
@@ -155,11 +170,11 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         }
         if (acct.paused || acct.status !== "ok" || (acct.next_action_at && new Date(acct.next_action_at) > now)) continue;
         const today=now.toISOString().slice(0,10);if(acct.vacation_start&&today>=acct.vacation_start&&today<=(acct.vacation_end??acct.vacation_start))continue;
-        const { data: enr } = await db.from("linkedin_enrollments").select("*").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").maybeSingle();
+        const enr = enrResult.data;
         if (!enr) { await skip("Lead is no longer enrolled"); continue; }
         if (["stopped", "paused"].includes(enr.status)) continue;
         if (enr.replied_at && camp.stop_on_reply) { await skip("Contact replied — sequence stopped"); continue; }
-        const { data: earlier } = await db.from("linkedin_tasks").select("status,done_at,step_order").eq("campaign_id", t.campaign_id).eq("contact_id", t.contact_id ?? "").lt("step_order", t.step_order).order("step_order", { ascending: false });
+        const earlier = earlierResult.data;
         if ((earlier ?? []).some((p) => !["done", "skipped", "not_taken"].includes(p.status))) continue;
         const previous = earlier?.[0];
         if (previous?.done_at) {
@@ -206,10 +221,13 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const lk = LIMIT_KEY[t.action];
         if (!lk) { await skip("Unsupported action"); continue; }
         const bucket = Object.entries(LIMIT_KEY).filter(([, value]) => value === lk).map(([key]) => key);
-        const { count } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).eq("status", "done").in("action", bucket).gte("done_at", startOfDay.toISOString());
-        const { count: views } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).gte("profile_viewed_at", startOfDay.toISOString());
+        const [countResult, viewsResult, contactResult] = await Promise.all([
+          db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).eq("status", "done").in("action", bucket).gte("done_at", startOfDay.toISOString()),
+          db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).gte("profile_viewed_at", startOfDay.toISOString()),
+          db.from("contacts").select("*").eq("id", t.contact_id ?? "").maybeSingle(),
+        ]);
+        const count = countResult.count, views = viewsResult.count, contact = contactResult.data;
         if ((count ?? 0) >= acct[lk]) continue;
-        const { data: contact } = await db.from("contacts").select("*").eq("id", t.contact_id ?? "").maybeSingle();
         const slug = contact?.linkedin_url ? slugOf(contact.linkedin_url) : null;
         if (!contact || !slug) { await update({ status: "failed", error: "Contact has no valid LinkedIn profile URL", done_at: now.toISOString() }); continue; }
         const aid = encodeURIComponent(acct.unipile_account_id);
@@ -254,9 +272,13 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           processed++;
           await bill('view');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
-          await update({ profile_viewed_at: now.toISOString() });
-          if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);eventId=null;
-          if (t.action === "view_profile") await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
+          const completedViewEvent = eventId;
+          await Promise.all([
+            update({ profile_viewed_at: now.toISOString() }),
+            completedViewEvent ? db.from("outreach_action_events").update({status:"sent"}).eq("id",completedViewEvent) : Promise.resolve(),
+            t.action === "view_profile" ? db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id) : Promise.resolve(),
+          ]);
+          eventId=null;
           if (isInvite) {
             // Visit now, invite on a later account slot; do not add an hours-long batching delay.
             await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
@@ -314,16 +336,24 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           await reserveSend("invite");
           await u.call(`/users/invite/sent/${encodeURIComponent(String(inv["id"]))}?account_id=${aid}`, { method: "DELETE" }); await setLi("withdrawn");
         }
-        if(eventId)await db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId);
-        await applyBranch();
+        await Promise.all([
+          eventId ? db.from("outreach_action_events").update({status:"sent"}).eq("id",eventId) : Promise.resolve(),
+          applyBranch(),
+        ]);
         await update({ status: "done", error: null, done_at: new Date().toISOString() });
-        await db.from("unipile_accounts").update({ last_error: null, last_checked_at: now.toISOString() }).eq("id", acct.id);
-        await db.from("activities").insert({ entity_type: "contact", entity_id: contact.id, kind: `linkedin_${t.action}`, summary: `LinkedIn: ${t.action.replace(/_/g, " ")}`, owner_id: t.owner_id, workspace_id: camp.workspace_id });
-        const { count: remaining } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("contact_id", contact.id).in("status", ["pending", "paused", "failed"]);
-        if (!remaining) await db.from("linkedin_enrollments").update({ status: enr.replied_at ? "replied" : "completed" }).eq("id", enr.id);
-        const { count: sent } = await db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).in("action", ["send_invitation", "send_invitation_plain"]).eq("status", "done");
-        const { count: accepted } = await db.from("linkedin_enrollments").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).not("connected_at", "is", null);
-        await db.from("linkedin_campaigns").update({ requests_sent: sent ?? 0, connected: accepted ?? 0 }).eq("id", t.campaign_id);
+        await Promise.all([
+          db.from("unipile_accounts").update({ last_error: null, last_checked_at: now.toISOString() }).eq("id", acct.id),
+          db.from("activities").insert({ entity_type: "contact", entity_id: contact.id, kind: `linkedin_${t.action}`, summary: `LinkedIn: ${t.action.replace(/_/g, " ")}`, owner_id: t.owner_id, workspace_id: camp.workspace_id }),
+        ]);
+        const [remainingResult, sentResult, acceptedResult] = await Promise.all([
+          db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("contact_id", contact.id).in("status", ["pending", "paused", "failed"]),
+          db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).in("action", ["send_invitation", "send_invitation_plain"]).eq("status", "done"),
+          db.from("linkedin_enrollments").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).not("connected_at", "is", null),
+        ]);
+        await Promise.all([
+          !remainingResult.count ? db.from("linkedin_enrollments").update({ status: enr.replied_at ? "replied" : "completed" }).eq("id", enr.id) : Promise.resolve(),
+          db.from("linkedin_campaigns").update({ requests_sent: sentResult.count ?? 0, connected: acceptedResult.count ?? 0 }).eq("id", t.campaign_id),
+        ]);
       } catch (e) {
         const message = (e as Error).message.slice(0, 500);
         if(eventId)await db.from("outreach_action_events").update({status:actionStarted?"uncertain":"failed",error:message}).eq("id",eventId);

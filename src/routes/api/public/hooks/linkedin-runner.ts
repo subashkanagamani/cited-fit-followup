@@ -13,11 +13,10 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const expected = (data?.config as Record<string, string> | undefined)?.["token"];
         if (cronFailure && (!expected || expected !== token)) return new Response("Unauthorized", { status: 401 });
         const u = await import("@/lib/unipile.server");
+        // Keep this invocation focused on one LinkedIn action. Acceptance sync and email sequences
+        // have independent schedules, so a slow provider call cannot starve either workflow.
         const result = await u.runDueLinkedinTasks(1);
-        // Every 10 minutes, double-check acceptances in case a notification was missed.
-        const accepted = new Date().getUTCMinutes() % 10 === 0 ? await u.syncLinkedinAcceptances().catch(() => 0) : 0;
-        const email = await (await import("@/lib/mailboxes.server")).runDueEmailSequences(5).catch((e) => ({ error: String(e) }));
-        return Response.json({ ...result, accepted, email });
+        return Response.json(result);
       },
     },
   },

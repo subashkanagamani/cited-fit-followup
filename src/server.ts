@@ -52,7 +52,13 @@ export default {
       // hang-up can't cut a send off between delivery and bookkeeping (which strands leads as failed).
       const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | null)?.waitUntil;
       const path = new URL(request.url).pathname;
-      const scheduled = ["/api/public/hooks/linkedin-runner", "/api/public/jobs/workspace-reports", "/api/public/jobs/lead-research"];
+      const scheduled = [
+        "/api/public/hooks/linkedin-runner",
+        "/api/public/jobs/linkedin-acceptances",
+        "/api/public/jobs/email-sequences",
+        "/api/public/jobs/workspace-reports",
+        "/api/public/jobs/lead-research",
+      ];
       if (waitUntil && request.method === "POST" && scheduled.includes(path)) {
         const raw = await request.arrayBuffer();
         // Browser-started research (with a jobId) streams progress, so it keeps the normal response.
