@@ -50,7 +50,10 @@ export default {
       const handler = await getServerEntry();
       // The scheduler hangs up after a few seconds; finish scheduled jobs in the background so a
       // hang-up can't cut a send off between delivery and bookkeeping (which strands leads as failed).
-      const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | null)?.waitUntil;
+      // On the hosted runtime the platform passes only the request; it carries waitUntil itself.
+      const reqWait = (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+      const ctxWait = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | null)?.waitUntil;
+      const waitUntil = reqWait ?? (ctxWait ? ctxWait.bind(ctx) : undefined);
       const path = new URL(request.url).pathname;
       const scheduled = [
         "/api/public/hooks/linkedin-runner",
@@ -65,7 +68,7 @@ export default {
         const browserResearch = path === "/api/public/jobs/lead-research" && /"jobId"/.test(new TextDecoder().decode(raw));
         const detached = new Request(request.url, { method: "POST", headers: request.headers, body: raw });
         if (browserResearch) return await normalizeCatastrophicSsrResponse(await handler.fetch(detached, env, ctx));
-        waitUntil.call(ctx, Promise.resolve(handler.fetch(detached, env, ctx)).catch((e) => console.error(e)));
+        waitUntil(Promise.resolve(handler.fetch(detached, env, ctx)).catch((e) => console.error(e)));
         return new Response(JSON.stringify({ accepted: true }), { status: 202, headers: { "content-type": "application/json" } });
       }
       const response = await handler.fetch(request, env, ctx);
