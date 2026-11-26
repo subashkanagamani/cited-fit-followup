@@ -48,11 +48,17 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      // The scheduler hangs up after a few seconds; finish LinkedIn runs in the background so a
+      // The scheduler hangs up after a few seconds; finish scheduled jobs in the background so a
       // hang-up can't cut a send off between delivery and bookkeeping (which strands leads as failed).
       const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | null)?.waitUntil;
-      if (waitUntil && request.method === "POST" && new URL(request.url).pathname === "/api/public/hooks/linkedin-runner") {
-        const detached = new Request(request.url, { method: "POST", headers: request.headers, body: await request.arrayBuffer() });
+      const path = new URL(request.url).pathname;
+      const scheduled = ["/api/public/hooks/linkedin-runner", "/api/public/jobs/workspace-reports", "/api/public/jobs/lead-research"];
+      if (waitUntil && request.method === "POST" && scheduled.includes(path)) {
+        const raw = await request.arrayBuffer();
+        // Browser-started research (with a jobId) streams progress, so it keeps the normal response.
+        const browserResearch = path === "/api/public/jobs/lead-research" && /"jobId"/.test(new TextDecoder().decode(raw));
+        const detached = new Request(request.url, { method: "POST", headers: request.headers, body: raw });
+        if (browserResearch) return await normalizeCatastrophicSsrResponse(await handler.fetch(detached, env, ctx));
         waitUntil.call(ctx, Promise.resolve(handler.fetch(detached, env, ctx)).catch((e) => console.error(e)));
         return new Response(JSON.stringify({ accepted: true }), { status: 202, headers: { "content-type": "application/json" } });
       }
