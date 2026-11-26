@@ -39,3 +39,4 @@
 - Research-first uploaded outreach uses caller-owned durable phased jobs, service-only exclusive leases, cited public sources and qualified reviewed copy; interrupted calls require review, and campaign handoff rechecks persisted recipient/copy approval to prevent leaks or unreviewed sending.
 
 - Rule: anything outside services or recipients use (LinkedIn update hooks, unsubscribe links, tracking snippet) points at `src/lib/public-url.ts`; a remix only needs that one value changed.
+- The scheduled LinkedIn runner finishes in the background after replying, so scheduler hang-ups cannot interrupt sends mid-bookkeeping.

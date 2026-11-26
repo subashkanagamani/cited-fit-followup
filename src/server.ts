@@ -48,6 +48,14 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
+      // The scheduler hangs up after a few seconds; finish LinkedIn runs in the background so a
+      // hang-up can't cut a send off between delivery and bookkeeping (which strands leads as failed).
+      const waitUntil = (ctx as { waitUntil?: (p: Promise<unknown>) => void } | null)?.waitUntil;
+      if (waitUntil && request.method === "POST" && new URL(request.url).pathname === "/api/public/hooks/linkedin-runner") {
+        const detached = new Request(request.url, { method: "POST", headers: request.headers, body: await request.arrayBuffer() });
+        waitUntil.call(ctx, Promise.resolve(handler.fetch(detached, env, ctx)).catch((e) => console.error(e)));
+        return new Response(JSON.stringify({ accepted: true }), { status: 202, headers: { "content-type": "application/json" } });
+      }
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
