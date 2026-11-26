@@ -65,6 +65,21 @@ Keep every body under 4000 characters. Never include HTML, merge tokens or place
   }
 }
 
+/** Only allow public internet hosts: block local, private, link-local and metadata addresses. */
+export function assertPublicHost(url: URL) {
+  const h = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  const bad = () => { throw new Error('Enter a public website address'); };
+  if (url.username || url.password) bad();
+  if (url.port && !['80', '443'].includes(url.port)) bad();
+  if (!h.includes('.') || h === 'localhost' || /\.(localhost|local|internal|lan|home|corp|intranet)$/.test(h)) bad();
+  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    if (a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)) bad();
+  }
+  if (h.includes(':') || /^\d+$/.test(h) || /^0x/i.test(h)) bad();
+}
+
 /** Fetch a website and reduce it to plain text for the AI to read. */
 export async function fetchWebsiteText(rawUrl: string) {
   let url: URL;
@@ -74,7 +89,17 @@ export async function fetchWebsiteText(rawUrl: string) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {
-    const res = await fetch(url, { signal: controller.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OutreachProfileBot/1.0)' } });
+    let res: Response | null = null;
+    for (let hop = 0; hop < 4; hop++) {
+      assertPublicHost(url);
+      res = await fetch(url, { signal: controller.signal, redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OutreachProfileBot/1.0)' } });
+      const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (!next) break;
+      url = new URL(next, url);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Enter a valid website address');
+      if (hop === 3) throw new Error('That website redirects too many times');
+    }
+    if (!res) throw new Error('Enter a valid website address');
     if (!res.ok) throw new Error(`The website returned an error (${res.status})`);
     const html = await res.text();
     const text = html

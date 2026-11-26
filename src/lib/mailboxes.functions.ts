@@ -236,6 +236,12 @@ export const setEnrollmentStatus = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const db = await admin();
+    const { data: target } = await db.from("email_sequence_enrollments").select("id,enrolled_by").eq("id", data.id).eq("workspace_id", await ws(ctx)).maybeSingle();
+    if (!target) throw new Error("Not found");
+    if (target.enrolled_by !== ctx.userId) {
+      const { data: manager } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
+      if (!manager) throw new Error("Only the teammate who enrolled this lead, or a workspace admin, can change it");
+    }
     if (data.action === "replied") {
       const { data: row } = await db.from("email_sequence_enrollments").select("id").eq("id", data.id).eq("workspace_id", await ws(ctx)).maybeSingle();
       if (!row) throw new Error("Not found");

@@ -1,0 +1,2 @@
+DROP POLICY IF EXISTS "msg_templates_read" ON public.outreach_message_templates;
+CREATE POLICY "msg_templates_read" ON public.outreach_message_templates FOR SELECT TO authenticated USING (public.is_saas_workspace_member(workspace_id));

@@ -1,6 +1,8 @@
 export function toCsv(rows: Record<string, unknown>[], keys: string[]) {
   const esc = (v: unknown) => {
-    const s = Array.isArray(v) ? v.join(";") : v == null ? "" : String(v);
+    let s = Array.isArray(v) ? v.join(";") : v == null ? "" : String(v);
+    // Neutralize spreadsheet formulas planted in imported data.
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [keys.join(","), ...rows.map((r) => keys.map((k) => esc(r[k])).join(","))].join("\n");

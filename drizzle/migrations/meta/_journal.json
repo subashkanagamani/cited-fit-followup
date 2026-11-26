@@ -8,6 +8,13 @@
       "when": 1795625914571,
       "tag": "0000_restore_platform_linkedin_workspace",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795698014701,
+      "tag": "0001_scope_message_template_reads",
+      "breakpoints": true
     }
   ]
 }

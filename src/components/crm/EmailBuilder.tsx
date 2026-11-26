@@ -267,7 +267,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
                       {blocks.map((b, i) => (
                         <div key={b.id} draggable onDragStart={() => setDrag({ from: i })} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); onDrop(i); }}
                           onClick={() => setSel(b.id)} className={cn("group relative cursor-pointer outline-offset-[-2px]", sel === b.id ? "outline outline-2 outline-primary" : "hover:outline hover:outline-1 hover:outline-primary/50")}>
-                          <table width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: blockHtml(b, { ...SETTINGS, ...design.settings, padding: device === "mobile" ? "16" : design.settings.padding! }) }} /></table>
+                          <table width="100%" cellPadding={0} cellSpacing={0}>{b.type === "html" ? <tbody><tr><td className="p-3"><pre className="whitespace-pre-wrap break-all text-xs text-muted-foreground">{b.props.html || "Custom HTML"}</pre></td></tr></tbody> : <tbody dangerouslySetInnerHTML={{ __html: blockHtml(b, { ...SETTINGS, ...design.settings, padding: device === "mobile" ? "16" : design.settings.padding! }) }} />}</table>
                           <div className={cn("absolute right-1 top-1 z-10 hidden gap-0.5 rounded-md border bg-popover p-0.5 shadow-sm group-hover:flex", sel === b.id && "flex")}>
                             <span className="flex items-center px-1 text-muted-foreground"><GripVertical className="size-3.5" /></span>
                             <Button size="icon" variant="ghost" className="size-6" onClick={(e) => { e.stopPropagation(); move(i, i - 1); }} aria-label="Move up"><ArrowUp className="size-3.5" /></Button>
@@ -282,7 +282,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
                   </div>
                 </TabsContent>
                 <TabsContent value="preview" className="min-h-0 flex-1 p-4">
-                  <iframe title="Email preview" srcDoc={preview} className="mx-auto h-full rounded-md border bg-background" style={{ width: device === "mobile" ? 375 : "100%" }} />
+                  <iframe title="Email preview" sandbox="" srcDoc={preview} className="mx-auto h-full rounded-md border bg-background" style={{ width: device === "mobile" ? 375 : "100%" }} />
                 </TabsContent>
                 <TabsContent value="code" className="min-h-0 flex-1 overflow-y-auto p-4">
                   <Button size="sm" variant="outline" className="mb-2" onClick={() => { navigator.clipboard.writeText(html); toast.success("HTML copied"); }}><Copy className="size-3.5" />Copy HTML</Button>

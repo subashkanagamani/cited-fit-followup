@@ -378,7 +378,15 @@ export const disconnectUnipile = createServerFn({ method: "POST" })
 export const runLinkedinNow = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ campaignId: z.string().uuid().optional() }).parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const sb = (context as { supabase: any; userId: string }).supabase;
+    const userId = (context as { userId: string }).userId;
+    const { data: manager } = await sb.rpc("is_manager", { _user_id: userId });
+    if (data.campaignId) {
+      const { data: wsId } = await sb.rpc("current_workspace_id");
+      const { data: camp } = await sb.from("linkedin_campaigns").select("id,owner_id,workspace_id").eq("id", data.campaignId).maybeSingle();
+      if (!camp || camp.workspace_id !== wsId || (camp.owner_id !== userId && !manager)) throw new Error("Campaign not found");
+    } else if (!manager) throw new Error("Only workspace owners or admins can run all campaigns");
     const u = await import("./unipile.server");
     return u.runDueLinkedinTasks(1, data.campaignId);
   });
