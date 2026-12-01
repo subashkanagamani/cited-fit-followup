@@ -156,3 +156,7 @@
 - [x] Mailboxes connect directly (no LinkedIn provider): app-password SMTP live
 - [ ] Google/Microsoft buttons: need user to create sign-in apps (setup card declined)
 - [ ] Live test: connect a mailbox and enroll one lead (needs user)
+
+## LinkedIn weekly limit
+- [x] Per-account weekly request limit (default 100, max 200); Padma Priya set to 200 at user's request.
+- [x] "Requests/week" field on the LinkedIn account card.

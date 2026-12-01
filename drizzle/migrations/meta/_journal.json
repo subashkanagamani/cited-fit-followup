@@ -15,6 +15,13 @@
       "when": 1795698014701,
       "tag": "0001_scope_message_template_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796124585446,
+      "tag": "0002_linkedin_weekly_invite_limit",
+      "breakpoints": true
     }
   ]
 }

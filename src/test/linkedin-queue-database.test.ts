@@ -57,4 +57,26 @@ databaseTest('reads the live queue without dispatch and excludes ineligible send
   const ordered = orderLinkedinQueue(tasks ?? [], events ?? []);
   expect(new Set(ordered.map(t => t.id)).size).toBe(tasks?.length ?? 0);
   console.log('Read-only queue checked:', ordered.length, 'candidates across', new Set(ordered.map(t => t.campaign_id)).size, 'campaigns; no dispatch');
+}, 30000);databaseTest('uses each account\'s own weekly request limit, capped at 200', async () => {
+  const ws = crypto.randomUUID(), account = crypto.randomUUID(), owner = crypto.randomUUID();
+  const check = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
+  try {
+    check(await db.from('saas_workspaces').insert({ id: ws, name: 'Weekly limit verification only', status: 'active', access_mode: 'unlimited' }));
+    check(await db.from('unipile_accounts').insert({ id: account, workspace_id: ws, user_id: owner, unipile_account_id: `verification-${account}`, status: 'ok', daily_invites: 35, weekly_invites: 2 }));
+    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString();
+    check(await db.from('outreach_action_events').insert([0, 1].map(() => ({ account_id: account, kind: 'invite', status: 'sent', owner_id: owner, created_at: twoDaysAgo }))));
+    const blocked = await db.rpc('outreach_reserve_action', { _account: account, _kind: 'invite' });
+    expect(blocked.error?.message).toContain('Weekly invitation budget reached');
+    check(await db.from('unipile_accounts').update({ weekly_invites: 3 }).eq('id', account));
+    const allowed = await db.rpc('outreach_reserve_action', { _account: account, _kind: 'invite' });
+    expect(allowed.error).toBeNull();
+    const tooHigh = await db.from('unipile_accounts').update({ weekly_invites: 201 }).eq('id', account);
+    expect(tooHigh.error).not.toBeNull();
+  } finally {
+    check(await db.from('outreach_action_events').delete().eq('account_id', account));
+    check(await db.from('activities').delete().eq('workspace_id', ws));
+    check(await db.from('saas_usage_events').delete().eq('workspace_id', ws));
+    check(await db.from('unipile_accounts').delete().eq('id', account));
+    check(await db.from('saas_workspaces').delete().eq('id', ws));
+  }
 }, 30000);

@@ -82,13 +82,13 @@ function AutomationAccounts() {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               try {
-                await save({ data: { id: a.id, daily_invites: Number(f.get("i")), daily_views: Number(f.get("v")), daily_messages: Number(f.get("m")) } });
+                await save({ data: { id: a.id, daily_invites: Number(f.get("i")), weekly_invites: Number(f.get("w")), daily_views: Number(f.get("v")), daily_messages: Number(f.get("m")) } });
                 await controls({ data: { id: a.id, paused: a.paused, min_interval_minutes: Number(f.get("spacing")) } });
                 toast.success("Sending controls saved"); qc.invalidateQueries();
               } catch (err) { toast.error((err as Error).message); }
             }}>
-              {([["i", "Requests/day", a.daily_invites], ["v", "Views/day", a.daily_views], ["m", "Messages/day", a.daily_messages]] as const).map(([k, l, v]) => (
-                <label key={k} className="text-xs text-muted-foreground">{l}<Input name={k} type="number" min={0} defaultValue={v} className="mt-1 w-24" /></label>
+              {([["i", "Requests/day", a.daily_invites], ["w", "Requests/week", a.weekly_invites], ["v", "Views/day", a.daily_views], ["m", "Messages/day", a.daily_messages]] as const).map(([k, l, v]) => (
+                <label key={k} className="text-xs text-muted-foreground">{l}<Input name={k} type="number" min={0} max={k === "w" ? 200 : undefined} defaultValue={v} className="mt-1 w-24" /></label>
               ))}
               <label className="text-xs text-muted-foreground">Spacing (minutes)<Input name="spacing" type="number" min={2} max={120} defaultValue={a.min_interval_minutes} className="mt-1 w-28" /></label><Button size="sm" variant="outline">Save</Button>
             </form>
