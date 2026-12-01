@@ -160,3 +160,4 @@
 ## LinkedIn weekly limit
 - [x] Per-account weekly request limit (default 100, max 200); Padma Priya set to 200 at user's request.
 - [x] "Requests/week" field on the LinkedIn account card.
+- [x] Auto-pause connection requests for 7 days when LinkedIn reports the weekly limit; requeue the refused lead; "Resume requests" button.

@@ -334,7 +334,7 @@ export const listUnipileAccounts = createServerFn({ method: "GET" })
     const { data: ws } = await ctx.supabase.rpc("current_workspace_id", {});
     if (!ws) return [];
     const db = await admin();
-    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, weekly_invites, daily_views, daily_messages, created_at, paused, min_interval_minutes, next_action_at, last_error, last_checked_at, ramp_days, ramp_started_at").eq("workspace_id", ws as string).order("created_at");
+    const { data } = await db.from("unipile_accounts").select("id, user_id, name, status, daily_invites, weekly_invites, daily_views, daily_messages, created_at, paused, invites_paused_until, invites_pause_reason, min_interval_minutes, next_action_at, last_error, last_checked_at, ramp_days, ramp_started_at").eq("workspace_id", ws as string).order("created_at");
     return data ?? [];
   });
 
@@ -356,6 +356,23 @@ export const updateUnipileLimits = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!saved) throw new Error("Sending limits were not saved. Check that this account belongs to your workspace and you have permission to manage it.");
     return { ok: true, limits: saved };
+  });
+
+export const resumeUnipileInvites = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as Ctx;
+    const db = await admin();
+    const { data: isMgr } = await ctx.supabase.rpc("is_manager", { _user_id: ctx.userId });
+    let q = db.from("unipile_accounts").update({ invites_paused_until: null, invites_pause_reason: null }).eq("id", data.id).eq("workspace_id", await currentWorkspace(ctx));
+    if (!isMgr) q = q.eq("user_id", ctx.userId);
+    const { data: saved, error } = await q.select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!saved) throw new Error("Requests were not resumed. Check that this account belongs to your workspace and you have permission to manage it.");
+    const { INVITE_LIMIT_PAUSE_NOTE } = await import("./linkedin-rules");
+    await db.from("linkedin_tasks").update({ due_at: new Date().toISOString(), error: null }).eq("sender_account_id", data.id).eq("status", "pending").eq("error", INVITE_LIMIT_PAUSE_NOTE);
+    return { ok: true };
   });
 
 export const disconnectUnipile = createServerFn({ method: "POST" })

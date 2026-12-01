@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchTarget, conditionMatches, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
+import { branchTarget, conditionMatches, invitationReadyAt, isInvitationLimitError, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
 
 describe("LinkedIn outreach rules", () => {
   const task = (id: string, campaign_id: string, action: string, sender_account_id = "account") => ({ id, campaign_id, action, sender_account_id });
@@ -46,5 +46,15 @@ describe("LinkedIn outreach rules", () => {
     expect(personalizeMessage("Hi {{first_name}}, {{job_title}} in {{city}}", { first_name: "Alex", city: "Oslo" })).toBe("Hi Alex,  in Oslo");
     expect(profileSlug("https://www.linkedin.com/in/alex-test/?x=1")).toBe("alex-test");
     expect(profileSlug("https://evil-linkedin.com/in/alex")).toBeNull();
+  });
+  it("pauses requests when LinkedIn reports the weekly invitation limit", () => {
+    expect(isInvitationLimitError("send_invitation", "LinkedIn error 422: You have reached a temporary provider limit. Please try again later. (errors/cannot_resend_yet)")).toBe(true);
+    expect(isInvitationLimitError("send_invitation_plain", "LinkedIn error 422: Cannot resend yet")).toBe(true);
+    expect(isInvitationLimitError("send_invitation", "LinkedIn error 429: You've reached the weekly invitation limit")).toBe(true);
+  });
+  it("does not pause requests for other failures or other actions", () => {
+    expect(isInvitationLimitError("send_invitation", "LinkedIn error 422: Recipient cannot be reached (errors/invalid_recipient)")).toBe(false);
+    expect(isInvitationLimitError("send_invitation", "LinkedIn error 503: No client session")).toBe(false);
+    expect(isInvitationLimitError("send_message", "LinkedIn error 422: Cannot resend yet")).toBe(false);
   });
 });

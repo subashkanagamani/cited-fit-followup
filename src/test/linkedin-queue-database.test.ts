@@ -80,3 +80,25 @@ databaseTest('reads the live queue without dispatch and excludes ineligible send
     check(await db.from('saas_workspaces').delete().eq('id', ws));
   }
 }, 30000);
+databaseTest('blocks new connection requests during a LinkedIn limit pause but still allows views and withdrawals', async () => {
+  const ws = crypto.randomUUID(), account = crypto.randomUUID(), owner = crypto.randomUUID(), campaign = crypto.randomUUID(), contact = crypto.randomUUID(), task = crypto.randomUUID();
+  const check = (r: { error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); };
+  try {
+    check(await db.from('saas_workspaces').insert({ id: ws, name: 'Invite pause verification only', status: 'active', access_mode: 'unlimited' }));
+    check(await db.from('unipile_accounts').insert({ id: account, workspace_id: ws, user_id: owner, unipile_account_id: `verification-${account}`, status: 'ok', invites_paused_until: new Date(Date.now() + 86400000).toISOString() }));
+    check(await db.from('contacts').insert({ id: contact, workspace_id: ws, first_name: 'Invite pause verification' }));
+    check(await db.from('linkedin_campaigns').insert({ id: campaign, workspace_id: ws, name: 'Invite pause verification', status: 'draft' }));
+    check(await db.from('linkedin_tasks').insert({ id: task, workspace_id: ws, owner_id: owner, campaign_id: campaign, contact_id: contact, sender_account_id: account, step_order: 1, action: 'send_invitation', automated: true, status: 'pending', due_at: '2099-01-01' }));
+    const invite = await db.rpc('outreach_reserve_action', { _account: account, _kind: 'invite', _contact: contact, _campaign: campaign, _task: task });
+    expect(invite.error?.message).toContain('LinkedIn weekly limit');
+    const withdraw = await db.rpc('outreach_reserve_action', { _account: account, _kind: 'invite' });
+    expect(withdraw.error).toBeNull();
+    check(await db.from('unipile_accounts').update({ next_action_at: null }).eq('id', account));
+    const view = await db.rpc('outreach_reserve_action', { _account: account, _kind: 'view', _contact: contact });
+    expect(view.error).toBeNull();
+  } finally {
+    check(await db.from('outreach_action_events').delete().eq('account_id', account));
+    for (const table of ['linkedin_tasks','linkedin_campaigns','contacts','activities','saas_usage_events','unipile_accounts'] as const) check(await db.from(table).delete().eq('workspace_id', ws));
+    check(await db.from('saas_workspaces').delete().eq('id', ws));
+  }
+}, 30000);

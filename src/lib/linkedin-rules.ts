@@ -44,6 +44,13 @@ export function branchTarget(matched:boolean,step:number,total:number,yes?:numbe
 
 export const INVITATION_VIEW_GAP_MS = 2 * 60_000;
 export function invitationReadyAt(viewedAt: number) { return viewedAt + INVITATION_VIEW_GAP_MS; }
+/** LinkedIn refused a connection request because the account hit its weekly invitation limit. */
+export const INVITE_LIMIT_PAUSE_MS = 7 * DAY_MS;
+export const INVITE_LIMIT_PAUSE_NOTE = "Requests paused: LinkedIn weekly invitation limit";
+export function isInvitationLimitError(action: string, message: string) {
+  if (!action.startsWith("send_invitation")) return false;
+  return /cannot_resend_yet|cannot resend yet/i.test(message) || (/error 4\d\d:/.test(message) && /limit|too many invitations/i.test(message));
+}
 export function actionKind(action: string) {
   return action === "view_profile" ? "view" : action.startsWith("send_invitation") || action === "withdraw_invitation" ? "invite" : "message";
 }

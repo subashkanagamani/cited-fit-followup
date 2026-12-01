@@ -17,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useMyRole, useSession } from "@/hooks/useAuth";
 import { fullName, logActivity, useRows, type Row } from "@/lib/crm-data";
-import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
+import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinStart, listLinkedinAccounts, listUnipileAccounts, publishLinkedinPost, resumeUnipileInvites, runLinkedinNow, unipileConnectStart, updateUnipileLimits } from "@/lib/integrations.functions";
 import { Input } from "@/components/ui/input";
 import { refreshLinkedinAccount, saveLinkedinAccountControls } from "@/lib/linkedin.functions";
 import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
@@ -48,6 +48,7 @@ function AutomationAccounts() {
   const disconnect = useServerFn(disconnectUnipile);
   const save = useServerFn(updateUnipileLimits);
   const controls = useServerFn(saveLinkedinAccountControls);
+  const resumeInvites = useServerFn(resumeUnipileInvites);
   const refreshAccount = useServerFn(refreshLinkedinAccount);
   const status = useServerFn(getIntegrationStatus);
   const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
@@ -77,6 +78,12 @@ function AutomationAccounts() {
               <Button size="icon" variant="ghost" aria-label="Disconnect" onClick={async () => { try { await disconnect({ data: { id: a.id } }); } catch (e) { toast.error((e as Error).message); } qc.invalidateQueries(); }}><Trash2 className="size-4 text-destructive" /></Button>
             </div>
             <div className="flex flex-wrap items-center gap-3"><Badge variant={a.status === "ok" ? "secondary" : "destructive"}>{a.paused ? "Paused" : a.status === "ok" ? "Connected" : "Needs attention"}</Badge><label className="flex items-center gap-2 text-xs" title="New accounts start at a quarter of their limits and build up over 14 days. Turn off for established accounts.">Warm-up<Switch checked={(a.ramp_days ?? 0) > 0} onCheckedChange={async (warmup) => { try { await save({ data: { id: a.id, daily_invites: a.daily_invites, daily_views: a.daily_views, daily_messages: a.daily_messages, warmup } }); toast.success(warmup ? "Warm-up on: limits build up over 14 days" : "Warm-up off: full daily limits apply"); qc.invalidateQueries(); } catch (error) { toast.error((error as Error).message); } }} /></label><label className="ml-auto flex items-center gap-2 text-xs">Paused<Switch checked={a.paused} onCheckedChange={async (paused) => { try { await controls({ data: { id: a.id, paused, min_interval_minutes: a.min_interval_minutes } }); qc.invalidateQueries(); } catch(error) { toast.error((error as Error).message); } }} /></label><Button size="sm" variant="outline" onClick={async () => { try { const result = await refreshAccount({ data: { id: a.id } }); toast[result.healthy ? "success" : "error"](result.healthy ? "Account connected" : "Account needs reconnecting"); qc.invalidateQueries(); } catch(error) { toast.error((error as Error).message); } }}>Check connection</Button></div>
+            {a.invites_paused_until && new Date(a.invites_paused_until) > new Date() && (
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-warning bg-warning-soft p-2 text-xs sm:flex">
+                <p className="min-w-0 sm:flex-1">Connection requests paused until {format(new Date(a.invites_paused_until), "d MMM, h:mm a")} — LinkedIn reported the weekly invitation limit. Profile views and messages continue.</p>
+                <Button size="sm" variant="outline" className="shrink-0" onClick={async () => { if (!window.confirm("Resume connection requests now? LinkedIn may refuse them again if the weekly limit hasn't reset.")) return; try { await resumeInvites({ data: { id: a.id } }); toast.success("Connection requests resumed"); qc.invalidateQueries(); } catch (error) { toast.error((error as Error).message); } }}>Resume requests</Button>
+              </div>
+            )}
             {a.last_error && <p className="text-xs text-destructive">{a.last_error}</p>}
             <form className="flex flex-wrap items-end gap-2" onSubmit={async (e) => {
               e.preventDefault();

@@ -4120,6 +4120,8 @@ export type Database = {
           daily_messages: number
           daily_views: number
           id: string
+          invites_pause_reason: string | null
+          invites_paused_until: string | null
           last_checked_at: string | null
           last_error: string | null
           min_interval_minutes: number
@@ -4144,6 +4146,8 @@ export type Database = {
           daily_messages?: number
           daily_views?: number
           id?: string
+          invites_pause_reason?: string | null
+          invites_paused_until?: string | null
           last_checked_at?: string | null
           last_error?: string | null
           min_interval_minutes?: number
@@ -4167,6 +4171,8 @@ export type Database = {
           daily_messages?: number
           daily_views?: number
           id?: string
+          invites_pause_reason?: string | null
+          invites_paused_until?: string | null
           last_checked_at?: string | null
           last_error?: string | null
           min_interval_minutes?: number

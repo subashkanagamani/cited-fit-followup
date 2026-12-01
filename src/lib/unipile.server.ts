@@ -1,7 +1,7 @@
 import { PUBLIC_APP_URL } from "./public-url";
 // Unipile LinkedIn automation (server only).
 import { loadIntegration, PLATFORM_WORKSPACE_ID } from "./providers.server";
-import { branchTarget, conditionMatches, DAY_MS, invitationReadyAt, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "./linkedin-rules";
+import { branchTarget, conditionMatches, DAY_MS, INVITE_LIMIT_PAUSE_MS, INVITE_LIMIT_PAUSE_NOTE, invitationReadyAt, isInvitationLimitError, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "./linkedin-rules";
 import type { Database } from "@/integrations/supabase/types";
 import { recipientContent } from './personalized-outreach';
 
@@ -22,7 +22,8 @@ export async function unipileCall(dsn: string, apiKey: string, path: string, ini
   try { json = text ? JSON.parse(text) : {}; } catch { /* not json */ }
   if (!res.ok) {
     const msg = (json["detail"] as string) ?? (json["title"] as string) ?? (json["message"] as string) ?? text ?? res.statusText;
-    throw new Error(`LinkedIn error ${res.status}: ${String(msg).slice(0, 300)}`);
+    const type = typeof json["type"] === "string" ? ` (${json["type"]})` : "";
+    throw new Error(`LinkedIn error ${res.status}: ${String(msg).slice(0, 300)}${type}`);
   }
   return json;
 }
@@ -232,6 +233,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (!contact || !slug) { await update({ status: "failed", error: "Contact has no valid LinkedIn profile URL", done_at: now.toISOString() }); continue; }
         const aid = encodeURIComponent(acct.unipile_account_id);
         const isInvite = t.action === "send_invitation" || t.action === "send_invitation_plain";
+        // LinkedIn said the weekly invitation limit was hit: hold every request until the pause ends (no profile visits for them either).
+        if (isInvite && acct.invites_paused_until && new Date(acct.invites_paused_until).getTime() > now.getTime()) { await update({ due_at: acct.invites_paused_until, error: INVITE_LIMIT_PAUSE_NOTE }); continue; }
         // Humanized: invitations only go to people whose profile was visited earlier, in a separate session.
         let reuseView = false;
         let inviteFetch = false;
@@ -356,7 +359,17 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         ]);
       } catch (e) {
         const message = (e as Error).message.slice(0, 500);
-        if(eventId)await db.from("outreach_action_events").update({status:actionStarted?"uncertain":"failed",error:message}).eq("id",eventId);
+        const inviteLimit = isInvitationLimitError(t.action, message);
+        if(eventId)await db.from("outreach_action_events").update({status:actionStarted&&!inviteLimit?"uncertain":"failed",error:message}).eq("id",eventId);
+        if (inviteLimit) {
+          // LinkedIn refused the request (not sent): pause all requests on this account and put this lead back in line.
+          const until = new Date(Date.now() + INVITE_LIMIT_PAUSE_MS).toISOString();
+          await db.from("unipile_accounts").update({ invites_paused_until: until, invites_pause_reason: message, last_error: message }).eq("id", t.sender_account_id ?? "");
+          await db.from("linkedin_tasks").update({ due_at: until, error: INVITE_LIMIT_PAUSE_NOTE }).eq("sender_account_id", t.sender_account_id ?? "").in("action", ["send_invitation", "send_invitation_plain"]).eq("status", "pending").lt("due_at", until);
+          await update({ status: "pending", due_at: until, error: INVITE_LIMIT_PAUSE_NOTE });
+          await db.from("outreach_alerts").insert({title:"Connection requests paused",message:`LinkedIn reported the weekly invitation limit, so connection requests from this account are paused until ${until.slice(0,10)}. Profile views and messages continue.`,kind:"warning",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id,workspace_id:t.workspace_id});
+          continue;
+        }
         if(/budget|spacing|vacation|suppressed/i.test(message)&&!actionStarted){await update({due_at:new Date(Date.now()+3600000).toISOString(),error:message});continue;}
         await db.from("outreach_alerts").insert({title:"Outreach action needs review",message,kind:"error",account_id:t.sender_account_id,campaign_id:t.campaign_id,owner_id:t.owner_id,workspace_id:t.workspace_id});
         const retryable = /error (429|5\d\d):/.test(message);
