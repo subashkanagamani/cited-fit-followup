@@ -14,7 +14,7 @@ export const saveOfferingProfile = createServerFn({ method: 'POST' })
     if (!workspace) throw new Error('Select a workspace');
     const role = await context.supabase.rpc('workspace_role', { _workspace: workspace });
     if (role.error || !['owner', 'admin'].includes(role.data ?? '')) throw new Error('Only a workspace owner or admin can change the offering');
-    const { error } = await context.supabase.from('outreach_settings').upsert({ workspace_id: workspace, offering_profile: data as unknown as Json }, { onConflict: 'workspace_id' });
+    const { error } = await context.supabase.from('outreach_settings').upsert({ workspace_id: workspace, offering_profile: data as unknown as NonNullable<Json> }, { onConflict: 'workspace_id' });
     if (error) throw error;
     return { saved: true };
   });
@@ -91,7 +91,7 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
     if (emailSteps.length !== data.brief.followups + 1) throw new Error('Draft steps do not match the chosen sequence');
     if (data.brief.channel === 'email') {
       const { data: campaign, error: saveError } = await context.supabase.from('email_sequences').insert({
-        workspace_id: workspace, project_id: data.projectId ?? null, owner_id: context.userId, name: data.name, status: 'paused', steps: emailSteps as unknown as Json,
+        workspace_id: workspace, project_id: data.projectId ?? null, owner_id: context.userId, name: data.name, status: 'paused', steps: emailSteps as unknown as NonNullable<Json>,
         settings: { start_hour: 9, end_hour: 18, days: [1,2,3,4,5], tz: 'Asia/Kolkata', stop_on_reply: true, suggested_contact_ids: ids },
       }).select('id').single();
       if (saveError) throw saveError;

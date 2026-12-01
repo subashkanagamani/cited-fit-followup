@@ -30,7 +30,7 @@ export const startLeadResearch = createServerFn({method:'POST'}).middleware([req
   const safeWebsite=publicResearchUrl(offering.data.website);
   if(!safeWebsite||!sources.success||!sources.data.some(s=>new URL(s.url).hostname===new URL(safeWebsite).hostname))throw new Error('Learn from your company website, review the findings and save your offering first');
   const brief={...data.brief,offering:offering.data};
-  const r=await context.supabase.rpc('start_lead_research',{_name:data.name,_brief:brief as unknown as Json,_contacts:data.contactIds,...(data.projectId?{_project:data.projectId}:{}),_key:data.requestKey});
+  const r=await context.supabase.rpc('start_lead_research',{_name:data.name,_brief:brief as unknown as NonNullable<Json>,_contacts:data.contactIds,...(data.projectId?{_project:data.projectId}:{}),_key:data.requestKey});
   if(r.error)throw new Error(r.error.message);return {id:r.data};
 });
 export const controlLeadResearch = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({jobId:z.string().uuid(),action:z.enum(['pause','resume','cancel'])}).parse(v)).handler(async({data,context})=>{
@@ -40,7 +40,7 @@ export const reviewLeadResearch = createServerFn({method:'POST'}).middleware([re
   const item=await context.supabase.from('lead_research_items').select('job_id').eq('id',data.id).single();if(item.error)throw new Error('Research draft not available');
   const job=await context.supabase.from('lead_research_jobs').select('brief').eq('id',item.data.job_id).single();if(job.error)throw job.error;
   const brief=outreachBriefSchema.parse(job.data.brief);validateResearchCopy(data.copy,brief.followups);
-  const r=await context.supabase.rpc('review_lead_research',{_item:data.id,_revision:data.revision,_copy:data.copy as unknown as Json,_approved:data.approved,_variant:data.variant,_feedback:data.feedback});if(r.error)throw new Error(r.error.message);return {revision:r.data};
+  const r=await context.supabase.rpc('review_lead_research',{_item:data.id,_revision:data.revision,_copy:data.copy as unknown as NonNullable<Json>,_approved:data.approved,_variant:data.variant,_feedback:data.feedback});if(r.error)throw new Error(r.error.message);return {revision:r.data};
 });
 export const learnResearchOffering = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({website:z.string().trim().min(1).max(500)}).parse(v)).handler(async({data,context})=>{
   const {data:workspace,error}=await context.supabase.rpc('current_workspace_id');if(error||!workspace)throw new Error('Select a workspace');
@@ -61,8 +61,8 @@ export const saveResearchOffering=createServerFn({method:'POST'}).middleware([re
   const role=await context.supabase.rpc('workspace_role',{_workspace:workspace});if(role.error||!['owner','admin'].includes(role.data??''))throw new Error('Workspace owner or admin permission required');
   const website=publicResearchUrl(data.profile.website);
   if(data.sources.some(s=>!website||!publicResearchUrl(s.url)||new URL(s.url).hostname!==new URL(website).hostname))throw new Error('Offering sources must belong to your company website');
-  const values={offering_sources:data.sources as unknown as Json,offering_learned_at:data.sources.length?new Date().toISOString():null};
-  const r=data.projectId?await context.supabase.from('client_projects').update({...values,profile:data.profile as unknown as Json}).eq('workspace_id',workspace).eq('id',data.projectId).select('id').single():await context.supabase.from('outreach_settings').upsert({...values,workspace_id:workspace,offering_profile:data.profile as unknown as Json},{onConflict:'workspace_id'});
+  const values={offering_sources:data.sources as unknown as NonNullable<Json>,offering_learned_at:data.sources.length?new Date().toISOString():null};
+  const r=data.projectId?await context.supabase.from('client_projects').update({...values,profile:data.profile as unknown as NonNullable<Json>}).eq('workspace_id',workspace).eq('id',data.projectId).select('id').single():await context.supabase.from('outreach_settings').upsert({...values,workspace_id:workspace,offering_profile:data.profile as unknown as NonNullable<Json>},{onConflict:'workspace_id'});
   if(r.error)throw r.error;return {saved:true};
 });
 export const approvedResearchDrafts = createServerFn({method:'GET'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({jobId:z.string().uuid(),channel:z.enum(['email','linkedin'])}).parse(v)).handler(async({data,context})=>{

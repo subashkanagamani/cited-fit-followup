@@ -28,13 +28,13 @@ export const listProjectData = createServerFn({ method: 'GET' }).middleware([req
 
 export const saveProject = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => projectSchema.parse(v)).handler(async ({ data, context }) => {
   const { id, ...values } = data;
-  const payload = { ...values, profile: values.profile as Json, personas: values.personas as Json };
+  const payload = { ...values, profile: values.profile as NonNullable<Json>, personas: values.personas as NonNullable<Json> };
   const result = id ? await context.supabase.from('client_projects').update(payload).eq('id', id).select('id').single() : await context.supabase.from('client_projects').insert(payload).select('id').single();
   if (result.error) throw result.error;
   return result.data;
 });
 export const saveProjectOfferingProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid(), profile: offeringProfileSchema }).parse(v)).handler(async ({ data, context }) => {
-  const { error } = await context.supabase.from('client_projects').update({ profile: data.profile as Json }).eq('id', data.id).select('id').single();
+  const { error } = await context.supabase.from('client_projects').update({ profile: data.profile as NonNullable<Json> }).eq('id', data.id).select('id').single();
   if (error) throw error;
   return { saved: true };
 });

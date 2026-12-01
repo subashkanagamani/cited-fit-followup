@@ -138,7 +138,7 @@ export async function runLeadResearch(jobId?: string, maxSteps = 1) {
           if (profile) urls.push({ url:profile,kind:'profile' });
           const resources = typeof custom['resource_urls'] === 'string' ? custom['resource_urls'].split(/[\s,;]+/) : [];
           for (const rawUrl of resources) { const safe=publicResearchUrl(rawUrl); if(safe&&!urls.some(u=>u.url===safe))urls.push({url:safe,kind:'resource'}); }
-          patch.pending_urls = urls.slice(0,5) as unknown as Json; patch.sources = sources as unknown as Json;
+          patch.pending_urls = urls.slice(0,5) as unknown as NonNullable<Json>; patch.sources = sources as unknown as NonNullable<Json>;
           patch.state = urls.length ? 'scrape' : 'qualify';
         } else if (item.state === 'scrape') {
           const urls = urlPlanSchema.parse(item.pending_urls), next = urls[item.cursor];
@@ -147,7 +147,7 @@ export async function runLeadResearch(jobId?: string, maxSteps = 1) {
             try { sources.push(await scrapeResearchSource(next.url, next.kind, `s${sources.length+1}`)); }
             catch(e) { if (e instanceof ResearchProviderError && [400,404,422].includes(e.status)) patch.reason = `${item.reason}\nUnreadable public source: ${next.url}`.trim(); else throw e; }
           }
-          patch.sources = sources as unknown as Json; patch.cursor = item.cursor + 1;
+          patch.sources = sources as unknown as NonNullable<Json>; patch.cursor = item.cursor + 1;
           patch.state = item.cursor + 1 >= urls.length ? 'qualify' : 'scrape';
         } else if (item.state === 'qualify') {
           if (!sources.length) { patch.state='blocked'; patch.reason='No readable external sources. Add a company website or research URLs, then start fresh research.'; }
@@ -155,7 +155,7 @@ export async function runLeadResearch(jobId?: string, maxSteps = 1) {
             await reserve('ai_draft');
             const result = await researchAi(qualificationSchema,qualificationInstructions,{lead,offering:brief.offering,offer:brief.offer,audience:brief.audience,sources});
             const q = groundedQualification(result.output,sources);
-            patch.qualification=q as unknown as Json; patch.state=researchCanPitch(q,sources)?'write':'blocked';
+            patch.qualification=q as unknown as NonNullable<Json>; patch.state=researchCanPitch(q,sources)?'write':'blocked';
             if(patch.state==='blocked')patch.reason=`${q.fit.replace('_',' ')}: ${q.rationale}`;
           }
         } else if(item.state==='write') {
@@ -167,7 +167,7 @@ export async function runLeadResearch(jobId?: string, maxSteps = 1) {
             await reserve('ai_draft');
             const result=await researchAi(researchCopySchema,copyInstructions,{brief,qualification:q,approvedFacts:knowledge?.data??[],sources:q.facts.map(f=>({fact:f.fact,source:sources.find(s=>s.id===f.sourceId)?.url,quote:f.quote}))});
             const copy=validateResearchCopy(result.output,brief.followups);
-            patch.copy=copy as unknown as Json;patch.state='review';patch.approved=false;
+            patch.copy=copy as unknown as NonNullable<Json>;patch.state='review';patch.approved=false;
           }
         }
       }

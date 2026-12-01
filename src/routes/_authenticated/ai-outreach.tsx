@@ -139,7 +139,7 @@ function AiOutreach() {
     finally { setLearning(false); }
   };
   const saveDrafts = async (next = drafts, currentId = savedId) => {
-    const config = { brief, selected, drafts: next, projectId } as unknown as Json;
+    const config = { brief, selected, drafts: next, projectId } as unknown as NonNullable<Json>;
     const values = { name: name.trim() || `Outreach ${new Date().toLocaleDateString()}`, kind: 'view', entity: 'ai_outreach', config };
     const result = currentId ? await supabase.from('saved_configurations').update(values).eq('id', currentId).select('id').single() : await supabase.from('saved_configurations').insert(values).select('id').single();
     if (result.error) throw result.error;

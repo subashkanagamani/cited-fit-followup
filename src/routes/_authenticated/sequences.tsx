@@ -60,7 +60,7 @@ function Sequences() {
     return { total: e.length, active: e.filter((x) => ["active", "waiting_task"].includes(x.status)).length, replied, sent: sent.filter((s) => s.sequence_id === id).length, rate: e.length ? Math.round((replied / e.length) * 100) : 0 };
   };
   const toggle = async (s: Seq) => { await supabase.from("email_sequences").update({ status: s.status === "active" ? "paused" : "active" }).eq("id", s.id); qc.invalidateQueries({ queryKey: ["email-sequences"] }); };
-  const duplicate = async (s: Seq) => { const { error } = await supabase.from("email_sequences").insert({ name: `${s.name} (copy)`, steps: s.steps as unknown as Json, settings: s.settings as unknown as Json }); if (error) toast.error(error.message); qc.invalidateQueries({ queryKey: ["email-sequences"] }); };
+  const duplicate = async (s: Seq) => { const { error } = await supabase.from("email_sequences").insert({ name: `${s.name} (copy)`, steps: s.steps as unknown as NonNullable<Json>, settings: s.settings as unknown as NonNullable<Json> }); if (error) toast.error(error.message); qc.invalidateQueries({ queryKey: ["email-sequences"] }); };
   const del = async (s: Seq) => { if (!confirm(`Delete "${s.name}" and all its enrollments?`)) return; await supabase.from("email_sequences").delete().eq("id", s.id); qc.invalidateQueries(); };
 
   return (
@@ -117,7 +117,7 @@ function SequenceEditor({ seq, onClose }: { seq: Seq; onClose: () => void }) {
     const bad = steps.findIndex((s) => s.type === "email" && (!s.body?.trim() || ((!s.subject?.trim()) && (s.new_thread || !steps.slice(0, steps.indexOf(s)).some((p) => p.type === "email")))));
     if (bad >= 0) { toast.error(`Step ${bad + 1}: add a subject and message`); return; }
     setSaving(true);
-    const row = { name: name.trim(), steps: steps as unknown as Json, settings: settings as unknown as Json, updated_at: new Date().toISOString() };
+    const row = { name: name.trim(), steps: steps as unknown as NonNullable<Json>, settings: settings as unknown as NonNullable<Json>, updated_at: new Date().toISOString() };
     const { error } = seq.id ? await supabase.from("email_sequences").update(row).eq("id", seq.id) : await supabase.from("email_sequences").insert(row);
     setSaving(false);
     if (error) { toast.error(error.message); return; }

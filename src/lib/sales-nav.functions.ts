@@ -95,7 +95,7 @@ export const runPeopleSearch = createServerFn({ method: 'POST' }).middleware([re
     const total = typeof paging['total_count'] === 'number' ? paging['total_count'] : null;
     let historySaved = true;
     if (!data.cursor) {
-      const { error: historyError } = await context.supabase.from('people_search_history').insert({ account_id: data.accountId, label: data.url ? 'LinkedIn search link' : String(data.body?.['keywords'] ?? 'People search').slice(0, 100), config: (data.filterConfig ?? { url: data.url ?? '', body: data.body ?? {} }) as import('@/integrations/supabase/types').Json, result_count: total });
+      const { error: historyError } = await context.supabase.from('people_search_history').insert({ account_id: data.accountId, label: data.url ? 'LinkedIn search link' : String(data.body?.['keywords'] ?? 'People search').slice(0, 100), config: (data.filterConfig ?? { url: data.url ?? '', body: data.body ?? {} }) as NonNullable<import("@/integrations/supabase/types").Json>, result_count: total });
       historySaved = !historyError;
     }
     return { items, total, cursor: s(r['cursor']), salesNav, historySaved };
