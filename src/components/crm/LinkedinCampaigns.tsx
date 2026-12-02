@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from '@/lib/workspace';
 
 import { SequenceFlow } from "@/components/crm/SequenceFlow";
+import { ReplyStopRules } from "@/components/crm/ReplyStopRules";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "./ListPagination";
 import { CampaignStatusBar } from "@/components/crm/CampaignStatusBar";
@@ -313,7 +314,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
               )}
             </div>
           )}
-          {tab === 1 && <SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} />}
+          {tab === 1 && <SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} />}
           {tab === 2 && (
             <div className="max-w-xl space-y-6">
               <h3 className="text-lg font-semibold">Settings</h3>
@@ -330,7 +331,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                 {!launched && <label className="block text-sm">Start date (optional)<Input type="datetime-local" value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>}
               </div>
               <label className="flex items-center justify-between gap-3 border-t py-4 text-sm">Manager approval<Switch checked={approval} onCheckedChange={setApproval}/></label><label className="flex items-center justify-between gap-3 text-sm">A/B message experiment<Switch checked={experiment} disabled={!!launched} onCheckedChange={setExperiment}/></label><Select value={goal} onValueChange={setGoal}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["reply","qualified","booked","won"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select>
-              <label className="flex items-center justify-between gap-3 border-t py-4 text-sm"><span className="flex items-center gap-2"><ShieldCheck className="size-4 text-success" />Stop sequence on reply</span><Switch checked={stopReply} onCheckedChange={setStopReply} /></label>
+              <label className="flex items-center justify-between gap-3 border-t py-4 text-sm"><span className="min-w-0"><span className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0 text-success" />Stop all outreach when the lead replies</span><span className="mt-1 block text-xs text-muted-foreground">A reply on LinkedIn ends every remaining step for that lead.</span></span><Switch checked={stopReply} onCheckedChange={setStopReply} /></label>
 
             </div>
           )}
@@ -349,7 +350,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   );
 }
 
-function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean }) {
+function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnReply }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean; stopOnReply: boolean; setStopOnReply: (value: boolean) => void }) {
   const {user}=useSession();const qc=useQueryClient();
   const {data:saved=[]}=useQuery({queryKey:["outreach_templates"],queryFn:async()=>{const {data,error}=await supabase.from("outreach_templates").select("*");if(error)throw error;return data??[];}});
   const [picking, setPicking] = useState(false);
@@ -379,8 +380,8 @@ function SequenceBuilder({ steps, setSteps, readOnly }: { steps: Step[]; setStep
   return (
     <div className="space-y-4">
       {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Workflow name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id??null});if(error)toast.error(error.message);else{toast.success("Workflow saved");qc.invalidateQueries();}}}>Save as workflow</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a workflow</Button></div>}
+      <ReplyStopRules stopOnReply={stopOnReply} onChange={setStopOnReply} />
       <SequenceFlow steps={steps} setSteps={setSteps} readOnly={readOnly} editableDelays editableMessages />
-      
     </div>
   );
 }

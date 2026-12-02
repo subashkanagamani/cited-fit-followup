@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { branchTarget, conditionMatches, invitationReadyAt, isInvitationLimitError, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug } from "@/lib/linkedin-rules";
+import { branchTarget, conditionMatches, invitationReadyAt, isInvitationLimitError, isConnectedProfile, isSendingWindow, orderLinkedinQueue, personalizeMessage, profileSlug, replyCampaign, stoppedByReply } from "@/lib/linkedin-rules";
 
 describe("LinkedIn outreach rules", () => {
   const task = (id: string, campaign_id: string, action: string, sender_account_id = "account") => ({ id, campaign_id, action, sender_account_id });
@@ -56,5 +56,24 @@ describe("LinkedIn outreach rules", () => {
     expect(isInvitationLimitError("send_invitation", "LinkedIn error 422: Recipient cannot be reached (errors/invalid_recipient)")).toBe(false);
     expect(isInvitationLimitError("send_invitation", "LinkedIn error 503: No client session")).toBe(false);
     expect(isInvitationLimitError("send_message", "LinkedIn error 422: Cannot resend yet")).toBe(false);
+  });
+});
+
+describe("LinkedIn reply rules", () => {
+  it("credits a reply to the campaign whose connection request reached the lead when no message was sent", () => {
+    expect(replyCampaign("chat-1", [], [{ campaign_id: "B1" }, { campaign_id: "B1" }])).toBe("B1");
+  });
+  it("prefers the campaign whose message started the chat", () => {
+    expect(replyCampaign("chat-2", [{ campaign_id: "A", provider_chat_id: "chat-1" }, { campaign_id: "B", provider_chat_id: "chat-2" }], [{ campaign_id: "A" }])).toBe("B");
+  });
+  it("credits no campaign when the outreach evidence is ambiguous", () => {
+    expect(replyCampaign(undefined, [{ campaign_id: "A" }, { campaign_id: "B" }], [{ campaign_id: "A" }])).toBeNull();
+    expect(replyCampaign(undefined, [], [{ campaign_id: "A" }, { campaign_id: "B" }])).toBeNull();
+  });
+  it("stops further steps for a lead who replied when the campaign stops on reply", () => {
+    expect(stoppedByReply({ replied_at: "2026-12-02T05:54:00Z", status: "connected" }, true)).toBe(true);
+    expect(stoppedByReply({ replied_at: null, status: "replied" }, true)).toBe(true);
+    expect(stoppedByReply({ replied_at: "2026-12-02T05:54:00Z", status: "replied" }, false)).toBe(false);
+    expect(stoppedByReply({ replied_at: null, status: "connected" }, true)).toBe(false);
   });
 });

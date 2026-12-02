@@ -96,3 +96,24 @@ export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: Queu
   }
   return result;
 }
+
+type ReplyEvidence = { campaign_id: string; provider_chat_id?: string | null };
+/**
+ * Campaign credited with a LinkedIn reply: the campaign whose message started that chat, else the only campaign
+ * that messaged the lead, else the only campaign whose connection request (with its note) reached the lead.
+ * Ambiguous evidence credits no campaign.
+ */
+export function replyCampaign(chatId: unknown, messages: ReplyEvidence[], invitations: ReplyEvidence[]): string | null {
+  const byChat = typeof chatId === "string" && chatId ? messages.filter((m) => m.provider_chat_id === chatId) : [];
+  for (const pool of [byChat, messages, invitations]) {
+    const ids = [...new Set(pool.map((m) => m.campaign_id))];
+    if (ids.length > 1) return null;
+    if (ids[0]) return ids[0];
+  }
+  return null;
+}
+
+/** A replied lead gets no further campaign steps when the campaign stops on reply. */
+export function stoppedByReply(enrollment: { replied_at: string | null; status: string }, stopOnReply: boolean) {
+  return stopOnReply && (!!enrollment.replied_at || enrollment.status === "replied");
+}
