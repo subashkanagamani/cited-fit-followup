@@ -1,5 +1,5 @@
 # Internal outbound platform — uploaded build plan
-- [ ] Current inbox request: show only LinkedIn leads with a confirmed campaign-sent invitation from the selected account; show latest message previews in LinkedIn and All replies; verify filtering and preview retrieval without sending outreach.
+- [x] Current inbox request: LinkedIn and All replies use same-sender confirmed campaign invitations and exact attendee identities; latest text/time/direction are retrieved and cached rather than generic labels. Eighteen tests passed; live read-only check excluded 20 personal chats and verified ten campaign-lead previews; no sends. Own-inbox screen verification remains unavailable: requester has no matched login and the temporary test user stops at onboarding. Publish code to apply the new inbox behavior.
 - [x] Live campaign repair: the deployed sender completed Sandipan's invitation, LinkedIn confirmed it, campaign counters updated, and the runner lease released normally.
 - [x] Keep campaign limits and launch rules unchanged; run independent safeguards together and separate email-sequence and acceptance-sync schedules.
 - [ ] A later Biswa profile view remains provider-pending with a reserved delivery record; do not retry it until the provider outcome is known.

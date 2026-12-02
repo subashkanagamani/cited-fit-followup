@@ -9,36 +9,8 @@ export const linkedinInbox = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => AccountInput.parse(input))
   .handler(async ({ data, context }) => {
-    const {authorizedAccount}=await import("./outreach.server");
-    const {db,account,up}=await authorizedAccount(data.accountId,context.userId);
-    const result = await up.call(`/chats?account_id=${encodeURIComponent(account.unipile_account_id)}&limit=30${data.cursor ? `&cursor=${encodeURIComponent(data.cursor)}` : ""}`);
-    const {data:metadata,error}=await db.from("outreach_conversations").select("*").eq("account_id",account.id);if(error)throw error;
-    const rawChats = (result["items"] ?? []) as Record<string, unknown>[];
-    const pending = rawChats.filter(chat => {
-      const meta = metadata?.find(item => item.chat_id === chat["id"]);
-      return !inboxIdentity(chat).picture && !meta?.picture;
-    });
-    // Resolve chat attendees, not full profiles: this does not perform LinkedIn profile views.
-    const resolved: { account_id: string; chat_id: string; name: string; picture: string | null; owner_id: string }[] = [];
-    let next = 0;
-    await Promise.all(Array.from({ length: Math.min(5, pending.length) }, async () => {
-      while (next < pending.length) {
-        const chat = pending[next++];
-        if (!chat?.["id"]) continue;
-        try {
-          const attendees = await up.call(`/chats/${encodeURIComponent(String(chat["id"]))}/attendees`);
-          const identity = inboxIdentity(chat, attendees["items"]);
-          if (identity.name) chat["name"] = identity.name;
-          if (identity.picture) chat["picture"] = identity.picture;
-          if (identity.picture) resolved.push({ account_id: account.id, chat_id: String(chat["id"]), name: identity.name || "LinkedIn conversation", picture: identity.picture, owner_id: account.user_id });
-        } catch (error) { console.error("Inbox attendee lookup failed", error instanceof Error ? error.message : "Unknown error"); }
-      }
-    }));
-    if (resolved.length) {
-      const { error: cacheError } = await db.from("outreach_conversations").upsert(resolved, { onConflict: "account_id,chat_id" });
-      if (cacheError) console.error("Inbox photo cache failed", cacheError.message);
-    }
-    return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((chat) => {const meta=metadata?.find(m=>m.chat_id===chat["id"]); const identity = inboxIdentity(chat); const lastMessage = (chat["last_message"] ?? null) as Record<string, unknown> | null; return { id: String(chat["id"] ?? ""), name: identity.name || meta?.name || "LinkedIn conversation", picture: identity.picture || meta?.picture || null, unread_count: Number(chat["unread_count"] ?? 0),labels:meta?.labels??[],classification:meta?.classification??"unclassified",sentiment:meta?.sentiment??"unknown",sentiment_reason:meta?.sentiment_reason??null,assignee_id:meta?.assignee_id??null,remind_at:meta?.remind_at??null,contact_id:meta?.contact_id??null,preview_text:lastMessage?String(lastMessage["text"]??""):"",preview_at:lastMessage?String(lastMessage["timestamp"]??""):"",preview_mine:lastMessage?!!lastMessage["is_sender"]:false };}), cursor: (result["cursor"] ?? null) as string | null };
+    const { loadCampaignInbox } = await import('./linkedin-inbox.server');
+    return loadCampaignInbox(data.accountId, context.userId, data.cursor);
   });
 
 const ChatInput = AccountInput.extend({ chatId: z.string().min(1).max(500) });
@@ -54,8 +26,14 @@ export const linkedinMessages = createServerFn({ method: "GET" })
     const attendees=await up.call(`/chats/${encodeURIComponent(data.chatId)}/attendees`);
     const people=((attendees["items"]??[]) as Record<string,unknown>[]).filter(a=>!a["is_self"]);
     const identity = inboxIdentity(chat, people);
-    const name = identity.name || "LinkedIn conversation";
-    const {error:metaError}=await db.from("outreach_conversations").upsert({account_id:account.id,chat_id:data.chatId,name,...(identity.picture ? {picture:identity.picture} : {}),owner_id:account.user_id},{onConflict:"account_id,chat_id"});if(metaError)throw metaError;
+    const { campaignInboxContacts } = await import('./linkedin-inbox.server');
+    const { campaignChatContact, messagePreview } = await import('./linkedin-inbox');
+    const contact = campaignChatContact(people, await campaignInboxContacts(db, account.id, account.workspace_id));
+    if (!contact) throw new Error('This lead was not invited through a campaign from this account');
+    const name = identity.name || [contact.first_name, contact.last_name].filter(Boolean).join(' ') || 'Campaign lead';
+    const newest = ((result['items'] ?? []) as Record<string, unknown>[]).slice().sort((a, b) => String(b['timestamp'] ?? '').localeCompare(String(a['timestamp'] ?? '')))[0];
+    const preview = messagePreview(newest);
+    const {error:metaError}=await db.from("outreach_conversations").upsert({account_id:account.id,workspace_id:account.workspace_id,chat_id:data.chatId,contact_id:contact.id,name,...(identity.picture ? {picture:identity.picture} : {}),owner_id:account.user_id,...(!data.cursor ? {preview_text:preview.text,preview_at:preview.at,preview_mine:preview.mine} : {})},{onConflict:"account_id,chat_id"});if(metaError)throw metaError;
     return { items: ((result["items"] ?? []) as Record<string, unknown>[]).map((message) => ({ id: String(message["id"] ?? ""), text: String(message["text"] ?? ""), timestamp: String(message["timestamp"] ?? ""), is_sender: !!message["is_sender"] })), cursor: (result["cursor"] ?? null) as string | null, name, picture: identity.picture };
   });
 

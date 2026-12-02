@@ -41,3 +41,4 @@
 - Rule: anything outside services or recipients use (LinkedIn update hooks, unsubscribe links, tracking snippet) points at `src/lib/public-url.ts`; a remix only needs that one value changed.
 - Scheduled job routes (LinkedIn runner, reports, cron lead research) finish in the background after replying, so scheduler hang-ups cannot interrupt sends mid-bookkeeping.
 - LinkedIn "weekly invitation limit" refusals (cannot_resend_yet / limit on an invite) pause only that account's new requests for 7 days via `invites_paused_until`, enforced in the runner and the reservation RPC; refused requests requeue rather than fail, and withdrawals, views and messages continue.
+- LinkedIn inbox eligibility uses confirmed sent campaign invitation events for the same sender and exact attendee identities; both inbox views reuse this server filter and cached latest-message previews so direct-account chats are excluded.

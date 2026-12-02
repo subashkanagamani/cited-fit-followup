@@ -7,8 +7,29 @@ export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([re
   const { data: ws, error } = await sb.rpc('current_workspace_id');
   if (error) throw error;
   if (!ws) throw new Error('Select a workspace');
+  const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+  const { data: grants, error: grantError } = await db.from('outreach_account_access').select('account_id').eq('user_id', context.userId).eq('workspace_id', ws).limit(100);
+  if (grantError) throw grantError;
+  const ids = (grants ?? []).map(g => g.account_id).concat('00000000-0000-0000-0000-000000000000');
+  const { data: accounts, error: accountError } = await db.from('unipile_accounts').select('id').eq('workspace_id', ws).or(`user_id.eq.${context.userId},id.in.(${ids.join(',')})`).order('id').limit(100);
+  if (accountError) throw accountError;
+  const { loadCampaignInbox, campaignInboxContacts } = await import('./linkedin-inbox.server');
+  const allowed = new Set<string>();
+  let accountIndex = 0;
+  await Promise.all(Array.from({ length: Math.min(2, accounts?.length ?? 0) }, async () => {
+    while (accountIndex < (accounts?.length ?? 0)) {
+      const account = accounts?.[accountIndex++];
+      if (!account) continue;
+      const contacts = await campaignInboxContacts(db, account.id, ws);
+      for (const contact of contacts) allowed.add(`${account.id}:${contact.id}`);
+      if (contacts.length) {
+        try { await loadCampaignInbox(account.id, context.userId); }
+        catch (error) { console.error('Campaign inbox preview refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
+      }
+    }
+  }));
   const [li, em, wa, threads] = await Promise.all([
-    sb.from('outreach_conversations').select('id,name,contact_id,classification,sentiment,updated_at').eq('workspace_id', ws).order('updated_at', { ascending: false }).limit(300),
+    db.from('outreach_conversations').select('id,account_id,name,contact_id,classification,sentiment,updated_at,preview_text,preview_at,preview_mine').eq('workspace_id', ws).in('account_id', (accounts ?? []).map(a => a.id).concat('00000000-0000-0000-0000-000000000000')).order('preview_at', { ascending: false, nullsFirst: false }).limit(300),
     sb.from('email_sequence_enrollments').select('id,contact_id,replied_at,contacts(first_name,last_name,email)').eq('workspace_id', ws).not('replied_at', 'is', null).order('replied_at', { ascending: false }).limit(300),
     sb.from('whatsapp_messages').select('address,contact_id,body,direction,created_at,contacts(first_name,last_name)').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(500),
     sb.from('email_reply_threads').select('id,enrollment_id,contact_id,last_inbound_at,preview,classification,contacts(first_name,last_name,email)').eq('workspace_id', ws).order('last_inbound_at', { ascending: false }).limit(300),
@@ -16,7 +37,7 @@ export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([re
   for (const r of [li, em, wa, threads]) if (r.error) throw r.error;
   const person = (c: { first_name?: string | null; last_name?: string | null; email?: string | null } | null) => c ? [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email || '' : '';
   return mergeInbox({
-    linkedin: li.data ?? [],
+    linkedin: (li.data ?? []).filter(c => c.contact_id && allowed.has(`${c.account_id}:${c.contact_id}`)),
     email: [...(threads.data ?? []).map(t => ({ id: t.enrollment_id, threadId: t.id, contact_id: t.contact_id, replied_at: t.last_inbound_at, preview: t.preview, classification: t.classification, name: person(t.contacts) || 'Email lead' })), ...(em.data ?? []).filter(e => !threads.data?.some(t => t.enrollment_id === e.id)).map(e => ({ id: e.id, contact_id: e.contact_id, replied_at: e.replied_at, name: person(e.contacts) || 'Email lead' }))],
     whatsapp: (wa.data ?? []).map(w => ({ address: w.address, contact_id: w.contact_id, body: w.body, direction: w.direction, created_at: w.created_at, name: person(w.contacts) || null })),
   });
