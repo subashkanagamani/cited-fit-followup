@@ -1,0 +1,1 @@
+ALTER TABLE public.outreach_conversations ADD COLUMN preview_text text NOT NULL DEFAULT '', ADD COLUMN preview_at timestamptz, ADD COLUMN preview_mine boolean NOT NULL DEFAULT false;

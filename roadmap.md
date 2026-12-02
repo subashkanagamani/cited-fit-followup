@@ -1,4 +1,5 @@
 # Internal outbound platform — uploaded build plan
+- [ ] Current inbox request: show only LinkedIn leads with a confirmed campaign-sent invitation from the selected account; show latest message previews in LinkedIn and All replies; verify filtering and preview retrieval without sending outreach.
 - [x] Live campaign repair: the deployed sender completed Sandipan's invitation, LinkedIn confirmed it, campaign counters updated, and the runner lease released normally.
 - [x] Keep campaign limits and launch rules unchanged; run independent safeguards together and separate email-sequence and acceptance-sync schedules.
 - [ ] A later Biswa profile view remains provider-pending with a reserved delivery record; do not retry it until the provider outcome is known.

@@ -2880,6 +2880,9 @@ export type Database = {
           name: string
           owner_id: string
           picture: string | null
+          preview_at: string | null
+          preview_mine: boolean
+          preview_text: string
           remind_at: string | null
           sentiment: string
           sentiment_reason: string | null
@@ -2900,6 +2903,9 @@ export type Database = {
           name?: string
           owner_id: string
           picture?: string | null
+          preview_at?: string | null
+          preview_mine?: boolean
+          preview_text?: string
           remind_at?: string | null
           sentiment?: string
           sentiment_reason?: string | null
@@ -2919,6 +2925,9 @@ export type Database = {
           name?: string
           owner_id?: string
           picture?: string | null
+          preview_at?: string | null
+          preview_mine?: boolean
+          preview_text?: string
           remind_at?: string | null
           sentiment?: string
           sentiment_reason?: string | null
