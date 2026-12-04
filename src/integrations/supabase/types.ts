@@ -2016,6 +2016,7 @@ export type Database = {
       }
       linkedin_campaigns: {
         Row: {
+          ai_brief: NonNullable<Json>
           approval_status: string
           approved_by: string | null
           automated: boolean
@@ -2049,6 +2050,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_brief?: NonNullable<Json>
           approval_status?: string
           approved_by?: string | null
           automated?: boolean
@@ -2081,6 +2083,7 @@ export type Database = {
           workspace_id?: string
         }
         Update: {
+          ai_brief?: NonNullable<Json>
           approval_status?: string
           approved_by?: string | null
           automated?: boolean
@@ -3687,6 +3690,45 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "provider_invoices_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reply_templates: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          name: string
+          owner_id: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          name: string
+          owner_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          name?: string
+          owner_id?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reply_templates_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "saas_workspaces"

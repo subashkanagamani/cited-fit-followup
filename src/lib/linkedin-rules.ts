@@ -21,8 +21,15 @@ export function conditionMatches(condition: string, connected: boolean, replied:
   return condition === "always";
 }
 
+/** Company name for a prospect; "your company" when none is on record, so a message never goes out with a blank or a raw placeholder. */
+export function companyOf(contact: Record<string, unknown> | null) {
+  const linked = contact?.["companies"];
+  const name = linked && typeof linked === "object" && "name" in linked ? (linked as { name?: unknown }).name : contact?.["company_name"];
+  return String(name ?? "").trim() || "your company";
+}
+
 export function personalizeMessage(text: string, contact: Record<string, unknown> | null) {
-  return text.replace(/\{\{\s*(first_name|last_name|job_title|city|country|email)\s*\}\}/g, (_match, key: string) => String(contact?.[key] ?? ""));
+  return text.replace(/\{\{\s*(first_name|last_name|job_title|city|country|email|company)\s*\}\}/g, (_match, key: string) => key === "company" ? companyOf(contact) : String(contact?.[key] ?? ""));
 }
 
 export function isConnectedProfile(profile: Record<string, unknown>) {

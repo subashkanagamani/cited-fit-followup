@@ -209,7 +209,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           continue;
         }
         if(t.action==='send_email'||t.action==='send_whatsapp'){
-          const {data:contact}=await db.from('contacts').select('*').eq('id',t.contact_id??'').maybeSingle();if(!contact){await skip('Contact missing');continue;}
+          const {data:contact}=await db.from('contacts').select('*, companies(name)').eq('id',t.contact_id??'').maybeSingle();if(!contact){await skip('Contact missing');continue;}
           const matched=conditionMatches(t.condition,!!enr.connected_at,!!enr.replied_at);const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
           if(target>t.step_order+1)await db.from('linkedin_tasks').update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
           if(!matched){await update({status:'done',done_at:now.toISOString(),error:'Moved to the No path'});continue;}
@@ -225,7 +225,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const [countResult, viewsResult, contactResult] = await Promise.all([
           db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).eq("status", "done").in("action", bucket).gte("done_at", startOfDay.toISOString()),
           db.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("sender_account_id", acct.id).gte("profile_viewed_at", startOfDay.toISOString()),
-          db.from("contacts").select("*").eq("id", t.contact_id ?? "").maybeSingle(),
+          db.from("contacts").select("*, companies(name)").eq("id", t.contact_id ?? "").maybeSingle(),
         ]);
         const count = countResult.count, views = viewsResult.count, contact = contactResult.data;
         if ((count ?? 0) >= acct[lk]) continue;
