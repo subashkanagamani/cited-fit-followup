@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { periodChange } from '@/lib/ux-rules';
 import { WithdrawInvitations } from '@/components/crm/WithdrawInvitations';
 
 const DAY = 86_400_000;
@@ -73,6 +74,7 @@ export function AccountStatistics() {
     return { totals, prev, days };
   }, [data, start.getTime(), end.getTime()]);
 
+  const periodDays = Math.round((end.getTime() - start.getTime()) / DAY);
   const exportCsv = () => {
     const csv = [["Date", ...METRICS.map((m) => m.label)].join(","), ...days.map((d) => [d.date, ...METRICS.map((m) => d[m.key])].join(","))].join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `account-statistics-${format(start, "yyyy-MM-dd")}.csv`; a.click();
@@ -81,7 +83,7 @@ export function AccountStatistics() {
   return (
     <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-base font-semibold">Account statistics</h2>
+        <h2 className="mr-auto text-base font-semibold">Activity by day</h2>
         <div className="flex flex-wrap overflow-hidden rounded-md border">
           {RANGES.map(([v, l]) => <button key={v} type="button" onClick={() => setRange(v)} className={`border-r px-3 py-1.5 text-xs last:border-r-0 ${range === v ? "bg-accent font-medium text-primary" : "hover:bg-muted"}`}>{l}</button>)}
         </div>
@@ -95,8 +97,8 @@ export function AccountStatistics() {
       <div className="mt-5 grid grid-cols-2 gap-4 rounded-lg border p-4 sm:grid-cols-3 xl:grid-cols-6">
         {METRICS.map((m) => {
           const cur = totals[m.key], p = prev[m.key];
-          const pct = p ? Math.round(((cur - p) / p) * 100) : cur ? 100 : 0;
-          return <div key={m.key} className="min-w-0"><p className="truncate text-xs text-muted-foreground">{m.label}</p><div className="mt-1 flex items-center gap-2"><span className="font-display text-2xl font-semibold tabular-nums">{isPending ? "—" : cur}</span>{!isPending && <span className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${pct > 0 ? "bg-success/10 text-success" : pct < 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>{pct > 0 ? <ArrowUp className="size-3" /> : pct < 0 ? <ArrowDown className="size-3" /> : null}{Math.abs(pct)}%</span>}</div></div>;
+          const pct = periodChange(cur, p);
+          return <div key={m.key} className="min-w-0"><p className="truncate text-xs text-muted-foreground">{m.label}</p><div className="mt-1 flex items-center gap-2"><span className="font-display text-2xl font-semibold tabular-nums">{isPending ? "—" : cur}</span>{!isPending && pct !== null && <span title={`${p} in the previous ${periodDays} ${periodDays === 1 ? "day" : "days"}`} className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${pct > 0 ? "bg-success/10 text-success" : pct < 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"}`}>{pct > 0 ? <ArrowUp className="size-3" /> : pct < 0 ? <ArrowDown className="size-3" /> : null}{Math.abs(pct)}%</span>}</div>{!isPending && <p className="mt-1 truncate text-[10px] text-muted-foreground">{pct === null ? `${p} in previous ${periodDays}d` : `vs previous ${periodDays} ${periodDays === 1 ? "day" : "days"}`}</p>}</div>;
         })}
       </div>
       <WithdrawInvitations />

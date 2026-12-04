@@ -53,7 +53,7 @@ function Imports() {
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   return <div className="space-y-6">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-3xl font-semibold">Upload review</h1><p className="mt-1 text-sm text-muted-foreground">{jobs.length} recent uploads</p></div><ContactImportDialog label="Upload leads" /></header>
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Imports</h1><p className="mt-1 text-sm text-muted-foreground">{jobs.length} recent uploads</p></div><ContactImportDialog label="Upload leads" /></header>
     {!jobs.length ? <div className="border-y py-16 text-center"><FileUp className="mx-auto mb-3 size-8 text-muted-foreground" /><p>No uploads awaiting review.</p></div> : <>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]"><Select value={id ?? ''} disabled={busy} onValueChange={v => { setChosen(v); setPage(1); setSelected([]); navigate({ search: { job: v } }); }}><SelectTrigger aria-label="Upload"><SelectValue /></SelectTrigger><SelectContent>{jobs.map(j => <SelectItem key={j.id} value={j.id}>{j.source} · {j.total_rows.toLocaleString()} · {j.state}</SelectItem>)}</SelectContent></Select>
       <Select value={state} disabled={busy} onValueChange={v => { setState(v as typeof state); setPage(1); setSelected([]); }}><SelectTrigger aria-label="Row outcome"><SelectValue /></SelectTrigger><SelectContent>{['all','ready','invalid','excluded','imported','duplicate','suppressed'].map(s => <SelectItem key={s} value={s}>{s === 'all' ? 'All outcomes' : s}</SelectItem>)}</SelectContent></Select></div>

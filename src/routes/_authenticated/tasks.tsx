@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { EntityPage } from "@/components/crm/EntityPage";
@@ -23,7 +23,8 @@ function TasksPage() {
   return (
     <EntityPage
       table="tasks" filter={filter} description="Calls, meetings and follow-ups."
-      headerExtra={
+      headerExtra={<>
+        <Button variant="outline" asChild><Link to="/linkedin" search={{ tab: "tasks" }}>LinkedIn steps queue</Link></Button>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="open">Open</TabsTrigger>
@@ -32,7 +33,7 @@ function TasksPage() {
             <TabsTrigger value="all">All</TabsTrigger>
           </TabsList>
         </Tabs>
-      }
+      </>}
       rowActions={(r) => r.status !== "completed" && (
         <Button size="icon" variant="ghost" aria-label="Mark complete" onClick={() => save.mutate({ id: r.id, status: "completed", title: r.title })}>
           <Check className="size-4 text-success" />

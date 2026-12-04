@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
 const safeDate = (value: unknown) => { const d = value ? new Date(value as string) : null; return d && !Number.isNaN(d.getTime()) ? format(d, "MMM d, yyyy") : ""; };
+import { useOutreachTotals } from "@/lib/outreach-metrics";
 import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag, ZoomIn, ZoomOut, Maximize2, Hand } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,6 +93,7 @@ function useCampaignData() {
 
 export function LinkedinCampaigns() {
   const qc = useQueryClient();
+  const { data: totals } = useOutreachTotals(null);
   const { campaigns, enrollments, tasks, lists } = useCampaignData();
   const [q, setQ] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
@@ -136,7 +138,7 @@ export function LinkedinCampaigns() {
 
   return (
     <div className="space-y-6">
-      <div className="campaign-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Total leads", enrollments.length, Users], ["Requests sent", campaigns.reduce((n, c) => n + c.requests_sent, 0), UserPlus], ["Connections", enrollments.filter((e) => e.connected_at).length, ShieldCheck], ["Replies", enrollments.filter((e) => e.replied_at).length, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5 shadow-soft"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p></div>; })}</div>
+      <div className="campaign-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Prospects in campaigns", enrollments.length, Users], ["Requests sent", totals?.requests ?? 0, UserPlus], ["Accepted", totals?.accepted ?? 0, ShieldCheck], ["Replied", totals?.replied ?? 0, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5 shadow-soft"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p><p className="mt-1 text-[10px] text-muted-foreground">All time</p></div>; })}</div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="relative min-w-[200px] flex-1 max-w-md">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -147,7 +149,7 @@ export function LinkedinCampaigns() {
       </div>
 
       <div className="mt-6 hidden grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] gap-6 border-b pb-3 text-sm text-muted-foreground xl:grid">
-        <span>Overview</span><span>Leads</span><span>LinkedIn</span><span className="w-44">Status</span>
+        <span>Campaign</span><span>Prospects</span><span>Results</span><span className="w-44">Status</span>
       </div>
       {!shown.length && <div className="flex flex-col items-center justify-center gap-4 border-b py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-accent text-primary"><GitBranch className="size-7" /></span><p className="text-sm font-semibold">{q || activeOnly ? "No matching campaigns" : "No campaigns yet"}</p><Button variant="outline" onClick={() => setEditing(null)}><Plus />New campaign</Button></div>}
       {pagination.pageRows.map((c) => {
@@ -159,7 +161,7 @@ export function LinkedinCampaigns() {
               <Button asChild variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground"><Link to="/campaign-details/$campaignId" params={{ campaignId: c.id }}><span className="truncate">{c.name}</span></Link></Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
               <CampaignStatusBar counts={s.statuses} />
             </div>
-            <Stat rows={[["All leads", String(s.leads)], ["Contacted", String(contacted)]]} />
+            <Stat rows={[["Prospects", String(s.leads)], ["Contacted", String(contacted)]]} />
             <Stat rows={[["Accepted", pct(s.accepted, contacted), s.accepted], ["Replied", pct(s.replied, contacted), s.replied]]} />
             <div className="flex w-44 flex-col gap-2">
               <div className="flex items-center gap-3">

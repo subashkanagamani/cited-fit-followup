@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Download, Pencil, Plus, Search, Trash2, Upload, LayoutGrid, List, Users } from "lucide-react";
+import { Download, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -107,7 +107,6 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
   return (
     <div className="space-y-6">
       <PageHeader title={table === 'contacts' ? 'Prospects' : cfg.title} description={description}>
-        {table === 'contacts' && <div className="flex rounded-md bg-muted p-1"><Button size="sm" variant={view === 'table' ? 'outline' : 'ghost'} onClick={() => setView('table')}><List />Table</Button><Button size="sm" variant={view === 'board' ? 'outline' : 'ghost'} onClick={() => setView('board')}><LayoutGrid />Board</Button></div>}
         {headerExtra}
         {importable && (
           <>
@@ -125,7 +124,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
       </div><span className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-success" />{rows.length} records</span></div>
 
       {table === 'contacts' && <ProspectFilters value={prospectFilters} onChange={setProspectFilters} rows={data} lists={contactLists} />}
-      <SavedConfigurations kind="view" entity={table} config={{q,view,filters:prospectFilters}} onApply={value=>{if(!value||typeof value!=='object'||Array.isArray(value))return;setQ(typeof value['q']==='string'?value['q']:'');setView(value['view']==='board'?'board':'table');const f=value['filters'];if(f&&typeof f==='object'&&!Array.isArray(f))setProspectFilters(Object.fromEntries(Object.entries(emptyProspectFilters).map(([key,defaultValue])=>[key,typeof f[key]==='string'?f[key]:defaultValue])) as typeof emptyProspectFilters);setSelected(new Set());}} />
+      <SavedConfigurations kind="view" entity={table} config={{q,view,filters:prospectFilters}} onApply={value=>{if(!value||typeof value!=='object'||Array.isArray(value))return;setQ(typeof value['q']==='string'?value['q']:'');setView('table');const f=value['filters'];if(f&&typeof f==='object'&&!Array.isArray(f))setProspectFilters(Object.fromEntries(Object.entries(emptyProspectFilters).map(([key,defaultValue])=>[key,typeof f[key]==='string'?f[key]:defaultValue])) as typeof emptyProspectFilters);setSelected(new Set());}} />
 
       {selIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5">

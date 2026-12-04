@@ -1,4 +1,13 @@
 # Internal outbound platform — uploaded build plan
+
+# UX fix plan (uploaded 4 Dec 2026) + violet rebrand
+- [x] Violet palette, Manrope, Spark logo and tab icon across the site.
+- [x] Phase 1: one definition for outreach totals with the period shown; % changes hidden on small bases; LinkedIn/email status read from real connected accounts; setup guide ticks on real events and hides when done; alerts grouped per cause per day; plain-language activity; ₹ default.
+- [x] Phase 2: flat 7-item menu + Settings with page tabs per section; duplicate campaign table, second Tasks link, Integration preparation link, unbuilt integration cards and LinkedIn Posts tab removed; Prospects filters collapsed; board view removed from People; setup cards for unconnected email newsletter/WhatsApp.
+- [ ] Phase 3 (not built): one campaign builder for every channel with Write with AI as a step; Approvals as a banner inside campaign detail; activity queue inside campaign detail; Inbox Interested/Not interested/Meeting booked actions that move Pipeline; lists and smart lists on one page; imports merged into the Prospects screen; Settings as one left sub-menu page.
+- [ ] One Pipeline board: held by the user's decision to keep Deals and Prospect stages as two tabs for now.
+- [ ] Per-workspace currency setting (₹ is the default everywhere except provider cost estimates, which stay in USD).
+- [ ] Signed-in check of the new menu and Home with real data: needs the user's login.
 - [x] Current inbox request: LinkedIn and All replies use same-sender confirmed campaign invitations and exact attendee identities; latest text/time/direction are retrieved and cached rather than generic labels. Eighteen tests passed; live read-only check excluded 20 personal chats and verified ten campaign-lead previews; no sends. Own-inbox screen verification remains unavailable: requester has no matched login and the temporary test user stops at onboarding. Publish code to apply the new inbox behavior.
 - [x] Live campaign repair: the deployed sender completed Sandipan's invitation, LinkedIn confirmed it, campaign counters updated, and the runner lease released normally.
 - [x] Keep campaign limits and launch rules unchanged; run independent safeguards together and separate email-sequence and acceptance-sync schedules.

@@ -81,7 +81,7 @@ function EmailAccounts() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Email accounts" />
+        <PageHeader title="Mailboxes" />
         <Button onClick={() => setAdding(true)}><Plus className="size-4" />Add new</Button>
       </div>
       {!!data.length && <MailboxSetup accounts={data} />}

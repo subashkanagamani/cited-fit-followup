@@ -82,6 +82,19 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
     }
   };
 
+  if (integ && !connected) return (
+    <div className="space-y-4">
+      {banner}
+      <section className="mx-auto max-w-xl rounded-lg border bg-card p-8 text-center shadow-soft">
+        <span className="mx-auto grid size-12 place-items-center rounded-lg bg-accent text-primary"><Send className="size-6" /></span>
+        <h2 className="mt-4 text-lg font-semibold">{channel === "email" ? "Set up email newsletters" : "Set up WhatsApp"}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{channel === "email" ? "Send one email to many prospects at once, from your own domain." : "Send approved WhatsApp templates to prospects who agreed to hear from you."}</p>
+        <p className="mt-4 text-sm"><span className="font-medium">You need:</span> {channel === "email" ? "a domain you own and access to its DNS settings." : "a Meta business account, a WhatsApp phone number and approved templates."}</p>
+        {channel === "email" ? <p className="mt-5 text-sm text-muted-foreground">Open the <b className="text-foreground">Sender domain</b> tab above to verify your domain. Campaigns appear here once it is verified.</p> : <Button asChild className="mt-5"><Link to="/connections">Connect WhatsApp</Link></Button>}
+      </section>
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       {integ && !connected && (

@@ -66,7 +66,7 @@ function Sequences() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Sales sequences" />
+        <PageHeader title="Email campaigns" />
         <Button onClick={() => setEditing({ id: "", name: "", status: "active", steps: [{ type: "email", delay_days: 0, subject: "", body: "" }], settings: DEFAULT_SETTINGS, created_at: "" })}><Plus className="size-4" />Create sequence</Button>
       </div>
       <p className="text-sm text-muted-foreground">Personal 1:1 emails sent from your own <Link to="/email-accounts" className="font-medium text-primary">email account</Link>, mixed with call and LinkedIn tasks. Leads are removed automatically the moment they reply. For bulk newsletters, use <Link to="/email" className="font-medium text-primary">Marketing email</Link>.</p>

@@ -21,7 +21,7 @@ import { disconnectLinkedin, disconnectUnipile, getIntegrationStatus, linkedinSt
 import { Input } from "@/components/ui/input";
 import { refreshLinkedinAccount, saveLinkedinAccountControls } from "@/lib/linkedin.functions";
 import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
-import { OutreachReports, OutreachControls } from "@/components/crm/OutreachOperations";
+import { OutreachControls } from "@/components/crm/OutreachOperations";
 import { reviewFailedTask } from "@/lib/outreach.functions";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "@/components/crm/ListPagination";
@@ -29,7 +29,7 @@ import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
   validateSearch: z.object({ li_connected: z.coerce.string().optional().catch(undefined), li_error: z.coerce.string().optional().catch(undefined), tab: z.enum(["campaigns", "inbox", "tasks", "reports"]).optional().catch(undefined) }),
-  head: () => ({ meta: [{ title: "LinkedIn — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "LinkedIn accounts — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn accounts — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LinkedinPage,
 });
 
@@ -269,18 +269,15 @@ function LinkedinPage() {
   }, [search.li_connected, search.li_error]);
   return (
     <div className="space-y-6">
-      <PageHeader title="Outreach tools" description="Sending activity, reporting, engagement and account safety." />
-      <Tabs key={search.tab} defaultValue={search.li_connected || search.li_error ? "accounts" : search.tab ?? "tasks"} className="space-y-6">
+      <PageHeader title="LinkedIn accounts" description="Connected accounts, sending limits, safety and the activity queue." />
+      <Tabs key={search.tab} defaultValue={search.tab === "tasks" ? "tasks" : "accounts"} className="space-y-6">
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="tasks">Activity queue</TabsTrigger>
-          <TabsTrigger value="engagement">Engagement</TabsTrigger><TabsTrigger value="reports">Reports</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="posts">Posts</TabsTrigger><TabsTrigger value="accounts">Accounts</TabsTrigger>
+          <TabsTrigger value="accounts">Accounts & limits</TabsTrigger><TabsTrigger value="controls">Safety & team</TabsTrigger><TabsTrigger value="tasks">Activity queue</TabsTrigger><TabsTrigger value="engagement">Engagement</TabsTrigger>
         </TabsList>
-        <TabsContent value="engagement"><OutreachEngagement /></TabsContent><TabsContent value="reports"><OutreachReports /></TabsContent><TabsContent value="controls"><OutreachControls /></TabsContent>
-        <TabsContent value="inbox"><Button asChild><Link to="/inbox">Open inbox</Link></Button></TabsContent>
+        <TabsContent value="accounts"><AutomationAccounts /></TabsContent>
+        <TabsContent value="controls"><OutreachControls /></TabsContent>
         <TabsContent value="tasks"><ActionTasks /></TabsContent>
-        <TabsContent value="campaigns"><Button asChild><Link to="/campaigns">Open campaigns</Link></Button></TabsContent>
-        <TabsContent value="posts"><Posts /></TabsContent>
-        <TabsContent value="accounts" className="space-y-10"><AutomationAccounts /><Accounts /></TabsContent>
+        <TabsContent value="engagement"><OutreachEngagement /></TabsContent>
       </Tabs>
     </div>
   );

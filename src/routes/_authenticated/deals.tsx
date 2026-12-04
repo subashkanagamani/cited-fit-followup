@@ -41,7 +41,7 @@ function Board({ toggle }: { toggle: React.ReactNode }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Deals" description="Drag cards between stages.">
+      <PageHeader title="Pipeline" description="Drag cards between stages.">
         {toggle}
         <Button onClick={() => { setEditing(null); setOpen(true); }}>New deal</Button>
       </PageHeader>

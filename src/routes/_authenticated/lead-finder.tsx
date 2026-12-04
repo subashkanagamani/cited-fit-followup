@@ -156,7 +156,7 @@ function LeadFinderPage() {
   const [mode, setMode] = useState<"sn" | "ai">("sn");
   return (
     <div className="space-y-6">
-      <PageHeader title="Lead finder" description="Search leads with every Sales Navigator filter, or describe your ideal customer and let AI find buyers." />
+      <PageHeader title="Find leads" description="Search leads with every Sales Navigator filter, or describe your ideal customer and let AI find buyers." />
       <Tabs value={mode} onValueChange={(v) => setMode(v as "sn")}><TabsList><TabsTrigger value="sn">Sales Navigator search</TabsTrigger><TabsTrigger value="ai">AI ideal-customer finder</TabsTrigger></TabsList></Tabs>
       {mode === "sn" ? <SalesNavSearch /> :
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">

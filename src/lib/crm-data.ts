@@ -141,7 +141,7 @@ export function useBulkRemove(table: TableName) {
 
 export const fullName = (c?: Row) => (c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : "");
 export const refLabel = (r?: Row) => (r ? r.name ?? fullName(r) ?? r.title : "");
-export const money = (n: number) => new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
+export const money = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n || 0);
 
 export function matchSegment(c: Row, field: string, op: string, value: string) {
   const v = c[field];

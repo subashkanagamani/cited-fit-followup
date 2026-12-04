@@ -28,10 +28,11 @@
 - Keep plan calculations in the client-safe minor-unit catalog and actual subscription state in provider-owned server records; this separates price previews from payment entitlements.
 - Current-workspace roles come from saas_workspace_members; legacy user_roles grants no permissions. Provider settings remain workspace-scoped.
 - Inbox shares normalized attendee photos across list, thread and details with initials fallback; narrow screens use a details sheet to keep the composer accessible.
-- Navigation reuses existing workflow screens; Campaigns expands to channel/automation routes and Analytics reuses OutreachReports; saved custom reports use campaign records.
+- The menu is defined once in `src/lib/navigation.ts`; the layout derives the sidebar and the per-section page tabs from it, so adding a page means adding it there, never a second menu. Reports reuses OutreachReports and AccountStatistics; saved custom reports use campaign records.
+- Outreach totals (contacted, requests, accepted, replied, meetings) come only from `src/lib/outreach-metrics.ts` and show their period; % changes, alert grouping and activity wording come from `src/lib/ux-rules.ts`, so screens cannot disagree.
 - Normalize duplicate identities; formatting cannot hide matches.
 - New email campaigns use EmailBuilder unsaved drafts, inserted only on Save to avoid orphan drafts.
-- AppLogo and favicon share the uploaded logo for consistent branding.
+- AppLogo and favicon share the uploaded logo; its wordmark is dark, so place it on light surfaces only.
 - Sales sequences send 1:1 from directly connected mailboxes (Google/Microsoft sign-in or encrypted SMTP) in the runner cron with per-mailbox caps, not the LinkedIn provider.
 - Campaign details reuse wizard/audience controls; bars count leads, charts count completed actions and acceptance/reply dates, not conditions.
 

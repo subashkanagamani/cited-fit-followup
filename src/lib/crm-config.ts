@@ -150,7 +150,7 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
     ],
   },
   segments: {
-    title: "Segments", singular: "segment",
+    title: "Smart lists", singular: "smart list",
     searchKeys: ["name"],
     fields: [
       { key: "name", label: "Segment name", type: "text", required: true, list: true },
@@ -170,7 +170,7 @@ export const ENTITIES: Record<TableName, { title: string; singular: string; fiel
     ],
   },
   email_campaigns: {
-    title: "Email campaigns", singular: "email campaign",
+    title: "Email newsletters", singular: "newsletter",
     searchKeys: ["name", "subject"],
     fields: [
       { key: "name", label: "Campaign name", type: "text", required: true, list: true },
