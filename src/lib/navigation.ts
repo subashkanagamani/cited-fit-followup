@@ -12,6 +12,7 @@ export const SECTIONS = [
     { to: '/whatsapp', label: 'WhatsApp' },
     { to: '/ai-outreach', label: 'Write with AI' },
     { to: '/campaign-review', label: 'Approvals' },
+    { to: '/automations', label: 'Automations' },
   ] },
   { key: 'prospects', label: 'Prospects', to: '/contacts', extra: [], tabs: [
     { to: '/contacts', label: 'People' },
@@ -36,7 +37,6 @@ export const SECTIONS = [
     { to: '/linkedin', label: 'LinkedIn accounts' },
     { to: '/email-accounts', label: 'Mailboxes' },
     { to: '/integrations', label: 'Integrations' },
-    { to: '/automations', label: 'Automations' },
     { to: '/notifications', label: 'Notifications' },
     { to: '/cost-controls', label: 'Billing & usage' },
     { to: '/team', label: 'Team' },
