@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Linkedin, LogOut, Mail, MessageCircle, ArrowRight, Plus } from 'lucide-react';
 import { useOutreachBoard } from '@/lib/outreach-board';
+import { countResetsAt, dailyCap } from '@/lib/sending-limits';
 import { ago, initials } from '@/lib/dates';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -68,11 +69,12 @@ function Channels() {
         {accounts.map(a => { const sent = board?.sentToday.get(a.id) ?? { invite: 0, message: 0 }; const held = a.invites_paused_until && a.invites_paused_until > now; const ok = a.status === 'ok' && !a.paused; return (
           <div key={a.id} className="grid items-center gap-4 border-t px-6 py-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <div className="flex min-w-0 items-center gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-primary">{initials(a.name || 'LinkedIn')}</span><div className="min-w-0"><p className="truncate font-semibold">{a.name || 'LinkedIn account'}</p><p className="flex items-center gap-1.5 truncate text-sm text-muted-foreground"><span className={`size-1.5 shrink-0 rounded-full ${ok && !held ? 'bg-success' : 'bg-warning'}`} />{a.status !== 'ok' ? 'Needs reconnecting' : a.paused ? 'Paused' : held ? 'Requests paused by LinkedIn’s weekly limit' : 'Healthy'}{a.last_checked_at ? ` · checked ${ago(a.last_checked_at)}` : ''}</p></div></div>
-            <Bar label="Requests today" used={sent.invite} limit={a.daily_invites} />
-            <Bar label="Messages today" used={sent.message} limit={a.daily_messages} />
+            <Bar label="Requests today" used={sent.invite} limit={dailyCap(a.daily_invites, a)} />
+            <Bar label="Messages today" used={sent.message} limit={dailyCap(a.daily_messages, a)} />
             <Button variant="outline" asChild><Link to="/linkedin">Manage</Link></Button>
           </div>
         ); })}
+        {accounts.length > 0 && <p className="border-t px-6 py-3 text-sm text-muted-foreground">Today’s limits already include the weekend and warm-up reductions. The daily count starts again at {countResetsAt()}.</p>}
         <div className="border-t px-6 py-4">{data && !data.unipile ? <p className="text-sm text-muted-foreground">LinkedIn sending isn’t switched on for this workspace yet. <Link to="/connections" className="font-semibold text-primary hover:underline">Set it up</Link></p> : <button type="button" disabled={busy} onClick={startConnect} className="inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline disabled:opacity-50"><Plus className="size-4" />Add LinkedIn account</button>}</div>
       </article>
 

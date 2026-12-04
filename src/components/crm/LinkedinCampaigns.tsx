@@ -28,7 +28,7 @@ import { ReplyStopRules } from "@/components/crm/ReplyStopRules";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "./ListPagination";
 import { PageHeader, FilterChip } from "./PageHeader";
-import { useOutreachBoard } from "@/lib/outreach-board";
+import { all, useOutreachBoard } from "@/lib/outreach-board";
 import { rate } from "@/lib/outreach-metrics";
 import { ago, shortWhen } from "@/lib/dates";
 import { useRows } from "@/lib/crm-data";
@@ -90,8 +90,8 @@ const pct = (n: number, d: number) => (d ? `${((n / d) * 100).toFixed(1).replace
 
 function useCampaignData() {
   const campaigns = useQuery({ queryKey: ["li-campaigns"], queryFn: async () => (await supabase.from("linkedin_campaigns").select("*").order("created_at", { ascending: false })).data ?? [] });
-  const enrollments = useQuery({ queryKey: ["li-enrollments"], queryFn: async () => (await supabase.from("linkedin_enrollments").select("*")).data ?? [] });
-  const tasks = useQuery({ queryKey: ["linkedin_tasks", "campaign-stats"], queryFn: async () => (await supabase.from("linkedin_tasks").select("*")).data ?? [] });
+  const enrollments = useQuery({ queryKey: ["li-enrollments"], queryFn: () => all<any>((a, b) => supabase.from("linkedin_enrollments").select("*").order("id").range(a, b)) });
+  const tasks = useQuery({ queryKey: ["linkedin_tasks", "campaign-stats"], queryFn: () => all<any>((a, b) => supabase.from("linkedin_tasks").select("*").order("id").range(a, b)) });
   const lists = useQuery({ queryKey: ["contact_lists"], queryFn: async () => (await supabase.from("contact_lists").select("*").order("created_at", { ascending: false })).data ?? [] });
   return { campaigns: campaigns.data ?? [], enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
 }

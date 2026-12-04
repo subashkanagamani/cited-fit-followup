@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { format } from "date-fns";
+import { all } from "@/lib/outreach-board";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,17 +47,19 @@ export function AccountStatistics() {
     queryKey: ["account-stats", prevStart.toISOString(), end.toISOString(), campaign],
     queryFn: async () => {
       const lo = prevStart.toISOString(), hi = end.toISOString();
-      let ev = supabase.from("outreach_action_events").select("kind,created_at").in("status", ["sent", "uncertain"]).gte("created_at", lo).lt("created_at", hi).limit(10000);
-      let acc = supabase.from("linkedin_enrollments").select("connected_at").gte("connected_at", lo).lt("connected_at", hi).limit(10000);
-      let rep = supabase.from("linkedin_enrollments").select("replied_at").gte("replied_at", lo).lt("replied_at", hi).limit(10000);
-      if (campaign !== "all") { ev = ev.eq("campaign_id", campaign); acc = acc.eq("campaign_id", campaign); rep = rep.eq("campaign_id", campaign); }
-      const em = campaign === "all" ? supabase.from("campaign_recipients").select("sent_at").eq("channel", "email").gte("sent_at", lo).lt("sent_at", hi).limit(10000) : null;
-      const [e, a, r, m] = await Promise.all([ev, acc, rep, em]);
+      // Read every row page by page: a single request stops at 1,000 and would undercount busy periods.
+      const one = campaign !== "all";
+      const [e, a, r, m] = await Promise.all([
+        all<{ kind: string; created_at: string }>((x, y) => { const q = supabase.from("outreach_action_events").select("kind,created_at").in("status", ["sent", "uncertain"]).gte("created_at", lo).lt("created_at", hi); return (one ? q.eq("campaign_id", campaign) : q).order("id").range(x, y); }),
+        all<{ connected_at: string | null }>((x, y) => { const q = supabase.from("linkedin_enrollments").select("connected_at").gte("connected_at", lo).lt("connected_at", hi); return (one ? q.eq("campaign_id", campaign) : q).order("id").range(x, y); }),
+        all<{ replied_at: string | null }>((x, y) => { const q = supabase.from("linkedin_enrollments").select("replied_at").gte("replied_at", lo).lt("replied_at", hi); return (one ? q.eq("campaign_id", campaign) : q).order("id").range(x, y); }),
+        one ? [] : all<{ sent_at: string | null }>((x, y) => supabase.from("campaign_recipients").select("sent_at").eq("channel", "email").gte("sent_at", lo).lt("sent_at", hi).order("id").range(x, y)),
+      ]);
       const rows: { key: Key; at: string }[] = [];
-      for (const x of e.data ?? []) { const key = x.kind === "view" ? "views" : x.kind === "invite" ? "invites" : x.kind === "message" ? "messages" : null; if (key) rows.push({ key, at: x.created_at }); }
-      for (const x of a.data ?? []) if (x.connected_at) rows.push({ key: "accepted", at: x.connected_at });
-      for (const x of r.data ?? []) if (x.replied_at) rows.push({ key: "replied", at: x.replied_at });
-      for (const x of m?.data ?? []) if (x.sent_at) rows.push({ key: "emails", at: x.sent_at });
+      for (const x of e) { const key = x.kind === "view" ? "views" : x.kind === "invite" ? "invites" : x.kind === "message" ? "messages" : null; if (key) rows.push({ key, at: x.created_at }); }
+      for (const x of a) if (x.connected_at) rows.push({ key: "accepted", at: x.connected_at });
+      for (const x of r) if (x.replied_at) rows.push({ key: "replied", at: x.replied_at });
+      for (const x of m) if (x.sent_at) rows.push({ key: "emails", at: x.sent_at });
       return rows;
     },
   });

@@ -1,0 +1,9 @@
+CREATE OR REPLACE FUNCTION public.capture_workspace_notification()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$ DECLARE k text; t text; m text; u uuid; BEGIN IF TG_TABLE_NAME='outreach_alerts' THEN k:=CASE WHEN NEW.kind='hot_lead' THEN 'hot_lead' ELSE 'blocked_campaign' END; t:=NEW.title; m:=NEW.message; u:=NEW.owner_id; ELSIF TG_TABLE_NAME='email_reply_threads' THEN IF NEW.classification NOT IN ('interested','booked') AND NEW.stage NOT IN ('hot','demo') THEN RETURN NEW; END IF; IF TG_OP='UPDATE' AND (OLD.classification IN ('interested','booked') OR OLD.stage IN ('hot','demo')) THEN RETURN NEW; END IF; k:='hot_lead'; t:='Email lead ready for follow-up'; m:=NEW.subject; SELECT user_id INTO u FROM public.mailboxes WHERE id=NEW.mailbox_id AND workspace_id=NEW.workspace_id; ELSE IF NEW.status NOT IN ('failed','paused') THEN RETURN NEW; END IF; IF TG_OP='UPDATE' AND NEW.status=OLD.status AND coalesce(to_jsonb(NEW)->>'last_error',to_jsonb(NEW)->>'error','')=coalesce(to_jsonb(OLD)->>'last_error',to_jsonb(OLD)->>'error','') THEN RETURN NEW; END IF; k:='blocked_campaign'; t:='Outreach needs attention'; m:=coalesce(to_jsonb(NEW)->>'last_error',to_jsonb(NEW)->>'error');
+-- A pause with no error is someone pausing a campaign; the dispatch markers are set before every send and cleared on success.
+IF m IS NULL OR m='' THEN IF NEW.status='paused' THEN RETURN NEW; END IF; m:='Sending paused'; END IF;
+IF m='Delivery reserved — verify before resuming' OR m LIKE 'Dispatch reserved%' THEN RETURN NEW; END IF; u:=coalesce((to_jsonb(NEW)->>'enrolled_by')::uuid,(to_jsonb(NEW)->>'owner_id')::uuid); END IF; INSERT INTO public.workspace_notifications(workspace_id,kind,event_key,title,message,target_user_id) VALUES(NEW.workspace_id,k,TG_TABLE_NAME||':'||NEW.id::text||':'||md5(k||coalesce(m,'')),t,left(coalesce(m,''),2000),u) ON CONFLICT DO NOTHING; RETURN NEW; END $function$;

@@ -436,7 +436,9 @@ async function contactsFor(db: Awaited<ReturnType<typeof admin>>, workspaceId: s
 
 /** Webhook replays must not duplicate CRM timeline entries. */
 async function recordActivityOnce(db: Awaited<ReturnType<typeof admin>>, row: { entity_id: string; kind: string; summary: string; owner_id: string; workspace_id: string }) {
-  const { data: existing } = await db.from("activities").select("id").eq("entity_type", "contact").eq("entity_id", row.entity_id).eq("kind", row.kind).eq("workspace_id", row.workspace_id).gte("created_at", new Date(Date.now() - 3600000).toISOString()).limit(1);
+  // LinkedIn repeats the "accepted" notice hours later, and a request is only accepted once, so that one is recorded a single time ever.
+  const since = row.kind === "linkedin_connected" ? new Date(0) : new Date(Date.now() - 3600000);
+  const { data: existing } = await db.from("activities").select("id").eq("entity_type", "contact").eq("entity_id", row.entity_id).eq("kind", row.kind).eq("workspace_id", row.workspace_id).gte("created_at", since.toISOString()).limit(1);
   if (existing?.length) return;
   await db.from("activities").insert({ entity_type: "contact", ...row });
 }

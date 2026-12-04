@@ -13,6 +13,7 @@ import { ENTITIES } from "@/lib/crm-config";
 import { fullName, useRows, useSave, type Row } from "@/lib/crm-data";
 import { ACTION_LABEL, fillStep, finishLinkedinStep } from "@/lib/linkedin-steps";
 import { useNeedsReply } from "@/lib/inbox-queries";
+import { manualSteps, whenOf, type When } from "@/lib/task-due";
 import { useOutreachBoard } from "@/lib/outreach-board";
 import { initials, shortWhen } from "@/lib/dates";
 import { pageHead } from "@/lib/page-head";
@@ -23,7 +24,6 @@ export const Route = createFileRoute("/_authenticated/tasks")({
   component: TasksPage,
 });
 
-type When = 'today' | 'overdue' | 'upcoming' | 'done';
 type Kind = 'step' | 'reply' | 'task';
 type Item = { key: string; kind: Kind; icon: LucideIcon; title: string; sub: string; when: When; due: string | null; raw: Row; call?: boolean };
 const GROUPS: { kind: Kind; title: string; hint: string }[] = [
@@ -31,14 +31,6 @@ const GROUPS: { kind: Kind; title: string; hint: string }[] = [
   { kind: 'reply', title: 'Replies to answer', hint: 'Created automatically when a prospect replies' },
   { kind: 'task', title: 'Your tasks', hint: 'Calls, meetings and follow-ups you added' },
 ];
-
-function whenOf(due: string | null, done: boolean): When {
-  if (done) return 'done';
-  if (!due) return 'upcoming';
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const t = new Date(due).getTime();
-  return t < start.getTime() ? 'overdue' : t < start.getTime() + 86400000 ? 'today' : 'upcoming';
-}
 
 function TasksPage() {
   const qc = useQueryClient();
@@ -51,7 +43,7 @@ function TasksPage() {
   const { data: contacts = [] } = useRows("contacts");
   const { data: board } = useOutreachBoard();
   const { data: replies = [] } = useNeedsReply();
-  const { data: steps = [] } = useQuery({ queryKey: ["linkedin_tasks", "manual"], queryFn: async () => { const { data, error } = await supabase.from("linkedin_tasks").select("*").eq("automated", false).in("status", ["pending", "done"]).order("due_at").limit(500); if (error) throw error; return data ?? []; } });
+  const { data: steps = [] } = useQuery(manualSteps);
   const person = useMemo(() => new Map(contacts.map(c => [c.id, c])), [contacts]);
 
   const items: Item[] = [

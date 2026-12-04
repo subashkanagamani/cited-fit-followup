@@ -13,9 +13,16 @@ export function useRows(table: TableName | "activities" | "notes" | "profiles", 
   return useQuery({
     queryKey: [table], staleTime: 60000, ...options,
     queryFn: async () => {
-      const { data, error } = await db(table).select("*").order(order, { ascending: false }).limit(2000);
-      if (error) throw error;
-      return (data ?? []) as Row[];
+      // One request returns at most 1,000 rows, so read page by page; feeds only need the newest page.
+      const cap = table === "activities" || table === "notes" ? 1000 : 20000;
+      const rows: Row[] = [];
+      for (let from = 0; from < cap; from += 1000) {
+        const { data, error } = await db(table).select("*").order(order, { ascending: false }).order("id").range(from, from + 999);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+      return rows;
     },
   });
 }

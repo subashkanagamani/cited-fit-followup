@@ -52,9 +52,9 @@ function PipelinePage() {
   const cards = [...(board?.byContact.entries() ?? [])].filter(([, p]) => p.stage !== 'not_contacted' && (campaign === 'all' || p.campaignId === campaign) && (account === 'all' || p.accountId === account)).sort((a, b) => (b[1].at ?? '').localeCompare(a[1].at ?? ''));
   const inProgress = cards.filter(([, p]) => p.stage !== 'lost').length;
   const lost = cards.length - inProgress;
-  const setOutcome = async (enrollmentId: string, outcome: 'won' | 'unqualified' | 'none') => {
+  const setOutcome = async (enrollmentId: string, outcome: 'won' | 'lost' | 'unqualified') => {
     const { error } = await supabase.from('linkedin_enrollments').update({ outcome }).eq('id', enrollmentId);
-    if (error) toast.error(error.message); else { toast.success(outcome === 'won' ? 'Marked as won' : outcome === 'none' ? 'Moved back' : 'Marked as lost'); void qc.invalidateQueries({ queryKey: ['outreach-board'] }); }
+    if (error) toast.error(error.message); else { toast.success(outcome === 'won' ? 'Marked as won' : outcome === 'unqualified' ? 'Moved back' : 'Marked as lost'); void qc.invalidateQueries({ queryKey: ['outreach-board'] }); }
   };
 
   return (
@@ -78,7 +78,7 @@ function PipelinePage() {
                       <p className="mt-2 truncate text-sm text-muted-foreground">{stage === 'contacted' ? companyName.get(c?.company_id) || board?.campaignName.get(p.campaignId) : board?.campaignName.get(p.campaignId)}</p>
                       <p className={`mt-1.5 flex items-center gap-1.5 text-[13px] font-medium ${st.urgent ? 'text-highlight-foreground' : 'text-muted-foreground'}`}><Clock className="size-3.5 shrink-0" />{st.text}</p>
                     </Link>
-                    {['replied', 'interested', 'meeting', 'won'].includes(stage) && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="absolute right-1.5 top-1.5 size-7" aria-label={`Move ${name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{stage !== 'won' && <DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'won')}>Mark as won</DropdownMenuItem>}{stage === 'won' && <DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'none')}>Move back</DropdownMenuItem>}<DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'unqualified')}>Mark as lost</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
+                    {['replied', 'interested', 'meeting', 'won'].includes(stage) && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="absolute right-1.5 top-1.5 size-7" aria-label={`Move ${name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">{stage !== 'won' && <DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'won')}>Mark as won</DropdownMenuItem>}{stage === 'won' && <DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'unqualified')}>Move back</DropdownMenuItem>}<DropdownMenuItem onSelect={() => setOutcome(p.enrollmentId, 'lost')}>Mark as lost</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
                   </article>
                 ); })}
                 {column.length > limit && <button type="button" className="px-1.5 text-sm font-semibold text-primary hover:underline" onClick={() => setMore(m => ({ ...m, [stage]: limit + 20 }))}>+ {column.length - limit} more</button>}

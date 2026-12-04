@@ -13,7 +13,8 @@ const has = (list: string[], v?: string | null) => !!v && list.includes(v);
 
 export function stageOf(p: { contacted: boolean; connected_at?: string | null; replied_at?: string | null; outcome?: string | null; classification?: string | null }): Stage {
   if (has(['won'], p.outcome)) return 'won';
-  if (has(['unqualified', 'lost', 'not_interested'], p.outcome) || p.classification === 'not_interested') return 'lost';
+  // 'unqualified' is the value every enrollment starts with, so it means "no outcome yet", never lost.
+  if (has(['lost', 'not_interested'], p.outcome) || p.classification === 'not_interested') return 'lost';
   if (has(['booked'], p.outcome) || p.classification === 'booked') return 'meeting';
   if (has(['interested', 'qualified'], p.outcome) || p.classification === 'interested') return 'interested';
   if (p.replied_at) return 'replied';
@@ -22,5 +23,5 @@ export function stageOf(p: { contacted: boolean; connected_at?: string | null; r
 }
 
 /** Outcome buttons in the Inbox → the value stored on the conversation and on the campaign enrollment. */
-export const OUTCOMES = { interested: { classification: 'interested', outcome: 'interested', label: 'Interested' }, not_interested: { classification: 'not_interested', outcome: 'unqualified', label: 'Not interested' }, booked: { classification: 'booked', outcome: 'booked', label: 'Meeting booked' } } as const;
+export const OUTCOMES = { interested: { classification: 'interested', outcome: 'interested', label: 'Interested' }, not_interested: { classification: 'not_interested', outcome: 'lost', label: 'Not interested' }, booked: { classification: 'booked', outcome: 'booked', label: 'Meeting booked' } } as const;
 export type OutcomeKey = keyof typeof OUTCOMES;

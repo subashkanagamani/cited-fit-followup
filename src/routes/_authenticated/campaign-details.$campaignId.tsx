@@ -11,22 +11,25 @@ import { CampaignStatusBar } from '@/components/crm/CampaignStatusBar';
 import { CampaignStatistics, type CampaignActivity } from '@/components/crm/CampaignStatistics';
 import { SequenceFlow } from '@/components/crm/SequenceFlow';
 import { campaignLeadStatusCounts, classifyCampaignLead } from '@/lib/campaign-status';
+import { all, useOutreachBoard } from '@/lib/outreach-board';
+import { rate } from '@/lib/outreach-metrics';
 export const Route = createFileRoute('/_authenticated/campaign-details/$campaignId')({
   head: () => ({ meta: [{ title: 'Campaign statistics & audience — RevoLogic' }, { name: 'description', content: 'Review campaign activity, lead progress, audience and sequence settings.' }, { property: 'og:title', content: 'Campaign statistics & audience — RevoLogic' }, { property: 'og:description', content: 'Track daily outreach and edit your campaign.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }),
   component: CampaignDetails,
 });
 function CampaignDetails() {
   const { campaignId } = Route.useParams(); const qc = useQueryClient();
+  const { data: board } = useOutreachBoard();
   const [editing, setEditing] = useState(false); const [tab, setTab] = useState('statistics');
   const { data, isPending, error } = useQuery({ queryKey: ['li-campaign-detail', campaignId], refetchInterval: 30000, queryFn: async () => {
     const [campaign, enrollments, tasks, lists] = await Promise.all([
       supabase.from('linkedin_campaigns').select('*').eq('id', campaignId).maybeSingle(),
-      supabase.from('linkedin_enrollments').select('*').eq('campaign_id', campaignId),
-      supabase.from('linkedin_tasks').select('*').eq('campaign_id', campaignId),
+      all<any>((a, b) => supabase.from('linkedin_enrollments').select('*').eq('campaign_id', campaignId).order('id').range(a, b)),
+      all<any>((a, b) => supabase.from('linkedin_tasks').select('*').eq('campaign_id', campaignId).order('id').range(a, b)),
       supabase.from('contact_lists').select('*'),
     ]);
-    for (const result of [campaign, enrollments, tasks, lists]) if (result.error) throw result.error;
-    return { campaign: campaign.data, enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
+    for (const result of [campaign, lists]) if (result.error) throw result.error;
+    return { campaign: campaign.data, enrollments, tasks, lists: lists.data ?? [] };
   } });
   const back = <Button asChild variant="ghost" className="pl-0 text-muted-foreground"><Link to="/campaigns"><ArrowLeft />Back to campaigns</Link></Button>;
   if (isPending) return <div className="space-y-6">{back}<p className="text-sm text-muted-foreground">Loading campaign…</p></div>;
@@ -53,9 +56,10 @@ function CampaignDetails() {
   const invites = new Set(tasks.filter(t => t.status === 'done' && ['send_invitation', 'send_invitation_plain'].includes(t.action)).map(t => t.contact_id)).size;
   const messaged = new Set(tasks.filter(t => t.status === 'done' && t.action === 'send_message').map(t => t.contact_id)).size;
   const accepted = unique.filter(e => e.connected_at).length, replied = unique.filter(e => e.replied_at).length;
-  const pct = (n: number, d: number) => d ? `${Math.round(n / d * 100)}%` : '—';
+  // Same base as Home, Campaigns and Reports: prospects who were sent a request or message.
+  const contacted = board?.byCampaign.get(campaignId)?.contacted ?? Math.max(invites, messaged);
   const metrics = [
-    { label: 'All leads', value: unique.length, icon: Users }, { label: 'In progress', value: counts.continuing, icon: Activity },
+    { label: 'All prospects', value: unique.length, icon: Users }, { label: 'In progress', value: counts.continuing, icon: Activity },
     { label: 'Finished', value: leadBuckets.finished, icon: CheckCheck }, { label: 'Awaiting', value: leadBuckets.awaiting, icon: Clock },
     { label: 'Paused', value: leadBuckets.paused, icon: PauseCircle }, { label: 'Failed', value: leadBuckets.failed, icon: CircleX }, { label: 'Blacklisted', value: leadBuckets.blacklisted, icon: UserX },
   ];
@@ -64,14 +68,14 @@ function CampaignDetails() {
     <div className="flex flex-wrap items-center justify-between gap-3">{back}<Button onClick={() => setEditing(true)}><Pencil />Edit campaign</Button></div>
     <header className="space-y-5 border-b pb-6"><div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_1fr_1fr]">
       <div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><h1 className="break-words font-display text-xl font-semibold">{campaign.name}</h1><Badge variant={campaign.status === 'sent' ? 'success' : 'secondary'}>{campaign.status === 'sent' ? 'Active' : campaign.status}</Badge></div><CampaignStatusBar counts={counts} /><p className="mt-2 text-xs text-muted-foreground">{counts.queued} queued</p></div>
-      <div className="space-y-2 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">LinkedIn</p><div className="flex justify-between gap-3"><span>Accepted</span><span>{pct(accepted, invites)} <span className="text-primary">{accepted}</span></span></div><div className="flex justify-between gap-3"><span>Replied</span><span>{pct(replied, messaged)} <span className="text-primary">{replied}</span></span></div></div>
+      <div className="space-y-2 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">LinkedIn</p><div className="flex justify-between gap-3"><span>Contacted</span><span>{contacted} of {unique.length}</span></div><div className="flex justify-between gap-3"><span>Accepted</span><span>{rate(accepted, contacted)} <span className="text-primary">{accepted}</span></span></div><div className="flex justify-between gap-3"><span>Replied</span><span>{rate(replied, contacted)} <span className="text-primary">{replied}</span></span></div></div>
       <div className="space-y-2 text-sm"><p className="text-xs font-semibold uppercase text-muted-foreground">Sending schedule</p><p>{campaign.start_hour}:00 – {campaign.end_hour}:00</p><p className="text-xs text-muted-foreground">{timezone}</p></div>
     </div><div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">{metrics.map(m => <div key={m.label} className="rounded-md border bg-card p-4"><p className="flex items-center gap-2 text-xs text-muted-foreground"><m.icon className="size-4 shrink-0" />{m.label}</p><p className="mt-3 text-2xl font-semibold tabular-nums text-primary">{m.value}</p></div>)}</div></header>
     <Tabs value={tab} onValueChange={setTab} className="min-w-0"><TabsList className="mb-5 flex w-full justify-start overflow-x-auto">{['statistics', 'audience', 'sequence', 'settings'].map(value => <TabsTrigger key={value} value={value} className="capitalize">{value}</TabsTrigger>)}</TabsList>
       <TabsContent value="statistics"><CampaignStatistics activity={activity} name={campaign.name} timezone={timezone} /><h2 className="mb-3 mt-8 font-semibold">Step performance</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['Step', 'Done', 'Waiting', 'Skipped', 'Other path', 'Failed'].map(label => <th key={label} className="whitespace-nowrap border-b p-3 text-xs text-muted-foreground">{label}</th>)}</tr></thead><tbody>{steps.map((step, i) => <tr key={i} className="border-b"><td className="min-w-48 p-3">{i + 1}. {step.conditionOnly ? `Check ${step.condition?.replaceAll('_', ' ') ?? 'condition'}` : step.a.replaceAll('_', ' ')}</td>{['done', 'pending', 'skipped', 'not_taken', 'failed'].map(status => <td key={status} className="p-3 tabular-nums">{tasks.filter(t => t.step_order === i + 1 && (status === 'pending' ? ['pending', 'paused'].includes(t.status) : t.status === status)).length}</td>)}</tr>)}</tbody></table></div></TabsContent>
       <TabsContent value="audience"><CampaignAudience campaign={campaign} enrollments={enrollments} tasks={tasks} /></TabsContent>
       <TabsContent value="sequence"><div className="h-[min(650px,70dvh)] min-h-80"><SequenceFlow steps={steps} setSteps={() => {}} readOnly /></div></TabsContent>
-      <TabsContent value="settings"><div className="max-w-2xl divide-y text-sm">{[['Campaign', campaign.name], ['Audience', lists.find(l => l.id === campaign.list_id)?.name ?? 'No list selected'], ['Timezone', timezone], ['Working days', (campaign.work_days ?? []).map(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')], ['Sending hours', `${campaign.start_hour}:00 – ${campaign.end_hour}:00`], ['When a lead replies', campaign.stop_on_reply ? 'All outreach to them stops' : 'Campaign keeps sending'], ['Skip duplicates', campaign.skip_duplicates ? 'Yes' : 'No']].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-3 py-4"><span className="text-muted-foreground">{label}</span><span className="break-words font-medium">{value}</span></div>)}</div><Button className="mt-5" onClick={() => setEditing(true)}><Pencil />Edit campaign</Button></TabsContent>
+      <TabsContent value="settings"><div className="max-w-2xl divide-y text-sm">{[['Campaign', campaign.name], ['Audience', lists.find(l => l.id === campaign.list_id)?.name ?? 'No list selected'], ['Timezone', timezone], ['Working days', (campaign.work_days ?? []).map(d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')], ['Sending hours', `${campaign.start_hour}:00 – ${campaign.end_hour}:00`], ['When a prospect replies', campaign.stop_on_reply ? 'All outreach to them stops' : 'Campaign keeps sending'], ['Skip duplicates', campaign.skip_duplicates ? 'Yes' : 'No']].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-3 py-4"><span className="text-muted-foreground">{label}</span><span className="break-words font-medium">{value}</span></div>)}</div><Button className="mt-5" onClick={() => setEditing(true)}><Pencil />Edit campaign</Button></TabsContent>
     </Tabs>
     {editing && <CampaignWizard campaign={campaign} lists={lists} enrollments={enrollments} onClose={() => { setEditing(false); qc.invalidateQueries(); }} />}
   </div>;

@@ -47,7 +47,7 @@ function SendingStatus({ enabled }: { enabled: boolean }) {
   if (!enabled) return null;
   const now = new Date().toISOString();
   const trouble = accounts.filter(a => a.status !== 'ok' || a.paused || (a.invites_paused_until && a.invites_paused_until > now)).length;
-  const state = !accounts.length ? { dot: 'bg-muted-foreground', title: 'No sending account', line: 'Connect LinkedIn to start sending' } : trouble ? { dot: 'bg-warning', title: 'Sending needs attention', line: `${trouble} of ${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} paused or disconnected` } : { dot: 'bg-success', title: 'Sending healthy', line: `${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} · ${queued} ${queued === 1 ? 'step' : 'steps'} queued today` };
+  const state = !accounts.length ? { dot: 'bg-muted-foreground', title: 'No sending account', line: 'Connect LinkedIn to start sending' } : trouble ? { dot: 'bg-warning', title: 'Sending needs attention', line: `${trouble} of ${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} paused or disconnected` } : { dot: 'bg-success', title: 'Sending healthy', line: `${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} · ${queued} ${queued === 1 ? 'step' : 'steps'} waiting to send` };
   return <Link to="/settings" search={{ tab: 'accounts' }} className="mx-3 mb-3 block rounded-lg bg-muted/70 p-3 transition-colors hover:bg-accent"><p className="flex items-center gap-2 text-xs font-semibold text-foreground"><span className={`size-2 shrink-0 rounded-full ${state.dot}`} />{state.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{state.line}</p></Link>;
 }
 

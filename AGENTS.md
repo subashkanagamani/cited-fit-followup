@@ -47,3 +47,6 @@
 - Pages render `PageHeader` (title + one primary action, then tabs, then filters); the layout renders no tabs, Settings pages share the single `SettingsNav`, and dates go through `src/lib/dates.ts`.
 - Old page addresses stay as redirect-only route files; link only to /home, /prospects, /pipeline and /reports.
 - Owner decisions of 4 Dec 2026 (supersede earlier ones): Automations sits in the Settings menu, not under Campaigns; Pipeline is one board with the stages Contacted → Connected → Replied → Interested → Meeting → Won, and Deals / the old stage list stay out of the menu.
+- Enrollment `outcome` starts as `unqualified` (no outcome yet); only `lost` or a not-interested conversation is a lost prospect.
+- `src/lib/sending-limits.ts` mirrors the database limiter (UTC day, weekend/warm-up cuts) and `src/lib/task-due.ts` the Tasks rule; screens use them so counts match what is enforced.
+- Browser reads that can pass 1,000 rows page through `all()` in `src/lib/outreach-board.ts`; dispatch markers and error-free pauses raise no notification.

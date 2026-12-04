@@ -13,7 +13,9 @@
 - [ ] Email and WhatsApp threads open inside the Inbox frame using their existing screens; they do not yet have the outcome buttons.
 - [ ] Deals and the old Prospect stages list are no longer in the menu (still reachable at /deals and /lead-pipeline); remove them once the user confirms nothing there is needed.
 - [ ] Per-workspace currency setting (₹ is the default everywhere except provider cost estimates, which stay in USD).
-- [ ] Signed-in check of the redesigned screens with real data: needs the user's login.
+- [x] Signed-in check with real data (temporary test user, removed afterwards): fixed everyone showing as "Not interested", Home/Tasks due counts, campaign page rates, false "send interrupted" alerts, repeated "accepted" activity, today's limits vs the limiter, and reads that stopped at 1,000 rows.
+- [ ] A teammate without access to a LinkedIn account sees accepted/replied counts but 0 contacted for it (sends are visible only with account access); decide whether teammates should see sending totals.
+- [ ] Sending day runs midnight–midnight UTC (05:30 India time) while the weekend reduction uses India time; moving the day to India time changes when sends go out, so it waits for the owner's decision.
 - [x] Current inbox request: LinkedIn and All replies use same-sender confirmed campaign invitations and exact attendee identities; latest text/time/direction are retrieved and cached rather than generic labels. Eighteen tests passed; live read-only check excluded 20 personal chats and verified ten campaign-lead previews; no sends. Own-inbox screen verification remains unavailable: requester has no matched login and the temporary test user stops at onboarding. Publish code to apply the new inbox behavior.
 - [x] Live campaign repair: the deployed sender completed Sandipan's invitation, LinkedIn confirmed it, campaign counters updated, and the runner lease released normally.
 - [x] Keep campaign limits and launch rules unchanged; run independent safeguards together and separate email-sequence and acceptance-sync schedules.

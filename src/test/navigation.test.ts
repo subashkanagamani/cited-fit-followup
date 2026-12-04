@@ -77,7 +77,9 @@ describe('outreach numbers', () => {
 import { stageOf } from '@/lib/prospect-stage';
 import { needsReply } from '@/lib/unified-inbox';
 import { shortWhen } from '@/lib/dates';
-import { pendingInvites } from '@/lib/outreach-metrics';
+import { buildBoard } from '@/lib/outreach-board';
+import { dailyCap, sendingDayStart } from '@/lib/sending-limits';
+import { whenOf } from '@/lib/task-due';
 
 describe('stages move on their own', () => {
   it('sent → Contacted, accepted → Connected, reply → Replied', () => {
@@ -109,7 +111,51 @@ describe('dates and pending invitations', () => {
     expect(shortWhen('2026-12-03T09:00:00', now)).toBe('Yesterday');
     expect(shortWhen('2026-11-05T09:00:00', now)).toBe('5 Nov');
   });
-  it('pending invitations are requests sent minus accepted', () => {
-    expect(pendingInvites({ contacted: 245, requests: 246, accepted: 87, replied: 24, meetings: 0 })).toBe(159);
+  it('pending invitations are people sent a request who have not accepted, however often they were asked', () => {
+    const enrol = (id: string, connected_at: string | null) => ({ id, campaign_id: 'c', contact_id: id, connected_at, replied_at: null, outcome: 'unqualified', sender_account_id: 'acc', variant: 'A' });
+    const invite = (id: string, contact_id: string) => ({ id, contact_id, account_id: 'acc', kind: 'invite', created_at: '2026-12-01T00:00:00Z' });
+    const board = buildBoard([], [enrol('a', null), enrol('b', '2026-12-02T00:00:00Z'), enrol('c', null)], [invite('1', 'a'), invite('2', 'a'), invite('3', 'b')], []);
+    expect(board.pendingInvites).toBe(1);
+  });
+});
+
+describe('a prospect with no outcome yet', () => {
+  it('is never shown as not interested: every enrollment starts as "unqualified"', () => {
+    expect(stageOf({ contacted: false, outcome: 'unqualified' })).toBe('not_contacted');
+    expect(stageOf({ contacted: true, outcome: 'unqualified' })).toBe('contacted');
+    expect(stageOf({ contacted: true, connected_at: '2026-12-01', outcome: 'unqualified' })).toBe('connected');
+    expect(stageOf({ contacted: true, replied_at: '2026-12-02', outcome: 'unqualified' })).toBe('replied');
+  });
+  it('is lost only when someone marks it', () => {
+    expect(stageOf({ contacted: true, replied_at: '2026-12-02', outcome: 'lost' })).toBe('lost');
+  });
+});
+
+describe('today\'s sending limit', () => {
+  const friday = new Date('2026-12-04T10:00:00Z'), saturday = new Date('2026-12-05T10:00:00Z');
+  it('is the configured limit on a weekday and half on a weekend', () => {
+    expect(dailyCap(35, {}, friday)).toBe(35);
+    expect(dailyCap(35, {}, saturday)).toBe(17);
+  });
+  it('is already halved once it is Saturday in India, before the UTC day ends', () => {
+    expect(dailyCap(20, {}, new Date('2026-12-04T19:00:00Z'))).toBe(10);
+  });
+  it('grows through the warm-up and never drops below a quarter', () => {
+    expect(dailyCap(20, { ramp_days: 14, ramp_started_at: '2026-12-03' }, friday)).toBe(5);
+    expect(dailyCap(20, { ramp_days: 14, ramp_started_at: '2026-11-27' }, friday)).toBe(11);
+    expect(dailyCap(20, { ramp_days: 0, ramp_started_at: '2026-12-03' }, friday)).toBe(20);
+  });
+  it('counts a sending day from midnight UTC, like the limiter', () => {
+    expect(sendingDayStart(new Date('2026-12-04T18:30:00Z')).toISOString()).toBe('2026-12-04T00:00:00.000Z');
+  });
+});
+
+describe('tasks due', () => {
+  const now = new Date('2026-12-04T15:00:00');
+  it('sorts by the day they are due', () => {
+    expect(whenOf('2026-12-04T09:00:00', false, now)).toBe('today');
+    expect(whenOf('2026-12-03T23:00:00', false, now)).toBe('overdue');
+    expect(whenOf('2026-12-05T00:30:00', false, now)).toBe('upcoming');
+    expect(whenOf('2026-12-03T23:00:00', true, now)).toBe('done');
   });
 });

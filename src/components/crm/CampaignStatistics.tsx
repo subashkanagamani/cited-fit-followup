@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { download, toCsv } from '@/lib/csv';
 const metrics = [
-  { key: 'invites', label: 'Invites sent', color: 'var(--chart-1)' },
-  { key: 'accepted', label: 'Invites accepted', color: 'var(--chart-2)' },
+  { key: 'invites', label: 'Requests sent', color: 'var(--chart-1)' },
+  { key: 'accepted', label: 'Requests accepted', color: 'var(--chart-2)' },
   { key: 'messages', label: 'Messages sent', color: 'var(--coral)' },
-  { key: 'replied', label: 'Leads replied', color: 'var(--chart-4)' },
+  { key: 'replied', label: 'Prospects replied', color: 'var(--chart-4)' },
   { key: 'emails', label: 'Emails sent', color: 'var(--chart-5)' },
   { key: 'views', label: 'Profiles viewed', color: 'var(--success)' },
 ] as const;

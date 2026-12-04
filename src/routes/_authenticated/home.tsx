@@ -20,6 +20,9 @@ import { useOutreachBoard } from '@/lib/outreach-board';
 import { useNeedsReply } from '@/lib/inbox-queries';
 import { activityText, groupAlerts } from '@/lib/ux-rules';
 import { ago, shortWhen } from '@/lib/dates';
+import { all } from '@/lib/outreach-board';
+import { countResetsAt, dailyCap } from '@/lib/sending-limits';
+import { useDueCounts } from '@/lib/task-due';
 import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute("/_authenticated/home")({
@@ -52,18 +55,20 @@ function HomePage() {
   const { data: totals, isPending: totalsPending } = useOutreachTotals(days);
   const { data: board } = useOutreachBoard();
   const { data: waiting = [] } = useNeedsReply();
+  const due = useDueCounts();
   const { data, error } = useQuery({
     queryKey: ["home-today"],
     queryFn: async () => {
       const end = new Date(); end.setHours(23, 59, 59, 999);
       const since = new Date(Date.now() - 13 * 86400000); since.setHours(0, 0, 0, 0);
-      const [queued, due, history] = await Promise.all([
+      // A send is marked before it goes out; one still marked ten minutes later was cut off mid-way.
+      const [queued, stuck, history] = await Promise.all([
         supabase.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("status", "pending").lte("due_at", end.toISOString()),
-        supabase.from("tasks").select("id", { count: "exact", head: true }).in("status", ["pending", "in_progress"]).lte("due_at", end.toISOString()),
-        supabase.from('outreach_action_events').select('created_at').in('status', ['sent', 'uncertain']).gte('created_at', since.toISOString()).limit(10000),
+        supabase.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("status", "failed").like("error", "Dispatch reserved%").lt("done_at", new Date(Date.now() - 600000).toISOString()),
+        all<{ created_at: string }>((a, b) => supabase.from('outreach_action_events').select('created_at').in('status', ['sent', 'uncertain']).gte('created_at', since.toISOString()).order('id').range(a, b)),
       ]);
-      for (const result of [queued, due, history]) if (result.error) throw result.error;
-      return { queued: queued.count ?? 0, due: due.count ?? 0, history: history.data ?? [] };
+      for (const result of [queued, stuck]) if (result.error) throw result.error;
+      return { queued: queued.count ?? 0, stuck: stuck.count ?? 0, history };
     },
   });
   const campaigns = board?.campaigns ?? [];
@@ -83,11 +88,12 @@ function HomePage() {
   const m = weekly?.metrics;
   const attention: Attention[] = [
     ...(waiting.length ? [{ key: 'replies', icon: Inbox, tone: 'violet' as const, text: `${plural(waiting.length, 'prospect', 'prospects')} replied and ${waiting.length === 1 ? 'is' : 'are'} waiting for you`, hint: oldest ? `Oldest unanswered: ${oldest.name}, ${ago(oldest.at)}` : '', action: 'Open inbox', link: <Link to="/inbox" className={go}>Open inbox<ArrowRight className="size-4" /></Link> }] : []),
-    ...(data?.due ? [{ key: 'tasks', icon: ListChecks, tone: 'violet' as const, text: `${plural(data.due, 'task is', 'tasks are')} due today or overdue`, hint: 'Calls, follow-ups and manual steps', action: 'Open tasks', link: <Link to="/tasks" className={go}>Open tasks<ArrowRight className="size-4" /></Link> }] : []),
+    ...(due.own ? [{ key: 'tasks', icon: ListChecks, tone: 'violet' as const, text: `${plural(due.own, 'task is', 'tasks are')} due today or overdue`, hint: 'Calls, follow-ups and manual steps', action: 'Open tasks', link: <Link to="/tasks" className={go}>Open tasks<ArrowRight className="size-4" /></Link> }] : []),
     ...(m?.readyImports ? [{ key: 'imports', icon: Upload, tone: 'blue' as const, text: `${plural(m.readyImports, 'upload is', 'uploads are')} waiting for approval`, hint: 'Check the rows before they join your prospects', action: 'Review', link: <Link to="/imports" className={go}>Review<ArrowRight className="size-4" /></Link> }] : []),
     ...(m?.pendingReviews ? [{ key: 'reviews', icon: Send, tone: 'blue' as const, text: `${plural(m.pendingReviews, 'campaign is', 'campaigns are')} waiting for approval`, hint: 'Nothing is sent until you approve the messages', action: 'Review', link: <Link to="/campaign-review" className={go}>Review<ArrowRight className="size-4" /></Link> }] : []),
     ...(m?.reconnect ? [{ key: 'mailboxes', icon: AlertTriangle, tone: 'red' as const, text: `${plural(m.reconnect, 'mailbox needs', 'mailboxes need')} reconnecting`, hint: 'Email steps are paused until it is reconnected', action: 'Fix', link: <Link to="/email-accounts" className={go}>Fix<ArrowRight className="size-4" /></Link> }] : []),
     ...accounts.filter(a => a.status !== 'ok').map(a => ({ key: `account-${a.id}`, icon: AlertTriangle, tone: 'red' as const, text: `LinkedIn account ${a.name || ''} needs reconnecting`.replace('  ', ' '), hint: 'Its campaigns are paused until it is reconnected', action: 'Fix', link: <Link to="/linkedin" className={go}>Fix<ArrowRight className="size-4" /></Link> })),
+    ...(data?.stuck ? [{ key: 'stuck', icon: AlertTriangle, tone: 'amber' as const, text: `${plural(data.stuck, 'send was', 'sends were')} interrupted before LinkedIn confirmed`, hint: 'Check on LinkedIn that it reached the prospect before retrying', action: 'See sends', link: <Link to="/linkedin" search={{ tab: 'tasks' }} className={go}>See sends<ArrowRight className="size-4" /></Link> }] : []),
     ...blocked.map(g => { const outage = /unavailable/i.test(g.message); const [head, tail] = g.message.split(' — '); return { key: g.key, icon: AlertTriangle, tone: outage ? 'red' as const : 'amber' as const, text: `${plural(g.count, 'send was', 'sends were')} held today: ${(head ?? g.message).replace(/^A send was /, '').replace(/^Sending /, 'sending ')}`, hint: tail ? tail.charAt(0).toUpperCase() + tail.slice(1) : 'Open the queue to see which prospects are affected', action: 'See sends', link: <Link to="/linkedin" search={{ tab: 'tasks' }} className={go}>See sends<ArrowRight className="size-4" /></Link> }; }),
   ];
   const chart = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() - (13 - i) * 86400000); const key = format(d, 'yyyy-MM-dd'); return { day: format(d, 'd'), count: data?.history.filter(e => format(new Date(e.created_at), 'yyyy-MM-dd') === key).length ?? 0 }; });
@@ -124,11 +130,11 @@ function HomePage() {
         <section aria-label="Today" className="surface p-6">
           <h2 className="text-lg font-semibold">Today</h2>
           <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex items-center gap-3"><Send className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{data?.queued ?? '—'}</span><span className="text-muted-foreground">steps queued to send</span></li>
-            <li className="flex items-center gap-3"><ListChecks className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{data?.due ?? '—'}</span><Link to="/tasks" className="text-muted-foreground hover:underline">tasks due</Link></li>
-            <li className="flex items-center gap-3"><CalendarDays className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{t.meetings}</span><span className="text-muted-foreground">meetings booked</span></li>
+            <li className="flex items-center gap-3"><Send className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{data?.queued ?? '—'}</span><span className="text-muted-foreground">steps waiting to send</span></li>
+            <li className="flex items-center gap-3"><ListChecks className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{due.due}</span><Link to="/tasks" className="text-muted-foreground hover:underline">{due.due === 1 ? 'task' : 'tasks'} due</Link></li>
+            <li className="flex items-center gap-3"><CalendarDays className="size-[18px] text-muted-foreground" /><span className="text-base font-semibold tabular-nums">{t.meetings}</span><span className="text-muted-foreground">meetings booked · {periodLabel(days).toLowerCase()}</span></li>
           </ul>
-          {accounts.length > 0 && <div className="mt-5 border-t pt-4"><p className="text-sm font-medium text-muted-foreground">Connection requests sent today</p><ul className="mt-3 space-y-3">{accounts.map(a => { const sent = board?.sentToday.get(a.id)?.invite ?? 0; return <li key={a.id}><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{a.name || 'LinkedIn account'}</span><span className="shrink-0 font-semibold tabular-nums">{sent} / {a.daily_invites}</span></div><div className="mt-1.5 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, a.daily_invites ? (100 * sent) / a.daily_invites : 0)}%` }} /></div></li>; })}</ul><p className="mt-3 text-xs text-muted-foreground">The limit is lower on weekends and while an account is warming up.</p></div>}
+          {accounts.length > 0 && <div className="mt-5 border-t pt-4"><p className="text-sm font-medium text-muted-foreground">Connection requests sent today</p><ul className="mt-3 space-y-3">{accounts.map(a => { const sent = board?.sentToday.get(a.id)?.invite ?? 0; const cap = dailyCap(a.daily_invites, a); return <li key={a.id}><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{a.name || 'LinkedIn account'}</span><span className="shrink-0 font-semibold tabular-nums">{sent} / {cap}</span></div><div className="mt-1.5 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (100 * sent) / cap)}%` }} /></div></li>; })}</ul><p className="mt-3 text-xs text-muted-foreground">{accounts.some(a => dailyCap(a.daily_invites, a) < a.daily_invites) ? 'Today’s limit is reduced: weekends are halved and new accounts warm up gradually. ' : ''}The daily count starts again at {countResetsAt()}.</p></div>}
         </section>
       </div>
 

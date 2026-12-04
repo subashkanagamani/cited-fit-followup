@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/crm/PageHeader';
 import { AccountStatistics } from '@/components/crm/AccountStatistics';
 import { CustomReports } from '@/components/crm/CustomReports';
 import { listAgencyData } from '@/lib/agency.functions';
-import { outreachRates, pendingInvites, periodLabel, rate, useOutreachTotals } from '@/lib/outreach-metrics';
+import { outreachRates, periodLabel, rate, useOutreachTotals } from '@/lib/outreach-metrics';
 import { useOutreachBoard } from '@/lib/outreach-board';
 import { download, toCsv } from '@/lib/csv';
 import { pageHead } from '@/lib/page-head';
@@ -80,7 +80,7 @@ function ReportsPage() {
           <div className="grid gap-6 sm:grid-cols-3 xl:grid-cols-1">
             {card('Acceptance rate', `${rates.acceptance.toFixed(1)}%`, `${t.accepted} of ${t.contacted} contacted`)}
             {card('Reply rate', `${rates.reply.toFixed(1)}%`, `${t.replied} of ${t.contacted} contacted`)}
-            {card('Pending invitations', String(pendingInvites(t)), 'Sent but not yet accepted')}
+            {card('Pending invitations', String(board?.pendingInvites ?? 0), 'Sent but not yet accepted, right now')}
           </div>
         </div>
         <section className="surface overflow-x-auto"><div className="flex items-center justify-between gap-3 px-6 py-5"><h2 className="text-lg font-semibold">By campaign</h2><Link to="/reports" search={p => ({ ...p, tab: 'campaigns' as const })} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">View all in Campaigns tab<ArrowRight className="size-4" /></Link></div>{table(rows.slice(0, 5))}</section>
