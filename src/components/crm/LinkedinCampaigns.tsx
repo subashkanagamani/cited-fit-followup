@@ -1,10 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
 const safeDate = (value: unknown) => { const d = value ? new Date(value as string) : null; return d && !Number.isNaN(d.getTime()) ? format(d, "MMM d, yyyy") : ""; };
-import { useOutreachTotals } from "@/lib/outreach-metrics";
 import { ArrowDown, ArrowUp, Copy, Download, BarChart3, ShieldCheck, GitBranch, Clock, Eye, MessageSquare, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, Users, X, Flag, ZoomIn, ZoomOut, Maximize2, Hand } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,8 +27,14 @@ import { SequenceFlow } from "@/components/crm/SequenceFlow";
 import { ReplyStopRules } from "@/components/crm/ReplyStopRules";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "./ListPagination";
-import { CampaignStatusBar } from "@/components/crm/CampaignStatusBar";
-import { campaignLeadStatusCounts, type LeadStatusCounts } from "@/lib/campaign-status";
+import { PageHeader, FilterChip } from "./PageHeader";
+import { useOutreachBoard } from "@/lib/outreach-board";
+import { rate } from "@/lib/outreach-metrics";
+import { ago, shortWhen } from "@/lib/dates";
+import { useRows } from "@/lib/crm-data";
+import { Linkedin, Mail, MessageCircle, MoreHorizontal, Pause, Play, Sparkles } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { reachableSequenceSteps, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
 type Action = SequenceAction;
 export type Step = SequenceStep;
@@ -91,31 +96,25 @@ function useCampaignData() {
   return { campaigns: campaigns.data ?? [], enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
 }
 
+type CampaignRow = { key: string; channel: 'linkedin' | 'email' | 'whatsapp'; name: string; sub: string; status: string; li?: any };
+const CHANNEL_ICON = { linkedin: Linkedin, email: Mail, whatsapp: MessageCircle } as const;
+type Chip = 'all' | 'linkedin' | 'email' | 'whatsapp' | 'drafts' | 'approval';
+
+/** Every campaign on every channel in one table; chips filter it, nothing opens a different page. */
 export function LinkedinCampaigns() {
   const qc = useQueryClient();
-  const { data: totals } = useOutreachTotals(null);
-  const { campaigns, enrollments, tasks, lists } = useCampaignData();
+  const { campaigns, enrollments, lists } = useCampaignData();
+  const { data: board } = useOutreachBoard();
+  const { data: accounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => listUnipileAccounts() });
+  const { data: sequences = [] } = useQuery({ queryKey: ["email-sequences"], queryFn: async () => (await supabase.from("email_sequences").select("*").order("created_at", { ascending: false })).data ?? [] });
+  const { data: newsletters = [] } = useRows("email_campaigns");
+  const { data: whatsapp = [] } = useRows("whatsapp_campaigns");
   const [q, setQ] = useState("");
-  const [activeOnly, setActiveOnly] = useState(false);
+  const [chip, setChip] = useState<Chip>("all");
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
+  const [deleting, setDeleting] = useState<any | null>(null);
 
-  const stats = useMemo(() => {
-    const m = new Map<string, { leads: number; contacted: Set<string>; accepted: number; replied: number; statuses: LeadStatusCounts }>();
-    for (const campaign of campaigns) {
-      const campaignEnrollments = enrollments.filter(e => e.campaign_id === campaign.id);
-      const campaignTasks = tasks.filter(t => t.campaign_id === campaign.id);
-      const steps = parseSteps(campaign.steps, campaign.step_gap_days);
-      const contacted = new Set(campaignTasks.filter(t => t.status === "done" && t.contact_id && !steps[t.step_order - 1]?.conditionOnly).map(t => t.contact_id).filter((id): id is string => !!id));
-      const statuses = campaignLeadStatusCounts(campaignEnrollments, campaignTasks, steps, campaign.status === "paused", campaign.stop_on_reply);
-      m.set(campaign.id, { leads: Object.values(statuses).reduce((sum, count) => sum + count, 0), contacted, accepted: campaignEnrollments.filter(e => e.connected_at).length, replied: campaignEnrollments.filter(e => e.replied_at).length, statuses });
-    }
-    return m;
-  }, [campaigns, enrollments, tasks]);
-
-  const shown = campaigns.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()) && (!activeOnly || c.status === "sent"));
-  const pagination = usePagination(shown, JSON.stringify([q, activeOnly]));
   const refresh = () => qc.invalidateQueries();
-
   const toggle = async (c: any, on: boolean) => {
     if (c.status === "draft") return void setEditing(c);
     const { error } = await supabase.from("linkedin_campaigns").update({ status: on ? "sent" : "paused" }).eq("id", c.id);
@@ -129,67 +128,84 @@ export function LinkedinCampaigns() {
     if (error) toast.error(error.message); else { setEditing(data); refresh(); }
   };
   const remove = async (c: any) => {
-    if (!confirm(`Delete campaign "${c.name}"? Its pending steps are cancelled.`)) return;
     await supabase.from("linkedin_tasks").delete().eq("campaign_id", c.id);
     const { error } = await supabase.from("linkedin_campaigns").delete().eq("id", c.id);
     if (error) toast.error(error.message); else toast.success("Campaign deleted");
-    refresh();
+    setDeleting(null); refresh();
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="campaign-metrics grid grid-cols-2 gap-4 lg:grid-cols-4">{[["Prospects in campaigns", enrollments.length, Users], ["Requests sent", totals?.requests ?? 0, UserPlus], ["Accepted", totals?.accepted ?? 0, ShieldCheck], ["Replied", totals?.replied ?? 0, MessageSquare]].map(([label, value, Icon]) => { const I = Icon as typeof Users; return <div key={String(label)} className="rounded-lg border bg-card p-5 shadow-soft"><div className="flex items-center justify-between text-xs text-muted-foreground"><span>{String(label)}</span><I className="size-4 text-primary" /></div><p className="mt-3 text-2xl font-semibold tabular-nums">{String(value)}</p><p className="mt-1 text-[10px] text-muted-foreground">All time</p></div>; })}</div>
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="relative min-w-[200px] flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="pl-9" />
-        </div>
-        <label className="flex items-center gap-2 text-sm"><Checkbox checked={activeOnly} onCheckedChange={(v) => setActiveOnly(!!v)} />Active only</label>
-        <Button className="ml-auto" onClick={() => setEditing(null)}><Plus className="size-4" />New campaign</Button>
-      </div>
+  const accountName = (id: string | null) => accounts.find(a => a.id === id)?.name || "LinkedIn";
+  const started = (c: any) => `started ${c.status === "draft" ? "—" : shortWhen(c.scheduled_start ?? c.created_at)}`;
+  const rows: CampaignRow[] = [
+    ...campaigns.map((c): CampaignRow => ({ key: `li:${c.id}`, channel: "linkedin", name: c.name, sub: `${accountName(c.sender_account_id)} · ${started(c)}`, status: c.status === "sent" ? "active" : c.status, li: c })),
+    ...sequences.map((s: any): CampaignRow => ({ key: `seq:${s.id}`, channel: "email", name: s.name, sub: `Email steps · ${started(s)}`, status: s.status })),
+    ...newsletters.map((n): CampaignRow => ({ key: `news:${n.id}`, channel: "email", name: n.name, sub: `Newsletter · ${started(n)}`, status: n.status === "sent" ? "sent" : n.status })),
+    ...whatsapp.map((w): CampaignRow => ({ key: `wa:${w.id}`, channel: "whatsapp", name: w.name, sub: `WhatsApp · ${started(w)}`, status: w.status === "sent" ? "sent" : w.status })),
+  ];
+  const needsApproval = (r: CampaignRow) => !!r.li?.requires_approval && r.li.approval_status !== "approved";
+  const match: Record<Chip, (r: CampaignRow) => boolean> = { all: () => true, linkedin: r => r.channel === "linkedin", email: r => r.channel === "email", whatsapp: r => r.channel === "whatsapp", drafts: r => r.status === "draft", approval: needsApproval };
+  const shown = rows.filter(r => match[chip](r) && r.name.toLowerCase().includes(q.toLowerCase()));
+  const pagination = usePagination(shown, JSON.stringify([q, chip]));
+  const active = rows.filter(r => r.status === "active").length;
+  const replies = [...(board?.byCampaign.values() ?? [])].reduce((n, s) => n + s.replied, 0);
+  const chips: [Chip, string][] = [["all", "All"], ["linkedin", "LinkedIn"], ["email", "Email"], ["whatsapp", "WhatsApp"], ["drafts", "Drafts"], ["approval", "Needs approval"]];
+  const badge = (status: string) => status === "active" ? <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[13px] font-semibold text-success"><span className="size-1.5 rounded-full bg-success" />Active</span> : <span className="inline-flex rounded-full bg-muted px-2.5 py-1 text-[13px] font-semibold capitalize text-foreground">{status}</span>;
 
-      <div className="mt-6 hidden grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] gap-6 border-b pb-3 text-sm text-muted-foreground xl:grid">
-        <span>Campaign</span><span>Prospects</span><span>Results</span><span className="w-44">Status</span>
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button className="h-10"><Plus />New campaign</Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuItem onSelect={() => setEditing(null)}><Linkedin />LinkedIn campaign</DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/sequences"><Mail />Email campaign</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/email"><Mail />Email newsletter</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link to="/whatsapp"><MessageCircle />WhatsApp campaign</Link></DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild><Link to="/ai-outreach"><Sparkles />Write messages with AI</Link></DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PageHeader>
+      <div className="flex flex-wrap items-center gap-2">
+        {chips.map(([value, label]) => <FilterChip key={value} active={chip === value} onClick={() => setChip(value)} count={rows.filter(match[value]).length}>{label}</FilterChip>)}
+        <div className="relative ml-auto w-full sm:w-72"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search campaigns" aria-label="Search campaigns" className="h-10 bg-card pl-9" /></div>
       </div>
-      {!shown.length && <div className="flex flex-col items-center justify-center gap-4 border-b py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-accent text-primary"><GitBranch className="size-7" /></span><p className="text-sm font-semibold">{q || activeOnly ? "No matching campaigns" : "No campaigns yet"}</p><Button variant="outline" onClick={() => setEditing(null)}><Plus />New campaign</Button></div>}
-      {pagination.pageRows.map((c) => {
-        const s = stats.get(c.id) ?? { leads: 0, contacted: new Set(), accepted: 0, replied: 0, statuses: { finished: 0, waiting: 0, continuing: 0, queued: 0 } };
-        const contacted = s.contacted.size;
-        return (
-          <div key={c.id} className="grid gap-4 border-b py-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_auto] xl:gap-6">
-            <div className="min-w-0">
-              <Button asChild variant="link" className="h-auto max-w-full justify-start p-0 text-left text-foreground"><Link to="/campaign-details/$campaignId" params={{ campaignId: c.id }}><span className="truncate">{c.name}</span></Link></Button><div className="mt-1"><Badge variant={c.status === "sent" ? "success" : c.status === "paused" ? "warning" : "secondary"}>{c.status === "sent" ? "Active" : c.status}</Badge></div>
-              <CampaignStatusBar counts={s.statuses} />
-            </div>
-            <Stat rows={[["Prospects", String(s.leads)], ["Contacted", String(contacted)]]} />
-            <Stat rows={[["Accepted", pct(s.accepted, contacted), s.accepted], ["Replied", pct(s.replied, contacted), s.replied]]} />
-            <div className="flex w-44 flex-col gap-2">
-              <div className="flex items-center gap-3">
-                <Switch checked={c.status === "sent"} onCheckedChange={(v) => toggle(c, v)} aria-label="Campaign active" />
-                <Button size="icon" variant="ghost" title="Edit campaign" aria-label="Edit campaign" onClick={() => setEditing(c)}><Pencil /></Button>
-                <Button size="icon" variant="ghost" title="Duplicate campaign" aria-label="Duplicate campaign" onClick={() => duplicate(c)}><Copy /></Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(c)} aria-label="Delete campaign"><Trash2 className="size-4" /></Button>
-              </div>
-              <span className="text-xs text-muted-foreground">{safeDate(c.created_at)}</span>
-            </div>
-          </div>
-        );
-      })}
+      {chip === "approval" && shown.length > 0 && <p className="rounded-lg bg-warning-soft px-4 py-3 text-sm">These campaigns send nothing until their messages are approved. <Link to="/campaign-review" className="font-semibold text-primary hover:underline">Review messages</Link></p>}
+
+      <div className="surface overflow-x-auto">
+        <table className="w-full min-w-[820px] text-left">
+          <thead><tr><th className="px-5">Campaign</th><th className="px-3">Status</th><th className="px-3">Progress</th><th className="px-3 text-right">Accepted</th><th className="px-3 text-right">Replied</th><th className="px-3">Last activity</th><th className="w-12" /></tr></thead>
+          <tbody>
+            {pagination.pageRows.map(r => {
+              const Icon = CHANNEL_ICON[r.channel];
+              const s = r.li ? board?.byCampaign.get(r.li.id) : undefined;
+              const open = r.li ? <Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("seq:") ? <Link to="/sequences" className="font-semibold hover:underline">{r.name}</Link> : r.channel === "whatsapp" ? <Link to="/whatsapp" className="font-semibold hover:underline">{r.name}</Link> : <Link to="/email" className="font-semibold hover:underline">{r.name}</Link>;
+              return (
+                <tr key={r.key} className="border-t">
+                  <td className="px-5"><div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary"><Icon className="size-4" aria-label={r.channel} /></span><div className="min-w-0"><p className="truncate text-[15px]">{open}</p><p className="truncate text-[13px] text-muted-foreground">{r.sub}</p></div></div></td>
+                  <td className="px-3">{badge(needsApproval(r) ? "needs approval" : r.status)}</td>
+                  <td className="px-3">{s && s.contacted ? <div className="w-56 max-w-full"><div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(2, (100 * s.contacted) / Math.max(1, s.enrolled))}%` }} /></div><p className="mt-1.5 text-[13px] text-muted-foreground">{s.contacted} of {s.enrolled} contacted</p></div> : <span className="text-sm text-muted-foreground">{r.li ? (s?.enrolled ? `${s.enrolled} prospects · not started` : "Not started") : "See details"}</span>}</td>
+                  {[s?.accepted, s?.replied].map((n, i) => <td key={i} className="px-3 text-right tabular-nums">{s && s.contacted ? <><p className="text-[15px] font-semibold">{rate(n ?? 0, s.contacted)}</p><p className="text-[13px] text-muted-foreground">{n ?? 0} of {s.contacted}</p></> : <span className="text-muted-foreground">—</span>}</td>)}
+                  <td className="px-3 text-sm">{r.status === "draft" && r.li ? <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setEditing(r.li)}>Edit draft →</button> : s?.lastAt ? ago(s.lastAt) : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="pr-3 text-right">{r.li && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Actions for ${r.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                    <DropdownMenuItem asChild><Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }}><BarChart3 />Open</Link></DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setEditing(r.li)}><Pencil />Edit</DropdownMenuItem>
+                    {r.li.status !== "draft" && <DropdownMenuItem onSelect={() => toggle(r.li, r.li.status !== "sent")}>{r.li.status === "sent" ? <><Pause />Pause</> : <><Play />Resume</>}</DropdownMenuItem>}
+                    <DropdownMenuItem onSelect={() => duplicate(r.li)}><Copy />Duplicate</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleting(r.li)}><Trash2 />Delete</DropdownMenuItem>
+                  </DropdownMenuContent></DropdownMenu>}</td>
+                </tr>
+              );
+            })}
+            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{rows.length ? "No campaigns match" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{rows.length ? "Try another filter or clear the search." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!rows.length && <Button className="mt-4" onClick={() => setEditing(null)}><Plus />New campaign</Button>}</td></tr>}
+          </tbody>
+        </table>
+      </div>
       <ListPagination {...pagination} />
+      <p className="rounded-xl bg-accent px-5 py-4 text-sm text-secondary-foreground"><span className="mr-2 font-bold text-primary">Tip</span>Acceptance and reply rates are always counted against prospects contacted, the same as on Home and Reports.</p>
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
-    </div>
-  );
-}
-
-function Stat({ rows }: { rows: [string, string, number?][] }) {
-  return (
-    <div className="space-y-2 text-sm">
-      {rows.map(([l, v, n]) => (
-        <div key={l} className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground">{l}</span>
-          <span className="tabular-nums"><span className="font-medium">{v}</span>{n !== undefined && <span className="ml-1.5 text-primary">{n}</span>}</span>
-        </div>
-      ))}
+      <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle><AlertDialogDescription>Its remaining steps are cancelled and its results are removed. This can’t be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleting && remove(deleting)}>Delete campaign</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }
@@ -229,7 +245,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const save = async (launch: boolean) => {
     if (!user) return void toast.error("Sign in again to save this campaign");
     if (!name.trim()) { setTab(2); return void toast.error("Give the campaign a name."); }
-    if (!listId) { setTab(0); return void toast.error("Select a list of leads."); }
+    if (!listId) { setTab(0); return void toast.error("Choose a list of prospects."); }
     if (!steps.length) { setTab(1); return void toast.error("Add at least one step."); }
     if (reachableSequenceSteps(steps).size !== steps.length) { setTab(1); return void toast.error("Connect or remove unreachable steps before saving."); }
     if (steps.length > 30) { setTab(1); return void toast.error("Use up to 30 steps in a sequence."); }
@@ -251,15 +267,15 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
         if (error) throw error; id = data.id;
       }
       if (launch) {
-        if(leadIds.length>200)throw new Error("Launch up to 200 leads at a time; add remaining leads from campaign results.");
+        if(leadIds.length>200)throw new Error("Launch up to 200 prospects at a time; add the rest from the campaign page.");
         const result = await launchCampaign({ data: { campaignId:id,contactIds:leadIds,senderId: automated && sender ? sender.id : null,reenroll:false } });
-        toast.success(`Campaign launched for ${result.added} leads`);
+        toast.success(`Campaign launched for ${result.added} prospects`);
       } else toast.success(launched ? "Campaign updated; pending steps use the new settings" : "Saved as draft");
       onClose();
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   };
 
-  const tabs = ["Add leads", "Create a sequence", "Settings"];
+  const tabs = ["Audience", "Steps & messages", "Sending"];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="campaign-dialog flex h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-0 p-0">
@@ -274,14 +290,14 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
           {tab === 0 && (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-lg font-semibold">Lists of leads</h3>
-                <Button variant="outline" asChild><Link to="/contacts">Add leads in Contacts</Link></Button>
+                <h3 className="text-lg font-semibold">Lists of prospects</h3>
+                <Button variant="outline" asChild><Link to="/prospects">Add prospects</Link></Button>
               </div>
               {!lists.length ? (
                 <div className="flex flex-col items-center gap-4 py-16 text-center">
                   <div className="grid size-16 place-items-center rounded-full bg-muted"><Users className="size-7 text-muted-foreground" /></div>
                   <p className="text-muted-foreground">No lists yet. Add people from LinkedIn in Contacts, then save them into a list.</p>
-                  <Button asChild><Link to="/contacts">Go to Contacts</Link></Button>
+                  <Button asChild><Link to="/prospects">Go to Prospects</Link></Button>
                 </div>
               ) : (
                 <div className="grid gap-3 md:grid-cols-2">
@@ -298,8 +314,8 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                   <h4 className="text-base font-semibold">Choose lead filtering rules for this lead list</h4>
                   <p className="text-sm text-muted-foreground">Do not add a lead to the campaign if:</p>
                   {([
-                    ["mine", "Same leads found in other campaigns", "(recommended)", ""],
-                    ["team_duplicates", "Same leads found across all teams in your team members' campaigns", "(recommended)", ""],
+                    ["mine", "Same prospects found in other campaigns", "(recommended)", ""],
+                    ["team_duplicates", "Same prospects found in your teammates' campaigns", "(recommended)", ""],
                     ["open_profile", "Does not have an open profile", "", "Open profiles accept messages from anyone, even without a connection. Checked when the lead's profile is visited."],
                     ["no_photo", "No photo on lead's profile", "", ""],
                     ["min_connections", "Less than 500 connections", "", ""],
@@ -311,7 +327,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                       {info && <span title={info} className="grid size-5 place-items-center rounded-full border text-[10px] font-semibold text-muted-foreground">i</span>}
                     </label>
                   ))}
-                  <p className="text-sm text-muted-foreground">{leadIds.length} of {list.contact_ids?.length ?? 0} leads will be added. Profile rules (open profile, photo, connections, account type) are checked when each lead's profile is visited; leads that don't match are skipped.</p>
+                  <p className="text-sm text-muted-foreground">{leadIds.length} of {list.contact_ids?.length ?? 0} prospects will be added. Profile rules (open profile, photo, connections, account type) are checked when each lead's profile is visited; leads that don't match are skipped.</p>
                 </div>
               )}
             </div>
@@ -418,8 +434,8 @@ export function CampaignAudience({ campaign, enrollments, tasks }: { campaign: a
   return <div className="space-y-5">
     <div className="flex justify-end"><Button variant="outline" size="sm" onClick={exportResults}><Download />Export audience</Button></div>
     <div className="flex flex-wrap gap-3"><Select value={addList} onValueChange={setAddList}><SelectTrigger className="w-64"><SelectValue placeholder="Select list to enroll"/></SelectTrigger><SelectContent>{lists.map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select><Button disabled={busy||!addList} onClick={async()=>{const list=lists.find(l=>l.id===addList);if(!list)return;setBusy(true);try{const result=await enroll({data:{campaignId:campaign.id,contactIds:list.contact_ids.slice(0,200),senderId:campaign.sender_account_id,reenroll:false}});toast.success(`Added ${result.added} eligible leads`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Plus/>Add leads</Button></div>
-    <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search campaign leads" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
-    <div className="divide-y">{pagination.pageRows.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/contacts/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
+    <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search prospects in this campaign" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
+    <div className="divide-y">{pagination.pageRows.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/prospects/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
     <ListPagination {...pagination} />
   </div>;
 }

@@ -34,7 +34,7 @@ function InvitePage() {
     if (error) { toast.error(error.message); return; }
     qc.clear();
     toast.success("You joined the workspace");
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/home" });
   };
 
   const valid = invite && invite.status === "pending" && !invite.expired;

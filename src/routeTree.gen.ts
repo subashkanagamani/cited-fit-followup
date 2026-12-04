@@ -32,6 +32,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
 import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
 import { Route as AuthenticatedEmailAccountsRouteImport } from './routes/_authenticated/email-accounts'
+import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticated/imports'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
@@ -41,10 +42,12 @@ import { Route as AuthenticatedLinkedinRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedListsRouteImport } from './routes/_authenticated/lists'
 import { Route as AuthenticatedNotificationsRouteImport } from './routes/_authenticated/notifications'
 import { Route as AuthenticatedOnboardingRouteImport } from './routes/_authenticated/onboarding'
+import { Route as AuthenticatedPipelineRouteImport } from './routes/_authenticated/pipeline'
 import { Route as AuthenticatedPlatformAdminRouteImport } from './routes/_authenticated/platform-admin'
 import { Route as AuthenticatedProjectsRouteImport } from './routes/_authenticated/projects'
 import { Route as AuthenticatedRecommendationsRouteImport } from './routes/_authenticated/recommendations'
 import { Route as AuthenticatedReportBuilderRouteImport } from './routes/_authenticated/report-builder'
+import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedSegmentsRouteImport } from './routes/_authenticated/segments'
 import { Route as AuthenticatedSequencesRouteImport } from './routes/_authenticated/sequences'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -56,6 +59,8 @@ import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './routes/_authenticated/campaign-details.$campaignId'
 import { Route as AuthenticatedContactsIndexRouteImport } from './routes/_authenticated/contacts.index'
 import { Route as AuthenticatedContactsIdRouteImport } from './routes/_authenticated/contacts.$id'
+import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authenticated/prospects.index'
+import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/return'
 import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/email/events'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
@@ -192,6 +197,11 @@ const AuthenticatedEmailAccountsRoute =
     path: '/email-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedImportsRoute = AuthenticatedImportsRouteImport.update({
   id: '/imports',
   path: '/imports',
@@ -240,6 +250,11 @@ const AuthenticatedOnboardingRoute = AuthenticatedOnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPipelineRoute = AuthenticatedPipelineRouteImport.update({
+  id: '/pipeline',
+  path: '/pipeline',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPlatformAdminRoute =
   AuthenticatedPlatformAdminRouteImport.update({
     id: '/platform-admin',
@@ -263,6 +278,11 @@ const AuthenticatedReportBuilderRoute =
     path: '/report-builder',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSegmentsRoute = AuthenticatedSegmentsRouteImport.update({
   id: '/segments',
   path: '/segments',
@@ -320,6 +340,18 @@ const AuthenticatedContactsIdRoute = AuthenticatedContactsIdRouteImport.update({
   path: '/contacts/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedProspectsIndexRoute =
+  AuthenticatedProspectsIndexRouteImport.update({
+    id: '/prospects/',
+    path: '/prospects/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedProspectsIdRoute =
+  AuthenticatedProspectsIdRouteImport.update({
+    id: '/prospects/$id',
+    path: '/prospects/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const ApiOauthMailReturnRoute = ApiOauthMailReturnRouteImport.update({
   id: '/api/oauth/mail/return',
   path: '/api/oauth/mail/return',
@@ -417,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
@@ -426,10 +459,12 @@ export interface FileRoutesByFullPath {
   '/lists': typeof AuthenticatedListsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/pipeline': typeof AuthenticatedPipelineRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -440,7 +475,9 @@ export interface FileRoutesByFullPath {
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
+  '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/contacts/': typeof AuthenticatedContactsIndexRoute
+  '/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
@@ -478,6 +515,7 @@ export interface FileRoutesByTo {
   '/deals': typeof AuthenticatedDealsRoute
   '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
@@ -487,10 +525,12 @@ export interface FileRoutesByTo {
   '/lists': typeof AuthenticatedListsRoute
   '/notifications': typeof AuthenticatedNotificationsRoute
   '/onboarding': typeof AuthenticatedOnboardingRoute
+  '/pipeline': typeof AuthenticatedPipelineRoute
   '/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/projects': typeof AuthenticatedProjectsRoute
   '/recommendations': typeof AuthenticatedRecommendationsRoute
   '/report-builder': typeof AuthenticatedReportBuilderRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/segments': typeof AuthenticatedSegmentsRoute
   '/sequences': typeof AuthenticatedSequencesRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -501,7 +541,9 @@ export interface FileRoutesByTo {
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/contacts/$id': typeof AuthenticatedContactsIdRoute
+  '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/contacts': typeof AuthenticatedContactsIndexRoute
+  '/prospects': typeof AuthenticatedProspectsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
@@ -541,6 +583,7 @@ export interface FileRoutesById {
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
   '/_authenticated/email': typeof AuthenticatedEmailRoute
   '/_authenticated/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/imports': typeof AuthenticatedImportsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
@@ -550,10 +593,12 @@ export interface FileRoutesById {
   '/_authenticated/lists': typeof AuthenticatedListsRoute
   '/_authenticated/notifications': typeof AuthenticatedNotificationsRoute
   '/_authenticated/onboarding': typeof AuthenticatedOnboardingRoute
+  '/_authenticated/pipeline': typeof AuthenticatedPipelineRoute
   '/_authenticated/platform-admin': typeof AuthenticatedPlatformAdminRoute
   '/_authenticated/projects': typeof AuthenticatedProjectsRoute
   '/_authenticated/recommendations': typeof AuthenticatedRecommendationsRoute
   '/_authenticated/report-builder': typeof AuthenticatedReportBuilderRoute
+  '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/segments': typeof AuthenticatedSegmentsRoute
   '/_authenticated/sequences': typeof AuthenticatedSequencesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -564,7 +609,9 @@ export interface FileRoutesById {
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
   '/_authenticated/contacts/$id': typeof AuthenticatedContactsIdRoute
+  '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
+  '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
@@ -604,6 +651,7 @@ export interface FileRouteTypes {
     | '/deals'
     | '/email'
     | '/email-accounts'
+    | '/home'
     | '/imports'
     | '/inbox'
     | '/integrations'
@@ -613,10 +661,12 @@ export interface FileRouteTypes {
     | '/lists'
     | '/notifications'
     | '/onboarding'
+    | '/pipeline'
     | '/platform-admin'
     | '/projects'
     | '/recommendations'
     | '/report-builder'
+    | '/reports'
     | '/segments'
     | '/sequences'
     | '/settings'
@@ -627,7 +677,9 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/campaign-details/$campaignId'
     | '/contacts/$id'
+    | '/prospects/$id'
     | '/contacts/'
+    | '/prospects/'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
@@ -665,6 +717,7 @@ export interface FileRouteTypes {
     | '/deals'
     | '/email'
     | '/email-accounts'
+    | '/home'
     | '/imports'
     | '/inbox'
     | '/integrations'
@@ -674,10 +727,12 @@ export interface FileRouteTypes {
     | '/lists'
     | '/notifications'
     | '/onboarding'
+    | '/pipeline'
     | '/platform-admin'
     | '/projects'
     | '/recommendations'
     | '/report-builder'
+    | '/reports'
     | '/segments'
     | '/sequences'
     | '/settings'
@@ -688,7 +743,9 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/campaign-details/$campaignId'
     | '/contacts/$id'
+    | '/prospects/$id'
     | '/contacts'
+    | '/prospects'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
@@ -727,6 +784,7 @@ export interface FileRouteTypes {
     | '/_authenticated/deals'
     | '/_authenticated/email'
     | '/_authenticated/email-accounts'
+    | '/_authenticated/home'
     | '/_authenticated/imports'
     | '/_authenticated/inbox'
     | '/_authenticated/integrations'
@@ -736,10 +794,12 @@ export interface FileRouteTypes {
     | '/_authenticated/lists'
     | '/_authenticated/notifications'
     | '/_authenticated/onboarding'
+    | '/_authenticated/pipeline'
     | '/_authenticated/platform-admin'
     | '/_authenticated/projects'
     | '/_authenticated/recommendations'
     | '/_authenticated/report-builder'
+    | '/_authenticated/reports'
     | '/_authenticated/segments'
     | '/_authenticated/sequences'
     | '/_authenticated/settings'
@@ -750,7 +810,9 @@ export interface FileRouteTypes {
     | '/invite/$token'
     | '/_authenticated/campaign-details/$campaignId'
     | '/_authenticated/contacts/$id'
+    | '/_authenticated/prospects/$id'
     | '/_authenticated/contacts/'
+    | '/_authenticated/prospects/'
     | '/api/oauth/mail/return'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
@@ -954,6 +1016,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEmailAccountsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/home': {
+      id: '/_authenticated/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof AuthenticatedHomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/imports': {
       id: '/_authenticated/imports'
       path: '/imports'
@@ -1017,6 +1086,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOnboardingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/pipeline': {
+      id: '/_authenticated/pipeline'
+      path: '/pipeline'
+      fullPath: '/pipeline'
+      preLoaderRoute: typeof AuthenticatedPipelineRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/platform-admin': {
       id: '/_authenticated/platform-admin'
       path: '/platform-admin'
@@ -1043,6 +1119,13 @@ declare module '@tanstack/react-router' {
       path: '/report-builder'
       fullPath: '/report-builder'
       preLoaderRoute: typeof AuthenticatedReportBuilderRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reports': {
+      id: '/_authenticated/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedReportsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/segments': {
@@ -1120,6 +1203,20 @@ declare module '@tanstack/react-router' {
       path: '/contacts/$id'
       fullPath: '/contacts/$id'
       preLoaderRoute: typeof AuthenticatedContactsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/prospects/': {
+      id: '/_authenticated/prospects/'
+      path: '/prospects'
+      fullPath: '/prospects/'
+      preLoaderRoute: typeof AuthenticatedProspectsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/prospects/$id': {
+      id: '/_authenticated/prospects/$id'
+      path: '/prospects/$id'
+      fullPath: '/prospects/$id'
+      preLoaderRoute: typeof AuthenticatedProspectsIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/api/oauth/mail/return': {
@@ -1233,6 +1330,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
   AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
   AuthenticatedEmailAccountsRoute: typeof AuthenticatedEmailAccountsRoute
+  AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
@@ -1242,10 +1340,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedListsRoute: typeof AuthenticatedListsRoute
   AuthenticatedNotificationsRoute: typeof AuthenticatedNotificationsRoute
   AuthenticatedOnboardingRoute: typeof AuthenticatedOnboardingRoute
+  AuthenticatedPipelineRoute: typeof AuthenticatedPipelineRoute
   AuthenticatedPlatformAdminRoute: typeof AuthenticatedPlatformAdminRoute
   AuthenticatedProjectsRoute: typeof AuthenticatedProjectsRoute
   AuthenticatedRecommendationsRoute: typeof AuthenticatedRecommendationsRoute
   AuthenticatedReportBuilderRoute: typeof AuthenticatedReportBuilderRoute
+  AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedSegmentsRoute: typeof AuthenticatedSegmentsRoute
   AuthenticatedSequencesRoute: typeof AuthenticatedSequencesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -1254,7 +1354,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedCampaignDetailsCampaignIdRoute: typeof AuthenticatedCampaignDetailsCampaignIdRoute
   AuthenticatedContactsIdRoute: typeof AuthenticatedContactsIdRoute
+  AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
   AuthenticatedContactsIndexRoute: typeof AuthenticatedContactsIndexRoute
+  AuthenticatedProspectsIndexRoute: typeof AuthenticatedProspectsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -1274,6 +1376,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
   AuthenticatedEmailRoute: AuthenticatedEmailRoute,
   AuthenticatedEmailAccountsRoute: AuthenticatedEmailAccountsRoute,
+  AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedImportsRoute: AuthenticatedImportsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
@@ -1283,10 +1386,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedListsRoute: AuthenticatedListsRoute,
   AuthenticatedNotificationsRoute: AuthenticatedNotificationsRoute,
   AuthenticatedOnboardingRoute: AuthenticatedOnboardingRoute,
+  AuthenticatedPipelineRoute: AuthenticatedPipelineRoute,
   AuthenticatedPlatformAdminRoute: AuthenticatedPlatformAdminRoute,
   AuthenticatedProjectsRoute: AuthenticatedProjectsRoute,
   AuthenticatedRecommendationsRoute: AuthenticatedRecommendationsRoute,
   AuthenticatedReportBuilderRoute: AuthenticatedReportBuilderRoute,
+  AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedSegmentsRoute: AuthenticatedSegmentsRoute,
   AuthenticatedSequencesRoute: AuthenticatedSequencesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
@@ -1296,7 +1401,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCampaignDetailsCampaignIdRoute:
     AuthenticatedCampaignDetailsCampaignIdRoute,
   AuthenticatedContactsIdRoute: AuthenticatedContactsIdRoute,
+  AuthenticatedProspectsIdRoute: AuthenticatedProspectsIdRoute,
   AuthenticatedContactsIndexRoute: AuthenticatedContactsIndexRoute,
+  AuthenticatedProspectsIndexRoute: AuthenticatedProspectsIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { z } from 'zod';
 import { mergeInbox } from './unified-inbox';
 
-export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+/** `refresh: false` answers from the saved previews at once; `true` first fetches the latest messages from LinkedIn. */
+export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ refresh: z.boolean().default(true) }).parse(v ?? {})).handler(async ({ context, data: input }) => {
   const sb = context.supabase;
   const { data: ws, error } = await sb.rpc('current_workspace_id');
   if (error) throw error;
@@ -22,14 +24,14 @@ export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([re
       if (!account) continue;
       const contacts = await campaignInboxContacts(db, account.id, ws);
       for (const contact of contacts) allowed.add(`${account.id}:${contact.id}`);
-      if (contacts.length) {
+      if (contacts.length && input.refresh) {
         try { await loadCampaignInbox(account.id, context.userId); }
         catch (error) { console.error('Campaign inbox preview refresh failed', error instanceof Error ? error.message : 'Unknown error'); }
       }
     }
   }));
   const [li, em, wa, threads] = await Promise.all([
-    db.from('outreach_conversations').select('id,account_id,name,contact_id,classification,sentiment,updated_at,preview_text,preview_at,preview_mine').eq('workspace_id', ws).in('account_id', (accounts ?? []).map(a => a.id).concat('00000000-0000-0000-0000-000000000000')).order('preview_at', { ascending: false, nullsFirst: false }).limit(300),
+    db.from('outreach_conversations').select('id,account_id,chat_id,picture,name,contact_id,classification,sentiment,updated_at,preview_text,preview_at,preview_mine').eq('workspace_id', ws).in('account_id', (accounts ?? []).map(a => a.id).concat('00000000-0000-0000-0000-000000000000')).order('preview_at', { ascending: false, nullsFirst: false }).limit(300),
     sb.from('email_sequence_enrollments').select('id,contact_id,replied_at,contacts(first_name,last_name,email)').eq('workspace_id', ws).not('replied_at', 'is', null).order('replied_at', { ascending: false }).limit(300),
     sb.from('whatsapp_messages').select('address,contact_id,body,direction,created_at,contacts(first_name,last_name)').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(500),
     sb.from('email_reply_threads').select('id,enrollment_id,contact_id,last_inbound_at,preview,classification,contacts(first_name,last_name,email)').eq('workspace_id', ws).order('last_inbound_at', { ascending: false }).limit(300),

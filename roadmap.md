@@ -4,10 +4,16 @@
 - [x] Violet palette, Manrope, Spark logo and tab icon across the site.
 - [x] Phase 1: one definition for outreach totals with the period shown; % changes hidden on small bases; LinkedIn/email status read from real connected accounts; setup guide ticks on real events and hides when done; alerts grouped per cause per day; plain-language activity; ₹ default.
 - [x] Phase 2: flat 7-item menu + Settings with page tabs per section; duplicate campaign table, second Tasks link, Integration preparation link, unbuilt integration cards and LinkedIn Posts tab removed; Prospects filters collapsed; board view removed from People; setup cards for unconnected email newsletter/WhatsApp.
-- [ ] Phase 3 (not built): one campaign builder for every channel with Write with AI as a step; Approvals as a banner inside campaign detail; activity queue inside campaign detail; Inbox Interested/Not interested/Meeting booked actions that move Pipeline; lists and smart lists on one page; imports merged into the Prospects screen; Settings as one left sub-menu page.
-- [ ] One Pipeline board: held by the user's decision to keep Deals and Prospect stages as two tabs for now.
+# UX audit 2 + redesign from the nine screen designs (4 Dec 2026)
+- [x] New frame: 220px menu with soft-violet selection, Inbox needs-reply count, sending status card, top bar with page name and Ctrl/⌘K search, title → tabs → filters → content on every page.
+- [x] Data rules: "Needs reply" = prospect wrote last and not handled (Home, menu badge, Inbox); stages derived from activity (Contacted/Connected/Replied) plus Inbox outcomes; acceptance = accepted ÷ contacted everywhere; pending invitations = sent − accepted; one date style.
+- [x] Home, Inbox (one three-column inbox, all accounts, outcome buttons), Campaigns (one table + chips), Prospects, Pipeline (one board), Tasks (LinkedIn steps + replies, opens on Due today), Reports (funnel, one period), Settings (one left menu, Channels) rebuilt to the designs.
+- [x] Addresses /home, /prospects, /pipeline, /reports with old ones redirected; browser tab titles follow the page.
+- [ ] 5-step campaign builder (Audience → Channels & steps → Write → Sending → Review) for every channel with Write with AI as a step: not built. New campaign still opens the existing LinkedIn 3-step builder (reworded) or the Email/WhatsApp creators.
+- [ ] Email and WhatsApp threads open inside the Inbox frame using their existing screens; they do not yet have the outcome buttons.
+- [ ] Deals and the old Prospect stages list are no longer in the menu (still reachable at /deals and /lead-pipeline); remove them once the user confirms nothing there is needed.
 - [ ] Per-workspace currency setting (₹ is the default everywhere except provider cost estimates, which stay in USD).
-- [ ] Signed-in check of the new menu and Home with real data: needs the user's login.
+- [ ] Signed-in check of the redesigned screens with real data: needs the user's login.
 - [x] Current inbox request: LinkedIn and All replies use same-sender confirmed campaign invitations and exact attendee identities; latest text/time/direction are retrieved and cached rather than generic labels. Eighteen tests passed; live read-only check excluded 20 personal chats and verified ten campaign-lead previews; no sends. Own-inbox screen verification remains unavailable: requester has no matched login and the temporary test user stops at onboarding. Publish code to apply the new inbox behavior.
 - [x] Live campaign repair: the deployed sender completed Sandipan's invitation, LinkedIn confirmed it, campaign counters updated, and the runner lease released normally.
 - [x] Keep campaign limits and launch rules unchanged; run independent safeguards together and separate email-sequence and acceptance-sync schedules.

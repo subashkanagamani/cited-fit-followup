@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Download, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
+import { Download, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,14 +109,12 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
     <div className="space-y-6">
       <PageHeader title={table === 'contacts' ? 'Prospects' : cfg.title} description={description}>
         {headerExtra}
-        {importable && (
-          <>
-            <input ref={fileRef} type="file" accept=".csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
-            <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={bulk.isPending}><Upload className="size-4" />Import CSV</Button>
-          </>
-        )}
-        <Button variant="outline" onClick={() => download(`${table}.csv`, toCsv(rows, cfg.fields.map((f) => f.key)))}><Download className="size-4" />Export</Button>
-        <Button onClick={() => { if (onCreate) { onCreate(); return; } setEditing(null); setOpen(true); }}><Plus className="size-4" />{onCreate ? "Create campaign" : `New ${cfg.singular}`}</Button>
+        {importable && <input ref={fileRef} type="file" accept=".csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />}
+        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-10" aria-label="More actions"><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+          {importable && <DropdownMenuItem disabled={bulk.isPending} onSelect={() => fileRef.current?.click()}><Upload />Import CSV</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => download(`${table}.csv`, toCsv(rows, cfg.fields.map((f) => f.key)))}><Download />Export</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
+        <Button className="h-10" onClick={() => { if (onCreate) { onCreate(); return; } setEditing(null); setOpen(true); }}><Plus className="size-4" />{onCreate ? "Create campaign" : `New ${cfg.singular}`}</Button>
       </PageHeader>
 
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
@@ -134,7 +133,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
         </div>
       )}
 
-      {table === 'contacts' && view === 'board' ? <div className="flex gap-4 overflow-x-auto pb-4">{LIFECYCLE.map(stage => <section key={stage.value} className="w-64 shrink-0"><h2 className="mb-3 flex justify-between text-xs font-semibold">{stage.label}<span className="text-muted-foreground">{rows.filter(r => r.lifecycle_stage === stage.value).length}</span></h2><div className="space-y-3">{rows.filter(r => r.lifecycle_stage === stage.value).map(r => <article key={r.id} className="space-y-3 rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /><Button variant="link" className="h-auto min-w-0 whitespace-normal p-0 text-left text-foreground" onClick={() => onRowClick?.(r)}>{r.first_name} {r.last_name}</Button></div><p className="text-xs text-muted-foreground">{r.job_title || 'No job title'}</p><p className="text-xs text-muted-foreground">{maps.companies.get(r.company_id) ?? ''}</p><div className="flex items-center justify-between"><Badge variant="secondary">Score {r.lead_score}</Badge><Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setToDelete(r)}><Trash2 className="text-destructive" /></Button></div></article>)}{!rows.some(r => r.lifecycle_stage === stage.value) && <div className="border border-dashed p-8 text-center text-xs text-muted-foreground">No prospects</div>}</div></section>)}</div> : <div className="overflow-x-auto rounded-lg border bg-card">
+      {table === 'contacts' && view === 'board' ? <div className="flex gap-4 overflow-x-auto pb-4">{LIFECYCLE.map(stage => <section key={stage.value} className="w-64 shrink-0"><h2 className="mb-3 flex justify-between text-xs font-semibold">{stage.label}<span className="text-muted-foreground">{rows.filter(r => r.lifecycle_stage === stage.value).length}</span></h2><div className="space-y-3">{rows.filter(r => r.lifecycle_stage === stage.value).map(r => <article key={r.id} className="space-y-3 rounded-lg border bg-card p-4"><div className="flex items-center gap-2"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggleOne(r.id)} aria-label="Select row" /><Button variant="link" className="h-auto min-w-0 whitespace-normal p-0 text-left text-foreground" onClick={() => onRowClick?.(r)}>{r.first_name} {r.last_name}</Button></div><p className="text-xs text-muted-foreground">{r.job_title || 'No job title'}</p><p className="text-xs text-muted-foreground">{maps.companies.get(r.company_id) ?? ''}</p><div className="flex items-center justify-between"><Badge variant="secondary">Score {r.lead_score}</Badge><Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil /></Button><Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setToDelete(r)}><Trash2 className="text-destructive" /></Button></div></article>)}{!rows.some(r => r.lifecycle_stage === stage.value) && <div className="border border-dashed p-8 text-center text-xs text-muted-foreground">No prospects</div>}</div></section>)}</div> : <div className="surface overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
@@ -146,7 +145,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
           <TableBody>
             {isLoading && <TableRow><TableCell colSpan={cols.length + 2} className="py-10 text-center text-muted-foreground">Loading…</TableCell></TableRow>}
             {!isLoading && rows.length === 0 && (
-              <TableRow><TableCell colSpan={cols.length + 2} className="py-16 text-center text-muted-foreground"><Users className="mx-auto mb-4 size-9 opacity-40" /><p className="font-medium text-foreground">{data.length ? 'No matching records' : `No ${table === 'contacts' ? 'prospects' : cfg.title.toLowerCase()} yet`}</p></TableCell></TableRow>
+              <TableRow><TableCell colSpan={cols.length + 2} className="py-16 text-center text-muted-foreground"><Users className="mx-auto mb-4 size-9 opacity-40" /><p className="font-medium text-foreground">{data.length ? 'No matching records' : `No ${table === 'contacts' ? 'prospects' : cfg.title.toLowerCase()} yet`}</p>{!data.length && <p className="mx-auto mt-1 max-w-sm text-sm">{description ?? `Each ${cfg.singular} you add appears here.`}</p>}{!data.length && !onCreate && <Button className="mt-4" onClick={() => { setEditing(null); setOpen(true); }}><Plus className="size-4" />New {cfg.singular}</Button>}</TableCell></TableRow>
             )}
             {pagination.pageRows.map((r) => (
               <TableRow key={r.id} className={onRowClick ? "cursor-pointer" : ""} onClick={() => onRowClick?.(r)}>
@@ -155,8 +154,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
                 <TableCell className="sticky right-0 border-l bg-card text-right shadow-[-8px_0_8px_-8px_var(--border)]" onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1">
                     {rowActions?.(r)}
-                    <Button size="icon" variant="ghost" aria-label="Edit" onClick={() => { setEditing(r); setOpen(true); }}><Pencil className="size-4" /></Button>
-                    <Button size="icon" variant="ghost" aria-label="Delete" onClick={() => setToDelete(r)}><Trash2 className="size-4 text-destructive" /></Button>
+                    <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label="Row actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => { setEditing(r); setOpen(true); }}><Pencil />Edit</DropdownMenuItem><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setToDelete(r)}><Trash2 />Delete</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
                   </div>
                 </TableCell>
               </TableRow>

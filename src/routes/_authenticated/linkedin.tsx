@@ -24,6 +24,7 @@ import { OutreachEngagement } from "@/components/crm/OutreachEngagement";
 import { OutreachControls } from "@/components/crm/OutreachOperations";
 import { reviewFailedTask } from "@/lib/outreach.functions";
 import { usePagination } from "@/hooks/usePagination";
+import { ACTION_LABEL, fillStep, finishLinkedinStep } from "@/lib/linkedin-steps";
 import { ListPagination } from "@/components/crm/ListPagination";
 import { Switch } from "@/components/ui/switch";
 
@@ -32,11 +33,6 @@ export const Route = createFileRoute("/_authenticated/linkedin")({
   head: () => ({ meta: [{ title: "LinkedIn accounts — RevoLogic" }, { name: "description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:title", content: "LinkedIn accounts — RevoLogic" }, { property: "og:description", content: "LinkedIn campaigns, conditional sequences, inbox, lead reporting, and sending controls." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: LinkedinPage,
 });
-
-const ACTION_LABEL: Record<string, string> = {
-  view_profile: "View profile", send_invitation: "Send connection request", send_invitation_plain: "Send connection request (no note)",
-  send_message: "Send message", withdraw_invitation: "Withdraw request",
-};
 
 function AutomationAccounts() {
   const { user } = useSession();
@@ -215,17 +211,8 @@ function ActionTasks() {
   const shown = tasks.filter((t) => filter === "all" || t.status === filter);
   const pagination = usePagination(shown, filter);
 
-  const finish = async (t: Row, status: "done" | "skipped") => {
-    await supabase.from("linkedin_tasks").update({ status, done_at: new Date().toISOString() }).eq("id", t.id);
-    if (status === "done" && t.contact_id) await logActivity("contact", t.contact_id, `linkedin_${t.action}`, `LinkedIn: ${ACTION_LABEL[t.action]}`);
-    const counts = { send_invitation: "requests_sent" } as Record<string, string>;
-    if (status === "done" && counts[t.action]) {
-      const { count } = await supabase.from("linkedin_tasks").select("id", { count: "exact", head: true }).eq("campaign_id", t.campaign_id).eq("action", t.action).eq("status", "done");
-      await supabase.from("linkedin_campaigns").update({ requests_sent: count ?? 0 }).eq("id", t.campaign_id);
-    }
-    qc.invalidateQueries();
-  };
-  const fill = (s: string, c?: Row) => s.replace(/\{\{\s*first_name\s*\}\}/g, c?.first_name ?? "");
+  const finish = async (t: Row, status: "done" | "skipped") => { try { await finishLinkedinStep(t, status); } catch (e) { toast.error((e as Error).message); } qc.invalidateQueries(); };
+  const fill = fillStep;
 
   return (
     <div className="space-y-4">

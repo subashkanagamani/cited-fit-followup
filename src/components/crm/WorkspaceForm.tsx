@@ -44,7 +44,7 @@ function WorkspaceFields({ initial, wizard }: { initial: ReturnType<typeof useWo
       const result = await save({ data: { company_name: company, website, offer, timezone: zone, goal, ideal_customer: icp, onboarding_completed: true } });
       if (result.join_required) { setJoinDomain(result.domain ?? website); return; }
       await qc.cancelQueries(); qc.clear();
-      toast.success('Workspace saved'); if (wizard) await navigate({ to: '/dashboard' });
+      toast.success('Workspace saved'); if (wizard) await navigate({ to: '/home' });
     }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };

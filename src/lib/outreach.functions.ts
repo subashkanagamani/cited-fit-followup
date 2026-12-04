@@ -80,3 +80,16 @@ export const startOutreachMessage = createServerFn({method:'POST'}).middleware([
  const {data:event,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:account.id,_kind:'message',_contact:contact.id});if(reserveError)throw reserveError;
  try{const result=await up.call('/chats',{method:'POST',body:fd});await db.from('outreach_action_events').update({status:'sent',provider_id:String(result['chat_id']??'')}).eq('id',event);return {ok:true};}catch(e){await db.from('outreach_action_events').update({status:'uncertain',error:(e as Error).message}).eq('id',event);throw e;}
 });
+
+/** Inbox outcome buttons: saves the outcome on the conversation, moves the prospect's Pipeline stage and stops their remaining campaign steps. */
+export const markConversationOutcome = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((v:unknown)=>z.object({accountId:z.string().uuid(),chatId:z.string().min(1).max(500),outcome:z.enum(['interested','not_interested','booked'])}).parse(v)).handler(async({data,context})=>{
+ const {authorizedAccount}=await import('./outreach.server');const {db,account}=await authorizedAccount(data.accountId,context.userId);
+ const {OUTCOMES}=await import('./prospect-stage');const chosen=OUTCOMES[data.outcome];
+ const {data:conversation,error}=await db.from('outreach_conversations').select('id,contact_id').eq('account_id',account.id).eq('workspace_id',account.workspace_id).eq('chat_id',data.chatId).maybeSingle();if(error)throw error;
+ if(!conversation?.contact_id)throw new Error('Open the conversation first so it is linked to a prospect');
+ const {error:saveError}=await db.from('outreach_conversations').update({classification:chosen.classification}).eq('id',conversation.id);if(saveError)throw saveError;
+ const {error:stageError}=await db.from('linkedin_enrollments').update({outcome:chosen.outcome}).eq('workspace_id',account.workspace_id).eq('contact_id',conversation.contact_id);if(stageError)throw stageError;
+ const now=new Date().toISOString();
+ const {data:stopped,error:stopError}=await db.from('linkedin_tasks').update({status:'skipped',error:`Marked ${chosen.label.toLowerCase()} in the Inbox — campaign stopped for this prospect`,done_at:now}).eq('workspace_id',account.workspace_id).eq('contact_id',conversation.contact_id).in('status',['pending','paused']).select('id');if(stopError)throw stopError;
+ return {ok:true,stopped:stopped?.length??0};
+});

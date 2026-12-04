@@ -14,10 +14,10 @@ const DAY = 86_400_000;
 type Range = "today" | "yesterday" | "7" | "30" | "90" | "custom";
 const RANGES: [Range, string][] = [["today", "Today"], ["yesterday", "Yesterday"], ["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["custom", "Pick dates"]];
 const METRICS = [
-  { key: "invites", label: "Invites sent", color: "var(--chart-1)" },
-  { key: "accepted", label: "Invites accepted", color: "var(--chart-2)" },
+  { key: "invites", label: "Requests sent", color: "var(--chart-1)" },
+  { key: "accepted", label: "Requests accepted", color: "var(--chart-2)" },
   { key: "messages", label: "Messages sent", color: "var(--chart-3)" },
-  { key: "replied", label: "Messages responded", color: "var(--chart-4)" },
+  { key: "replied", label: "Replies received", color: "var(--chart-4)" },
   { key: "emails", label: "Emails sent", color: "var(--chart-5)" },
   { key: "views", label: "Profiles viewed", color: "var(--primary)" },
 ] as const;
@@ -81,7 +81,7 @@ export function AccountStatistics() {
   };
 
   return (
-    <section className="min-w-0 rounded-lg border border-border/60 bg-card p-5 shadow-soft">
+    <section className="surface min-w-0 p-6">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-base font-semibold">Activity by day</h2>
         <div className="flex flex-wrap overflow-hidden rounded-md border">

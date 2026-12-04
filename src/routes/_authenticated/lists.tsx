@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EntityPage } from "@/components/crm/EntityPage";
 
@@ -7,8 +8,9 @@ export const Route = createFileRoute("/_authenticated/lists")({
   component: () => (
     <EntityPage
       table="contact_lists"
-      description="Hand-picked groups of contacts. Add people to a list from their contact page."
-      rowActions={(r) => <Badge variant="outline" className="mr-2">{(r.contact_ids ?? []).length} contacts</Badge>}
+      headerExtra={<Button variant="outline" className="h-10" asChild><Link to="/segments">Smart lists</Link></Button>}
+      description="Hand-picked groups of prospects to use as a campaign audience. Smart lists fill themselves from rules."
+      rowActions={(r) => <Badge variant="outline" className="mr-2">{(r.contact_ids ?? []).length} people</Badge>}
     />
   ),
 });

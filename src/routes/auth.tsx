@@ -28,7 +28,7 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const { redirect: back } = Route.useSearch();
-  const safeTarget = back && back.startsWith("/") && !back.startsWith("//") && !back.includes("\\") ? back : "/dashboard";
+  const safeTarget = back && back.startsWith("/") && !back.startsWith("//") && !back.includes("\\") ? back : "/home";
   const [storedTarget,setStoredTarget]=useState<string|null>(null);
   const target=storedTarget??safeTarget;
   const navigate = useNavigate();

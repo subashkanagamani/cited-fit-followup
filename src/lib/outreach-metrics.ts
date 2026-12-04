@@ -5,17 +5,24 @@ import { supabase } from '@/integrations/supabase/client';
  * The one definition of each outreach number. Home, Campaigns and Reports all read from here,
  * so the same metric over the same period always shows the same value.
  */
-export type OutreachTotals = { contacted: number; requests: number; accepted: number; replied: number; meetings: number };
+export type OutreachTotals = { contacted: number; requests: number; accepted: number; replied: number; meetings: number; interested?: number };
 
+/** Both rates use one base everywhere: prospects contacted. */
 export function outreachRates(t: OutreachTotals) {
   return {
-    acceptance: t.requests ? (100 * t.accepted) / t.requests : 0,
+    acceptance: t.contacted ? (100 * t.accepted) / t.contacted : 0,
     reply: t.contacted ? (100 * t.replied) / t.contacted : 0,
   };
 }
 
 type EventRow = { kind: string; contact_id: string | null; created_at: string };
 type EnrollmentRow = { connected_at: string | null; replied_at: string | null; outcome: string };
+
+/** Requests sent that nobody has accepted yet. */
+export const pendingInvites = (t: OutreachTotals) => Math.max(0, t.requests - t.accepted);
+
+/** "13.4%" with one decimal, "0%" when there is nothing to divide by. */
+export const rate = (part: number, whole: number) => !whole ? '0%' : `${(Math.round((1000 * part) / whole) / 10).toString()}%`;
 
 /** Counts for one period; `since` omitted means all time. */
 export function countOutreach(events: EventRow[], enrollments: EnrollmentRow[], since?: string): OutreachTotals {
@@ -27,6 +34,7 @@ export function countOutreach(events: EventRow[], enrollments: EnrollmentRow[], 
     accepted: enrollments.filter(e => within(e.connected_at)).length,
     replied: enrollments.filter(e => within(e.replied_at)).length,
     meetings: enrollments.filter(e => e.outcome === 'booked' && (!since || within(e.replied_at) || within(e.connected_at))).length,
+    interested: enrollments.filter(e => ['interested', 'qualified', 'booked', 'won'].includes(e.outcome) && (!since || within(e.replied_at) || within(e.connected_at))).length,
   };
 }
 

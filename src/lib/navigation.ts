@@ -1,48 +1,22 @@
 /**
- * The whole menu: seven screens plus Settings. Every other page belongs to one of them and
- * appears as a tab under it, so a menu label always matches the page it opens.
+ * The whole menu: seven screens plus Settings. Every other page belongs to one of them, so a menu
+ * label always matches the page it opens. `tabs` are the tabs shown under a page title; `extra`
+ * lists pages that belong to the section without being a tab (older addresses included).
  */
 export const SECTIONS = [
-  { key: 'home', label: 'Home', to: '/dashboard', extra: ['/recommendations'], tabs: [] },
+  { key: 'home', label: 'Home', to: '/home', extra: ['/dashboard', '/recommendations'], tabs: [] },
   { key: 'inbox', label: 'Inbox', to: '/inbox', extra: [], tabs: [] },
-  { key: 'campaigns', label: 'Campaigns', to: '/campaigns', extra: ['/campaign-details'], tabs: [
-    { to: '/campaigns', label: 'LinkedIn' },
-    { to: '/sequences', label: 'Email' },
-    { to: '/email', label: 'Email newsletter' },
-    { to: '/whatsapp', label: 'WhatsApp' },
-    { to: '/ai-outreach', label: 'Write with AI' },
-    { to: '/campaign-review', label: 'Approvals' },
-    { to: '/automations', label: 'Automations' },
-  ] },
-  { key: 'prospects', label: 'Prospects', to: '/contacts', extra: [], tabs: [
-    { to: '/contacts', label: 'People' },
+  { key: 'campaigns', label: 'Campaigns', to: '/campaigns', extra: ['/campaign-details', '/sequences', '/email', '/whatsapp', '/ai-outreach', '/campaign-review'], tabs: [] },
+  { key: 'prospects', label: 'Prospects', to: '/prospects', extra: ['/contacts', '/segments', '/lead-finder'], tabs: [
+    { to: '/prospects', label: 'People' },
     { to: '/companies', label: 'Companies' },
     { to: '/lists', label: 'Lists' },
-    { to: '/segments', label: 'Smart lists' },
     { to: '/imports', label: 'Imports' },
-    { to: '/lead-finder', label: 'Find leads' },
   ] },
-  { key: 'pipeline', label: 'Pipeline', to: '/deals', extra: [], tabs: [
-    { to: '/deals', label: 'Deals' },
-    { to: '/lead-pipeline', label: 'Prospect stages' },
-  ] },
+  { key: 'pipeline', label: 'Pipeline', to: '/pipeline', extra: ['/deals', '/lead-pipeline'], tabs: [] },
   { key: 'tasks', label: 'Tasks', to: '/tasks', extra: [], tabs: [] },
-  { key: 'reports', label: 'Reports', to: '/analytics', extra: [], tabs: [
-    { to: '/analytics', label: 'Overview' },
-    { to: '/report-builder', label: 'Custom' },
-    { to: '/agency-reports', label: 'Clients' },
-  ] },
-  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/connections', '/custom-fields', '/platform-admin', '/agency-integrations'], tabs: [
-    { to: '/settings', label: 'General' },
-    { to: '/linkedin', label: 'LinkedIn accounts' },
-    { to: '/email-accounts', label: 'Mailboxes' },
-    { to: '/integrations', label: 'Integrations' },
-    { to: '/notifications', label: 'Notifications' },
-    { to: '/cost-controls', label: 'Billing & usage' },
-    { to: '/team', label: 'Team' },
-    { to: '/agency', label: 'Agency clients' },
-    { to: '/projects', label: 'Client projects' },
-  ] },
+  { key: 'reports', label: 'Reports', to: '/reports', extra: ['/analytics', '/report-builder', '/agency-reports'], tabs: [] },
+  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/linkedin', '/email-accounts', '/connections', '/team', '/custom-fields', '/automations', '/integrations', '/notifications', '/cost-controls', '/agency', '/projects', '/platform-admin', '/agency-integrations'], tabs: [] },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];

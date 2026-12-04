@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { LinkedinCampaigns } from '@/components/crm/LinkedinCampaigns';
-import { PageHeader } from '@/components/crm/PageHeader';
-export const Route = createFileRoute('/_authenticated/campaigns')({ head: () => ({ meta: [{ title: 'LinkedIn campaigns — RevoLogic' }, { name: 'description', content: 'Manage LinkedIn campaigns and enrolled prospects.' }, { property: 'og:title', content: 'LinkedIn campaigns — RevoLogic' }, { property: 'og:description', content: 'Build and monitor LinkedIn outreach campaigns.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary_large_image' }] }), component: Campaigns });
-function Campaigns() { return <div className="space-y-6"><PageHeader title="Campaigns" /><LinkedinCampaigns /></div>; }
+import { pageHead } from '@/lib/page-head';
+
+export const Route = createFileRoute('/_authenticated/campaigns')({ head: () => pageHead('Campaigns', 'Every campaign on every channel, with its progress and results.'), component: Campaigns });
+function Campaigns() { return <LinkedinCampaigns />; }
