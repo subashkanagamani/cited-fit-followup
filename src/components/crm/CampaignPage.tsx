@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Send, Users, Palette } from "lucide-react";
+import { ChannelCampaignWizard } from "./ChannelCampaignWizard";
 import { EmailBuilder } from "./EmailBuilder";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -60,6 +61,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
   const connected = channel === "email" ? !!integ?.resend?.config?.["from_email"] : !!integ?.whatsapp;
   const [progress, setProgress] = useState<{ id: string; done: number; total: number } | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [creating,setCreating] = useState(false);
   const [designing, setDesigning] = useState<Row | null>(null);
 
   const run = async (c: Row) => {
@@ -112,7 +114,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
       <EntityPage
         table={table}
         description={description}
-        onCreate={channel === "email" ? () => setDesigning({ name: "", subject: "", body: "", audience_type: "all_contacts", status: "draft" }) : undefined}
+        onCreate={channel === "email" ? () => setDesigning({ name: "", subject: "", body: "", audience_type: "all_contacts", status: "draft" }) : () => setCreating(true)}
         rowActions={(r) => (
           <>
             {channel === "email" && r.status !== "sent" && <Button size="sm" variant="ghost" onClick={() => setDesigning(r)}><Palette className="size-3.5" />Design</Button>}
@@ -126,6 +128,7 @@ export function CampaignPage({ channel, description, banner }: { channel: "email
         )}
       />
       {channel === "email" && <EmailBuilder table="email_campaigns" row={designing} onClose={() => setDesigning(null)} />}
+      {creating && <ChannelCampaignWizard channel="whatsapp" onClose={() => setCreating(false)} />}
       <Recipients campaignId={viewing} onClose={() => setViewing(null)} />
     </div>
   );

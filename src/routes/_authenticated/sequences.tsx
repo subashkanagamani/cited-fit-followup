@@ -19,10 +19,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { enrollInSequence, listMailboxes, setEnrollmentStatus } from "@/lib/mailboxes.functions";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "@/components/crm/ListPagination";
+import { ChannelCampaignWizard } from "@/components/crm/ChannelCampaignWizard";
 import type { Json } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/sequences")({
-  head: () => ({ meta: [{ title: "Sales sequences — RevoLogic" }, { name: "description", content: "HubSpot-style sales sequences: automated 1:1 emails from your own mailbox plus call and task steps." }, { property: "og:title", content: "Sales sequences — RevoLogic" }, { property: "og:description", content: "Automated 1:1 emails and tasks that stop when leads reply." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Email campaigns — RevoLogic" }, { name: "description", content: "Email campaigns: automated 1:1 emails from your own mailbox plus call and task steps." }, { property: "og:title", content: "Email campaigns — RevoLogic" }, { property: "og:description", content: "Automated 1:1 emails and tasks that stop when leads reply." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Sequences,
 });
 
@@ -50,6 +51,7 @@ function Sequences() {
   const { data: enr = [] } = useEnrollments();
   const { data: sent = [] } = useQuery({ queryKey: ["email-seq-sent"], queryFn: async () => (await supabase.from("email_sequence_messages").select("sequence_id").eq("kind", "email").eq("status", "sent").limit(10000)).data ?? [] });
   const [editing, setEditing] = useState<Seq | null>(null);
+  const [creating,setCreating] = useState(false);
   const [enrolling, setEnrolling] = useState<Seq | null>(null);
   const [viewing, setViewing] = useState<Seq | null>(null);
 
@@ -67,7 +69,7 @@ function Sequences() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Email campaigns" />
-        <Button onClick={() => setEditing({ id: "", name: "", status: "active", steps: [{ type: "email", delay_days: 0, subject: "", body: "" }], settings: DEFAULT_SETTINGS, created_at: "" })}><Plus className="size-4" />Create sequence</Button>
+        <Button onClick={() => setCreating(true)}><Plus className="size-4" />New campaign</Button>
       </div>
       <p className="text-sm text-muted-foreground">Personal 1:1 emails sent from your own <Link to="/email-accounts" className="font-medium text-primary">email account</Link>, mixed with call and LinkedIn tasks. Leads are removed automatically the moment they reply. For bulk newsletters, use <Link to="/email" className="font-medium text-primary">Marketing email</Link>.</p>
 
@@ -97,6 +99,7 @@ function Sequences() {
         </div>
       )}
       <ListPagination {...pagination} />
+      {creating && <ChannelCampaignWizard channel="email" onClose={() => setCreating(false)} />}
       {editing && <SequenceEditor seq={editing} onClose={() => setEditing(null)} />}
       {enrolling && <EnrollDialog seq={enrolling} onClose={() => setEnrolling(null)} />}
       {viewing && <EnrollmentsDialog seq={viewing} rows={enr.filter((e) => e.sequence_id === viewing.id)} onClose={() => setViewing(null)} />}

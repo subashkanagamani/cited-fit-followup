@@ -4418,6 +4418,59 @@ export type Database = {
           },
         ]
       }
+      whatsapp_conversation_outcomes: {
+        Row: {
+          address: string
+          classification: string
+          contact_id: string
+          message_id: string
+          reviewed_at: string
+          reviewed_by: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          classification: string
+          contact_id: string
+          message_id: string
+          reviewed_at?: string
+          reviewed_by: string
+          workspace_id: string
+        }
+        Update: {
+          address?: string
+          classification?: string
+          contact_id?: string
+          message_id?: string
+          reviewed_at?: string
+          reviewed_by?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_conversation_outcomes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_conversation_outcomes_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_conversation_outcomes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_messages: {
         Row: {
           address: string
@@ -4832,6 +4885,16 @@ export type Database = {
           _stage?: string
         }
         Returns: Json
+      }
+      mark_whatsapp_outcome: {
+        Args: {
+          _address: string
+          _contact: string
+          _message: string
+          _outcome: string
+          _revision?: string
+        }
+        Returns: undefined
       }
       merge_outreach_contacts: {
         Args: { _keep: string; _remove: string }

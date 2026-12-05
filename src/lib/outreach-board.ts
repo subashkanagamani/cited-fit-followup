@@ -61,13 +61,22 @@ export function useOutreachBoard() {
   return useQuery({
     queryKey: ['outreach-board'], staleTime: 60000,
     queryFn: async () => {
-      const [campaigns, enrollments, events, conversations] = await Promise.all([
+      const [campaigns, enrollments, events, conversations, outcomes] = await Promise.all([
         all<Campaign>((a, b) => supabase.from('linkedin_campaigns').select('id,name,status,sender_account_id,created_at,updated_at,scheduled_start,requires_approval,approval_status').order('created_at', { ascending: false }).range(a, b)),
         all<Enrollment>((a, b) => supabase.from('linkedin_enrollments').select('id,campaign_id,contact_id,connected_at,replied_at,outcome,sender_account_id,variant').order('id').range(a, b)),
         all<Event>((a, b) => supabase.from('outreach_action_events').select('id,contact_id,account_id,kind,created_at').in('kind', ['invite', 'message']).in('status', ['sent', 'uncertain']).order('id').range(a, b)),
         all<Conversation>((a, b) => supabase.from('outreach_conversations').select('contact_id,account_id,classification,preview_at,preview_mine').not('contact_id', 'is', null).order('id').range(a, b)),
+        all<{ contact_id: string; stage: string; updated_at: string }>((a,b) => supabase.from('lead_pipeline').select('contact_id,stage,updated_at').order('contact_id').range(a,b)),
       ]);
-      return buildBoard(campaigns, enrollments, events, conversations);
+      const board = buildBoard(campaigns, enrollments, events, conversations);
+      for (const o of outcomes) {
+        const map: Record<string, Stage> = { hot: 'interested', demo: 'meeting', won: 'won', lost: 'lost', unqualified: 'lost' };
+        const stage = map[o.stage];
+        if (!stage) continue;
+        const prev = board.byContact.get(o.contact_id);
+        board.byContact.set(o.contact_id, prev ? { ...prev, stage, at: later(prev.at, o.updated_at) } : { stage, at: o.updated_at, campaignId: '', accountId: null, enrollmentId: '', invitedAt: null, connectedAt: null, repliedAt: null, lastMine: null });
+      }
+      return board;
     },
   });
 }

@@ -32,12 +32,10 @@ function ContactDetail() {
   const { data: lists = [] } = useRows("contact_lists");
   const extra = useCustomFieldDefs();
   const save = useSave("contacts", "contact", "first_name");
-  const saveDeal = useSave("deals", "deal");
   const saveTask = useSave("tasks", "task", "title");
   const saveNote = useSave("notes");
   const removeNote = useRemove("notes");
   const [edit, setEdit] = useState(false);
-  const [dealOpen, setDealOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
   const [note, setNote] = useState("");
 
@@ -111,18 +109,6 @@ function ContactDetail() {
 
         <div className="space-y-6 lg:col-span-2">
           <Card>
-            <CardHeader className="flex-row items-center justify-between"><CardTitle className="text-base">Deals</CardTitle><Button size="sm" variant="outline" onClick={() => setDealOpen(true)}>Add deal</Button></CardHeader>
-            <CardContent className="space-y-2">
-              {myDeals.length === 0 && <p className="text-sm text-muted-foreground">No deals yet.</p>}
-              {myDeals.map((d) => (
-                <div key={d.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
-                  <span className="font-medium">{d.name}</span>
-                  <span className="flex items-center gap-2"><Badge variant="secondary">{labelOf(DEAL_STAGES, d.stage)}</Badge>{money(d.amount)}</span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
             <CardHeader className="flex-row items-center justify-between"><CardTitle className="text-base">Tasks</CardTitle><Button size="sm" variant="outline" onClick={() => setTaskOpen(true)}>Add task</Button></CardHeader>
             <CardContent className="space-y-2">
               {myTasks.length === 0 && <p className="text-sm text-muted-foreground">No tasks yet.</p>}
@@ -166,9 +152,7 @@ function ContactDetail() {
 
       <EntityForm open={edit} onOpenChange={setEdit} title="Edit contact" fields={ENTITIES.contacts.fields} extraFields={extra} initial={c}
         saving={save.isPending} onSubmit={(v) => save.mutate(v, { onSuccess: () => setEdit(false) })} />
-      <EntityForm open={dealOpen} onOpenChange={setDealOpen} title="New deal" fields={ENTITIES.deals.fields}
-        initial={{ id: "", contact_id: id, company_id: c.company_id } as never}
-        saving={saveDeal.isPending} onSubmit={(v) => saveDeal.mutate({ ...v, id: undefined } as never, { onSuccess: () => setDealOpen(false) })} />
+
       <EntityForm open={taskOpen} onOpenChange={setTaskOpen} title="New task" fields={ENTITIES.tasks.fields}
         initial={{ id: "", contact_id: id } as never}
         saving={saveTask.isPending} onSubmit={(v) => saveTask.mutate({ ...v, id: undefined } as never, { onSuccess: () => setTaskOpen(false) })} />

@@ -30,17 +30,18 @@ export const listUnifiedInbox = createServerFn({ method: 'GET' }).middleware([re
       }
     }
   }));
-  const [li, em, wa, threads] = await Promise.all([
+  const [li, em, wa, threads, outcomes] = await Promise.all([
     db.from('outreach_conversations').select('id,account_id,chat_id,picture,name,contact_id,classification,sentiment,updated_at,preview_text,preview_at,preview_mine').eq('workspace_id', ws).in('account_id', (accounts ?? []).map(a => a.id).concat('00000000-0000-0000-0000-000000000000')).order('preview_at', { ascending: false, nullsFirst: false }).limit(300),
     sb.from('email_sequence_enrollments').select('id,contact_id,replied_at,contacts(first_name,last_name,email)').eq('workspace_id', ws).not('replied_at', 'is', null).order('replied_at', { ascending: false }).limit(300),
-    sb.from('whatsapp_messages').select('address,contact_id,body,direction,created_at,contacts(first_name,last_name)').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(500),
+    sb.from('whatsapp_messages').select('id,address,contact_id,body,direction,created_at,contacts(first_name,last_name)').eq('workspace_id', ws).order('created_at', { ascending: false }).limit(500),
     sb.from('email_reply_threads').select('id,enrollment_id,contact_id,last_inbound_at,preview,classification,contacts(first_name,last_name,email)').eq('workspace_id', ws).order('last_inbound_at', { ascending: false }).limit(300),
+    sb.from('whatsapp_conversation_outcomes').select('address,classification,message_id').eq('workspace_id', ws).limit(1000),
   ]);
-  for (const r of [li, em, wa, threads]) if (r.error) throw r.error;
+  for (const r of [li, em, wa, threads, outcomes]) if (r.error) throw r.error;
   const person = (c: { first_name?: string | null; last_name?: string | null; email?: string | null } | null) => c ? [c.first_name, c.last_name].filter(Boolean).join(' ') || c.email || '' : '';
   return mergeInbox({
     linkedin: (li.data ?? []).filter(c => c.contact_id && allowed.has(`${c.account_id}:${c.contact_id}`)),
     email: [...(threads.data ?? []).map(t => ({ id: t.enrollment_id, threadId: t.id, contact_id: t.contact_id, replied_at: t.last_inbound_at, preview: t.preview, classification: t.classification, name: person(t.contacts) || 'Email lead' })), ...(em.data ?? []).filter(e => !threads.data?.some(t => t.enrollment_id === e.id)).map(e => ({ id: e.id, contact_id: e.contact_id, replied_at: e.replied_at, name: person(e.contacts) || 'Email lead' }))],
-    whatsapp: (wa.data ?? []).map(w => ({ address: w.address, contact_id: w.contact_id, body: w.body, direction: w.direction, created_at: w.created_at, name: person(w.contacts) || null })),
+    whatsapp: (wa.data ?? []).map(w => ({ address: w.address, contact_id: w.contact_id, body: w.body, classification: outcomes.data?.find(o => o.address === w.address && o.message_id === w.id)?.classification ?? null, direction: w.direction, created_at: w.created_at, name: person(w.contacts) || null })),
   });
 });

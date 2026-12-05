@@ -179,3 +179,10 @@
 - [x] Per-account weekly request limit (default 100, max 200); Padma Priya set to 200 at user's request.
 - [x] "Requests/week" field on the LinkedIn account card.
 - [x] Auto-pause connection requests for 7 days when LinkedIn reports the weekly limit; requeue the refused lead; "Resume requests" button.
+
+# Remaining UX items requested (5 Dec 2026)
+- [ ] Five-step campaign creation: Audience, Channels & steps, Write, Sending, Review; reusable writing/preview and AI brief.
+- [ ] Email and WhatsApp conversations in the unified Inbox frame, with persisted outcome buttons and shared Pipeline updates.
+- [ ] Inbox reply snippets: create, edit, insert with prospect variables; preserve provider-approved WhatsApp replies.
+- [ ] Retire Deals and old stage-list screens without deleting settled records; old links redirect to Pipeline.
+- [ ] Verify campaign save/reopen, template save/insert/reopen and outcome save/readback with temporary fixtures; no real sends.

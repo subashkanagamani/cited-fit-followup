@@ -24,6 +24,7 @@ import { StageBadge } from './StageBadge';
 import { FilterChip } from './PageHeader';
 import { EmailInbox } from './EmailInbox';
 import { WhatsappInbox } from './WhatsappInbox';
+import { ReplyTemplates } from './ReplyTemplates';
 
 type Filter = 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
 const CHANNEL = { linkedin: { icon: Linkedin, label: 'LinkedIn' }, email: { icon: Mail, label: 'Email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' } } as const;
@@ -92,7 +93,7 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
 
       {!selected ? <section className="col-span-1 hidden flex-col items-center justify-center bg-background px-8 text-center min-[900px]:flex xl:col-span-2"><div className="mb-4 grid size-14 place-items-center rounded-full bg-accent"><MessageSquare className="size-6 text-primary" /></div><h2 className="text-base font-semibold">Pick a conversation</h2><p className="mt-1 max-w-72 text-sm text-muted-foreground">Read the thread, reply, and mark the outcome so the Pipeline stays up to date.</p></section>
         : selected.channel === 'linkedin' && selected.accountId && selected.chatId ? <LinkedinThread key={selected.key} item={selected} accountId={selected.accountId} chatId={selected.chatId} canSend={!!accounts.find(a => a.id === selected.accountId)?.can_send} accountName={accountName(selected.accountId)} stage={stageFor(selected)} onBack={() => onSelect(undefined)} detailsOpen={detailsOpen} setDetailsOpen={setDetailsOpen} />
-        : <section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5 xl:col-span-2"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button>{selected.channel === 'email' ? <EmailInbox initialThreadId={selected.key.slice(3)} /> : <WhatsappInbox />}</section>}
+        : <section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5 xl:col-span-2"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button>{selected.channel === 'email' ? <EmailInbox initialThreadId={selected.key.slice(3)} embedded /> : <WhatsappInbox initialAddress={selected.key.slice(3)} embedded />}</section>}
     </div>
   );
 }
@@ -169,7 +170,8 @@ function LinkedinThread({ item, accountId, chatId, canSend, accountName, stage, 
         {!messages.isLoading && !messages.error && !all.length && <p className="py-10 text-center text-sm text-muted-foreground">No messages in this conversation yet.</p>}
         <div ref={end} />
       </div>
-      <div className="p-4 pt-2"><div className="rounded-xl border bg-card p-3 focus-within:border-primary/50"><Textarea aria-label={`Write a reply to ${item.name}`} className="max-h-40 min-h-12 resize-none border-0 bg-transparent px-1 text-[15px] shadow-none focus-visible:ring-0" rows={2} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder={canSend ? `Write a reply to ${item.name.split(' ')[0]}…` : 'You can read this conversation but not reply from this account'} disabled={!canSend} /><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><Button variant="secondary" size="sm" className="rounded-full text-primary" disabled={!!busy || !all.length} onClick={suggest}>{busy === 'assist' ? <Loader2 className="animate-spin" /> : <Sparkles />}Suggest reply</Button><Button disabled={!text.trim() || !!busy || !canSend} onClick={send}>{busy === 'send' && <Loader2 className="animate-spin" />}Send on LinkedIn</Button></div></div></div>
+      <div className="p-4 pt-2"><div className="rounded-xl border bg-card p-3 focus-within:border-primary/50"><Textarea aria-label={`Write a reply to ${item.name}`} className="max-h-40 min-h-12 resize-none border-0 bg-transparent px-1 text-[15px] shadow-none focus-visible:ring-0" rows={2} maxLength={4000} value={text} onChange={e => setText(e.target.value)} placeholder={canSend ? `Write a reply to ${item.name.split(' ')[0]}…` : 'You can read this conversation but not reply from this account'} disabled={!canSend} /><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><Button variant="secondary" size="sm" className="rounded-full text-primary" disabled={!!busy || !all.length} onClick={suggest}>{busy === 'assist' ? <Loader2 className="animate-spin" /> : <Sparkles />}Suggest reply</Button><ReplyTemplates disabled={!!busy || !canSend} contact={contact ? { ...contact, company_name: company } : null} onInsert={value => setText(t => t ? `${t}
+${value}` : value)} /><Button disabled={!text.trim() || !!busy || !canSend} onClick={send}>{busy === 'send' && <Loader2 className="animate-spin" />}Send on LinkedIn</Button></div></div></div>
     </section>
     <aside aria-label="Prospect details" className="hidden overflow-y-auto border-l p-6 xl:block">{details}</aside>
     <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}><SheetContent className="w-[min(100%,360px)] overflow-y-auto"><SheetHeader className="mb-4 text-left"><SheetTitle>Prospect details</SheetTitle><SheetDescription className="sr-only">Stage, campaign and contact details for this conversation</SheetDescription></SheetHeader>{details}</SheetContent></Sheet>
