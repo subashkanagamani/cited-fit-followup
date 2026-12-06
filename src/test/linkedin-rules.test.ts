@@ -14,6 +14,15 @@ describe("LinkedIn outreach rules", () => {
   it("prioritizes accepted-connection messages and follow-ups within each campaign turn", () => {
     expect(orderLinkedinQueue([task("v", "A", "view_profile"), task("i", "A", "send_invitation"), task("m", "A", "send_message")], []).map(t => t.id)).toEqual(["m", "v", "i"]);
   });
+  it("gives every campaign on an account both invitations and views, not one action type each", () => {
+    // Two campaigns with both views and invitations waiting: each must get invitation turns.
+    const tasks = [task("Av1", "A", "view_profile"), task("Av2", "A", "view_profile"), task("Ai1", "A", "send_invitation"), task("Ai2", "A", "send_invitation"),
+      task("Bv1", "B", "view_profile"), task("Bv2", "B", "view_profile"), task("Bi1", "B", "send_invitation"), task("Bi2", "B", "send_invitation")];
+    const order = orderLinkedinQueue(tasks, [{ account_id: "account", campaign_id: "B", kind: "invite", created_at: "2026-12-05T07:00:00Z" }, { account_id: "account", campaign_id: "A", kind: "view", created_at: "2026-12-05T07:05:00Z" }]);
+    const firstFour = order.slice(0, 4).map(t => t.id);
+    expect(firstFour.filter(id => id.startsWith("A")).some(id => id.includes("i"))).toBe(true);
+    expect(firstFour.filter(id => id.startsWith("B")).some(id => id.includes("v"))).toBe(true);
+  });
   it("keeps account rotation independent from other senders", () => {
     expect(orderLinkedinQueue([task("v", "A", "view_profile"), task("i", "A", "send_invitation")], [{ account_id: "other", campaign_id: "A", kind: "invite", created_at: "2026-10-21T07:00:00Z" }])[0]?.id).toBe("v");
   });

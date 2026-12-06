@@ -8,7 +8,13 @@ export const Route = createFileRoute('/api/public/jobs/email-sequences')({
         const failure = await authenticateCronRequest(request);
         if (failure) return failure;
         const { runDueEmailSequences } = await import('@/lib/mailboxes.server');
-        return Response.json(await runDueEmailSequences(5));
+        const sequences = await runDueEmailSequences(5);
+        // Scheduled email campaigns and WhatsApp broadcasts ride on this existing schedule, a few
+        // small batches per run, so they go out without a separate scheduler entry.
+        let scheduled: unknown = null;
+        try { const { runScheduledCampaigns } = await import('@/lib/scheduled-campaigns.server'); scheduled = await runScheduledCampaigns(1, 3); }
+        catch (e) { scheduled = { error: (e as Error).message.slice(0, 300) }; }
+        return Response.json({ ...sequences, scheduled });
       },
     },
   },

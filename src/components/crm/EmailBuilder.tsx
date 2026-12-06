@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Star, Video, ShoppingBag, Menu } from "lucide-react";
 import {
   ArrowDown, ArrowUp, Copy, Trash2, Type, Heading1, Image as ImageIcon, MousePointerClick, Minus, MoveVertical,
   Columns2, Share2, Code, FileText, Monitor, Smartphone, Undo2, Redo2, LayoutTemplate, GripVertical, Quote, ListChecks, ShieldCheck,
@@ -17,18 +18,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { useRows, type Row } from "@/lib/crm-data";
 
-type Align = "left" | "center" | "right";
-type K = "text" | "size" | "color" | "align" | "src" | "alt" | "href" | "width" | "bg" | "radius" | "thickness" | "height" | "left" | "right" | "linkedin" | "twitter" | "facebook" | "instagram" | "website" | "author" | "items" | "html" | "unsubscribe" | "content" | "font" | "accent" | "preheader" | "padding";
-type P = Partial<Record<K, string>> & Record<string, string | undefined>;
+export type Align = "left" | "center" | "right";
+type K = "text" | "size" | "color" | "align" | "src" | "alt" | "href" | "width" | "bg" | "radius" | "thickness" | "height" | "left" | "right" | "linkedin" | "twitter" | "facebook" | "instagram" | "website" | "author" | "items" | "html" | "unsubscribe" | "content" | "font" | "accent" | "preheader" | "padding" | "price" | "button" | "utm" | "utm_campaign" | "reply_to";
+export type P = Partial<Record<K, string>> & Record<string, string | undefined>;
 export type Block = { id: string; type: BlockType; props: P };
-type BlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer" | "columns" | "social" | "quote" | "list" | "html" | "footer";
+export type BlockType = "heading" | "text" | "image" | "button" | "divider" | "spacer" | "columns" | "social" | "quote" | "list" | "html" | "footer" | "logo" | "video" | "product" | "navigation";
 export type Design = { version: 1; settings: P; blocks: Block[] };
 
-const uid = () => Math.random().toString(36).slice(2, 10);
-const FONTS = ["Arial, Helvetica, sans-serif", "Georgia, serif", "'Trebuchet MS', sans-serif", "Verdana, sans-serif", "'Courier New', monospace", "Tahoma, sans-serif"];
-const TAGS = ["first_name", "last_name", "email", "job_title"];
+export const uid = () => Math.random().toString(36).slice(2, 10);
+export const FONTS = ["Arial, Helvetica, sans-serif", "Georgia, serif", "'Trebuchet MS', sans-serif", "Verdana, sans-serif", "'Courier New', monospace", "Tahoma, sans-serif"];
+export const TAGS = ["first_name", "last_name", "email", "job_title"];
 
-const DEFAULTS: Record<BlockType, P> = {
+export const DEFAULTS: Record<BlockType, P> = {
   heading: { text: "Your headline here", size: "28", color: "#111827", align: "left" },
   text: { text: "Hi {{first_name}},\n\nWrite your message here. Keep it short and helpful.", size: "15", color: "#374151", align: "left" },
   image: { src: "https://placehold.co/600x260/e5e7eb/6b7280?text=Your+image", alt: "Image", href: "", width: "100", align: "center" },
@@ -41,19 +42,25 @@ const DEFAULTS: Record<BlockType, P> = {
   list: { items: "First benefit\nSecond benefit\nThird benefit", color: "#374151" },
   html: { html: "<p>Custom HTML</p>" },
   footer: { text: "You're receiving this because you opted in to updates.\nYour Company · Address", unsubscribe: "{{unsubscribe_url}}", color: "#9ca3af" },
+  logo: { src: "https://placehold.co/160x48/ffffff/111827?text=Your+logo", alt: "Logo", href: "", width: "30", align: "center" },
+  video: { src: "https://placehold.co/600x320/111827/ffffff?text=%E2%96%B6+Watch+the+video", alt: "Watch the video", href: "https://", width: "100", align: "center" },
+  product: { src: "https://placehold.co/600x300/e5e7eb/6b7280?text=Product", text: "Product name", content: "A short line about what it does.", price: "", button: "Learn more", href: "https://", color: "#111827" },
+  navigation: { items: "Home|https://\nServices|https://\nBlog|https://", color: "#374151", align: "center" },
 };
-const PALETTE: { type: BlockType; label: string; icon: typeof Type }[] = [
+export const PALETTE: { type: BlockType; label: string; icon: typeof Type }[] = [
   { type: "heading", label: "Heading", icon: Heading1 }, { type: "text", label: "Text", icon: Type },
   { type: "image", label: "Image", icon: ImageIcon }, { type: "button", label: "Button", icon: MousePointerClick },
   { type: "columns", label: "2 columns", icon: Columns2 }, { type: "list", label: "Checklist", icon: ListChecks },
   { type: "quote", label: "Quote", icon: Quote }, { type: "divider", label: "Divider", icon: Minus },
   { type: "spacer", label: "Spacer", icon: MoveVertical }, { type: "social", label: "Social", icon: Share2 },
   { type: "html", label: "HTML", icon: Code }, { type: "footer", label: "Footer", icon: FileText },
+  { type: "logo", label: "Logo", icon: Star }, { type: "video", label: "Video", icon: Video },
+  { type: "product", label: "Product", icon: ShoppingBag }, { type: "navigation", label: "Navigation", icon: Menu },
 ];
-const SETTINGS: P = { bg: "#f3f4f6", content: "#ffffff", width: "600", font: FONTS[0]!, accent: "#2563eb", preheader: "", padding: "32" };
-const mk = (type: BlockType, p: P = {}): Block => ({ id: uid(), type, props: { ...DEFAULTS[type], ...p } });
+export const SETTINGS: P = { bg: "#f3f4f6", content: "#ffffff", width: "600", font: FONTS[0]!, accent: "#2563eb", preheader: "", padding: "32" };
+export const mk = (type: BlockType, p: P = {}): Block => ({ id: uid(), type, props: { ...DEFAULTS[type], ...p } });
 
-const PRESETS: { name: string; blocks: () => Block[] }[] = [
+export const PRESETS: { name: string; blocks: () => Block[] }[] = [
   { name: "Blank", blocks: () => [mk("text")] },
   { name: "Simple letter", blocks: () => [mk("text"), mk("button"), mk("text", { text: "Best,\nYour name" }), mk("footer")] },
   { name: "Newsletter", blocks: () => [mk("image", { src: "https://placehold.co/600x200/1f2937/ffffff?text=Newsletter" }), mk("heading", { text: "This month's highlights" }), mk("text"), mk("columns"), mk("divider"), mk("list"), mk("button", { text: "Read more" }), mk("social"), mk("footer")] },
@@ -65,7 +72,7 @@ const PRESETS: { name: string; blocks: () => Block[] }[] = [
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\[(.+?)\]\((https?:[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" style="color:inherit">$1</a>').replace(/\n/g, "<br>");
 
-function blockHtml(b: Block, s: P): string {
+export function blockHtml(b: Block, s: P): string {
   const p = b.props, pad = `padding:8px ${s.padding}px;`, ff = `font-family:${s.font};`;
   switch (b.type) {
     case "heading": return `<tr><td style="${pad}${ff}text-align:${p.align};"><h1 style="margin:0;font-size:${p.size}px;line-height:1.25;color:${p.color};${ff}">${rich(p.text!)}</h1></td></tr>`;
@@ -79,27 +86,46 @@ function blockHtml(b: Block, s: P): string {
     case "quote": return `<tr><td style="${pad}"><div style="border-left:4px solid ${s.accent};padding:8px 16px;${ff}color:${p.color};font-size:16px;font-style:italic;">${rich(p.text!)}${p.author ? `<div style="font-style:normal;font-size:13px;margin-top:6px;opacity:.8;">— ${esc(p.author)}</div>` : ""}</div></td></tr>`;
     case "social": { const links = ["linkedin", "twitter", "facebook", "instagram", "website"].filter((k) => p[k]).map((k) => `<a href="${esc(p[k]!)}" style="display:inline-block;margin:0 6px;padding:6px 12px;border-radius:999px;background:${s.accent};color:#ffffff;${ff}font-size:12px;text-decoration:none;">${k[0]!.toUpperCase() + k.slice(1)}</a>`).join(""); return `<tr><td style="${pad}text-align:${p.align};">${links}</td></tr>`; }
     case "html": return `<tr><td style="${pad}${ff}">${p.html}</td></tr>`;
+    case "logo": { const img = `<img src="${esc(p.src!)}" alt="${esc(p.alt!)}" width="${Math.round((+s.width! - 2 * +s.padding!) * +p.width! / 100)}" style="display:inline-block;max-width:100%;height:auto;border:0;width:${p.width}%;">`; return `<tr><td style="${pad}text-align:${p.align};">${p.href ? `<a href="${esc(p.href)}">${img}</a>` : img}</td></tr>`; }
+    case "video": return `<tr><td style="${pad}text-align:${p.align};"><a href="${esc(p.href!)}"><img src="${esc(p.src!)}" alt="${esc(p.alt!)}" style="display:inline-block;max-width:100%;height:auto;border:0;width:${p.width}%;border-radius:6px;"></a></td></tr>`;
+    case "product": return `<tr><td style="${pad}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:8px;"><tr><td><img src="${esc(p.src!)}" alt="${esc(p.text!)}" style="display:block;width:100%;height:auto;border:0;border-radius:8px 8px 0 0;"></td></tr><tr><td style="padding:16px;${ff}color:${p.color};"><div style="font-size:18px;font-weight:bold;">${esc(p.text!)}</div><div style="font-size:14px;line-height:1.6;margin-top:4px;opacity:.8;">${rich(p.content ?? "")}</div>${p.price ? `<div style="font-size:16px;font-weight:bold;margin-top:8px;">${esc(p.price)}</div>` : ""}${p.button ? `<a href="${esc(p.href!)}" style="display:inline-block;margin-top:12px;background:${s.accent};color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;padding:10px 20px;border-radius:6px;">${esc(p.button)}</a>` : ""}</td></tr></table></td></tr>`;
+    case "navigation": return `<tr><td style="${pad}${ff}text-align:${p.align};font-size:14px;">${(p.items ?? "").split("\n").filter(Boolean).map((line) => { const [label, href] = line.split("|"); return `<a href="${esc((href ?? "#").trim())}" style="color:${p.color};text-decoration:none;margin:0 10px;font-weight:bold;">${esc((label ?? "").trim())}</a>`; }).join("")}</td></tr>`;
     case "footer": return `<tr><td style="padding:24px ${s.padding}px;${ff}font-size:12px;line-height:1.6;color:${p.color};text-align:center;">${rich(p.text!)}${p.unsubscribe ? `<br><a href="${esc(p.unsubscribe)}" style="color:${p.color};">Unsubscribe</a>` : ""}</td></tr>`;
   }
   return "";
 }
 
+/** Adds Google Analytics campaign tags to web links when the campaign has tracking switched on. */
+function withUtm(html: string, s: P) {
+  if (s.utm !== "on") return html;
+  const campaign = encodeURIComponent((s.utm_campaign || "email").toLowerCase().replace(/\s+/g, "-"));
+  return html.replace(/href="(https?:\/\/[^"]+)"/g, (_m, url: string) => {
+    if (/[?&]utm_source=/.test(url)) return `href="${url}"`;
+    const [base, hash] = url.split("#");
+    return `href="${base}${base!.includes("?") ? "&amp;" : "?"}utm_source=revologic&amp;utm_medium=email&amp;utm_campaign=${campaign}${hash ? `#${hash}` : ""}"`;
+  });
+}
+
 export function renderEmail(d: Design) {
+  return withUtm(renderEmailHtml(d), { ...SETTINGS, ...d.settings });
+}
+
+function renderEmailHtml(d: Design) {
   const s = { ...SETTINGS, ...d.settings };
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>@media (max-width:620px){.wrap{width:100%!important}.col{display:block!important;width:100%!important;padding:6px 0!important}}</style></head><body style="margin:0;padding:0;background:${s.bg};">${s.preheader ? `<div style="display:none;max-height:0;overflow:hidden;">${esc(s.preheader)}</div>` : ""}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${s.bg};"><tr><td align="center" style="padding:24px 12px;"><table role="presentation" class="wrap" width="${s.width}" cellpadding="0" cellspacing="0" style="width:${s.width}px;max-width:100%;background:${s.content};border-radius:8px;"><tr><td style="height:16px"></td></tr>${d.blocks.map((b) => blockHtml(b, s)).join("")}<tr><td style="height:16px"></td></tr></table></td></tr></table></body></html>`;
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="space-y-1"><Label className="text-xs">{label}</Label>{children}</div>;
 }
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+export function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return <Field label={label}><div className="flex gap-2"><input type="color" value={value || "#000000"} onChange={(e) => onChange(e.target.value)} className="h-9 w-10 cursor-pointer rounded border bg-background" /><Input value={value} onChange={(e) => onChange(e.target.value)} /></div></Field>;
 }
-function AlignField({ value, onChange }: { value: string; onChange: (v: Align) => void }) {
+export function AlignField({ value, onChange }: { value: string; onChange: (v: Align) => void }) {
   return <Field label="Alignment"><div className="flex gap-1">{(["left", "center", "right"] as Align[]).map((a) => <Button key={a} type="button" size="sm" variant={value === a ? "default" : "outline"} onClick={() => onChange(a)} className="flex-1 capitalize">{a}</Button>)}</div></Field>;
 }
 
-function BlockSettings({ b, set }: { b: Block; set: (k: string, v: string) => void }) {
+export function BlockSettings({ b, set }: { b: Block; set: (k: string, v: string) => void }) {
   const p = b.props;
   const text = (k: string, label: string, rows = 5) => <Field label={label}><Textarea rows={rows} value={p[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></Field>;
   const input = (k: string, label: string, type = "text") => <Field label={label}><Input type={type} value={p[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></Field>;
@@ -116,6 +142,10 @@ function BlockSettings({ b, set }: { b: Block; set: (k: string, v: string) => vo
     case "quote": return <>{text("text", "Quote", 3)}{input("author", "Author")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /></>;
     case "social": return <>{["linkedin", "twitter", "facebook", "instagram", "website"].map((k) => <div key={k}>{input(k, k[0]!.toUpperCase() + k.slice(1) + " URL")}</div>)}<AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
     case "html": return text("html", "Custom HTML", 12);
+    case "logo": return <>{input("src", "Logo image URL")}{input("alt", "Alt text")}{input("href", "Link (optional)")}{input("width", "Width (%)", "number")}<AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
+    case "video": return <>{input("href", "Video link (YouTube, Vimeo…)")}{input("src", "Thumbnail image URL")}{input("alt", "Alt text")}<AlignField value={p.align!} onChange={(v) => set("align", v)} /><p className="text-xs text-muted-foreground">Email apps can't play video, so this shows a picture that opens the video.</p></>;
+    case "product": return <>{input("src", "Image URL")}{input("text", "Product name")}{text("content", "Description", 3)}{input("price", "Price (optional)")}{input("button", "Button label")}{input("href", "Link")}<ColorField label="Text color" value={p.color!} onChange={(v) => set("color", v)} /></>;
+    case "navigation": return <>{text("items", "Links (one per line: Label|https://…)", 5)}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /><AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
     case "footer": return <>{text("text", "Footer text", 4)}{input("unsubscribe", "Unsubscribe link")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /></>;
   }
   return null;
