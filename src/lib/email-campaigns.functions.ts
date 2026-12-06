@@ -64,7 +64,21 @@ async function teamEmails(workspaceId: string) {
   const ids = (members ?? []).map(m => m.user_id);
   if (!ids.length) return [];
   const { data: people } = await db.from("profiles").select("id, email, full_name").in("id", ids);
-  return (people ?? []).filter(p => p.email).map(p => ({ email: p.email!.toLowerCase(), name: p.full_name ?? "" }));
+  const byId = new Map((people ?? []).map(p => [p.id, p]));
+  const out: { email: string; name: string }[] = [];
+  // Profiles don't always keep an email, so fall back to each member's sign-in address.
+  for (const id of ids.slice(0, 50)) {
+    const p = byId.get(id);
+    let email = p?.email ?? null;
+    let name = p?.full_name ?? "";
+    if (!email) {
+      const { data } = await db.auth.admin.getUserById(id);
+      email = data?.user?.email ?? null;
+      name = name || String(data?.user?.user_metadata?.["full_name"] ?? "");
+    }
+    if (email && !out.some(o => o.email === email!.toLowerCase())) out.push({ email: email.toLowerCase(), name });
+  }
+  return out;
 }
 
 export const listTestRecipients = createServerFn({ method: "GET" })

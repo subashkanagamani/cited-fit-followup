@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -34,8 +34,7 @@ function EmailSetup() {
   const isNew = campaignId === "new";
   const { data: camp, isLoading } = useEmailCampaign(campaignId);
   const sender = useSender();
-  const [edit, setEdit] = useState<Edit>(isNew ? "new" : null);
-  useEffect(() => { if (isNew) setEdit("new"); }, [isNew]);
+  const [edit, setEdit] = useState<Edit>(null);
   const { steps, done, ready } = setupSteps(camp ?? null, sender);
   const { data: audience } = useAudienceCount(camp);
   const { data: lists = [] } = useRows("contact_lists");
@@ -55,7 +54,7 @@ function EmailSetup() {
           <p className="mt-1 text-sm text-muted-foreground">{camp?.status === "scheduled" && camp.scheduled_at ? `Scheduled for ${format(new Date(camp.scheduled_at), "EEE d MMM, HH:mm")} · ` : ""}{done} of 4 steps done{ready ? " · ready to send" : " · saved automatically"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={!camp || !steps.design} asChild={!!camp && steps.design}>{camp && steps.design ? <Link to="/email/$campaignId/preview" params={{ campaignId: camp.id }}><Eye />Preview & test</Link> : <span><Eye />Preview & test</span>}</Button>
+          {camp && steps.design ? <Button variant="outline" asChild><Link to="/email/$campaignId/preview" params={{ campaignId: camp.id }}><Eye />Preview & test</Link></Button> : <Button variant="outline" disabled><Eye />Preview & test</Button>}
           {camp?.status === "scheduled" ? <CancelSchedule campaign={camp} /> : <Button variant="outline" disabled={!ready || locked} onClick={() => setEdit("schedule")}><Clock />Schedule</Button>}
           <Button disabled={!ready || locked || camp?.status === "scheduled"} onClick={() => setEdit("send")}><Send />Send</Button>
         </div>
@@ -75,7 +74,7 @@ function EmailSetup() {
       {!ready && <p className="flex items-center gap-2 rounded-lg bg-warning-soft px-4 py-3 text-sm font-medium text-[#B45309]"><Clock className="size-4" />Schedule and Send unlock when all 4 steps have a green tick.</p>}
       {locked && camp && <p className="flex items-center gap-2 rounded-lg bg-accent px-4 py-3 text-sm text-accent-foreground">This campaign is {STATUS_LABEL[camp.status]?.toLowerCase() ?? camp.status}. <Link to="/email/$campaignId/report" params={{ campaignId: camp.id }} className="font-semibold underline">See the report</Link></p>}
 
-      {edit === "new" && <NewCampaignDialog onClose={() => setEdit(null)} />}
+      {isNew && <NewCampaignDialog onClose={() => setEdit(null)} />}
       {camp && edit === "recipients" && <RecipientsDialog campaign={camp} onClose={() => setEdit(null)} />}
       {camp && edit === "subject" && <SubjectDialog campaign={camp} onClose={() => setEdit(null)} />}
       {camp && edit === "settings" && <SettingsDialog campaign={camp} onClose={() => setEdit(null)} />}
