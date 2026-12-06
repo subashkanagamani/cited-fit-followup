@@ -102,6 +102,14 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     const unblocked = (candidates ?? []).filter((c) => c.action !== "send_email" && c.action !== "send_whatsapp" && (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order);
     // Resolve acceptance/reply checks for people who already accepted or replied right away (no LinkedIn action needed),
     // so their messages unlock immediately instead of waiting behind the visit queue.
+    // Data and email-engagement checks (`test` in the step) are answered by runDueChannelSteps, not by a LinkedIn visit.
+    const conditionCamps = [...new Set(unblocked.filter((c) => c.action === "view_profile" && c.condition !== "always").map((c) => c.campaign_id))];
+    if (conditionCamps.length) {
+      const { data: stepRows } = await db.from("linkedin_campaigns").select("id,steps").in("id", conditionCamps);
+      const tested = new Set<string>();
+      for (const row of stepRows ?? []) (row.steps as string[]).forEach((raw, i) => { try { if ((JSON.parse(String(raw)) as { test?: string }).test) tested.add(`${row.id}:${i + 1}`); } catch { /* legacy step */ } });
+      for (const c of unblocked) if (c.action === "view_profile" && tested.has(`${c.campaign_id}:${c.step_order}`)) c.action = "__resolved";
+    }
     const checks = unblocked.filter((c) => c.action === "view_profile" && c.condition !== "always" && c.contact_id);
     if (checks.length) {
       const { data: enrs } = await db.from("linkedin_enrollments").select("campaign_id,contact_id,connected_at,replied_at").in("contact_id", [...new Set(checks.flatMap((c) => c.contact_id ? [c.contact_id] : []))]);
@@ -157,8 +165,9 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const camp = campResult.data;
         if (!camp || camp.status !== "sent" || (camp.requires_approval && camp.approval_status !== "approved") || !isSendingWindow(camp, now)) continue;
         if (!reviewResult) continue;
-        let stepDefinition: { personalized?: unknown } = {};
+        let stepDefinition: { personalized?: unknown; test?: string; do?: string; m?: string } = {};
         try { stepDefinition = JSON.parse(String(camp.steps[t.step_order - 1] ?? '{}')); } catch { /* legacy plain action */ }
+        if (stepDefinition.test) continue; // resolved by runDueChannelSteps
         const individual = recipientContent(stepDefinition.personalized, t.contact_id ?? '');
         const { data: allowed, error: allowError } = allowedResult;
         if (allowError) throw allowError;
@@ -310,7 +319,26 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
         const text = individual?.body ?? personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
         const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;await bill(kind);actionStarted=true;processed++;};
-        if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
+        if (t.action === "view_profile" && stepDefinition.do === "like_post") {
+          // Like the lead's most recent post during the visit (a light touch before a request or message).
+          if (!providerId) throw new Error("LinkedIn did not return a profile identifier");
+          const posts = await u.call(`/users/${encodeURIComponent(providerId)}/posts?account_id=${aid}&limit=5`);
+          const post = ((posts["items"] as Record<string, unknown>[] | undefined) ?? []).find((p) => typeof p["social_id"] === "string" && !p["is_repost"]);
+          if (!post) { await applyBranch(); await update({ status: "done", done_at: now.toISOString(), error: "No recent post to like" }); continue; }
+          await reserveSend("view");
+          await u.call("/posts/reaction", { method: "POST", body: JSON.stringify({ account_id: acct.unipile_account_id, post_id: post["social_id"], reaction_type: "like" }) });
+        } else if (t.action === "view_profile" && stepDefinition.do === "inmail") {
+          // InMail reaches people outside the network; connected leads get a normal message instead.
+          const mail = individual?.body ?? personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || stepDefinition.m || "", contact);
+          if (!mail.trim() || !providerId) throw new Error("Message or recipient is missing");
+          const fd = new FormData(); fd.append("account_id", acct.unipile_account_id); fd.append("attendees_ids", providerId); fd.append("text", mail);
+          if (!connected) fd.append("linkedin[inmail]", "true");
+          await reserveSend("message");
+          const chat = await u.call("/chats", { method: "POST", body: fd });
+          const chatId = chat["chat_id"] ?? chat["id"];
+          if (typeof chatId === "string") await update({ provider_chat_id: chatId });
+          await setLi(contact.linkedin_status === "replied" ? undefined : "messaged");
+        } else if (t.action === "send_invitation" || t.action === "send_invitation_plain") {
           if (connected) { await releaseReservation("Already connected"); await skip("Already connected"); continue; }
           if (!providerId) throw new Error("LinkedIn did not return a profile identifier");
           const body: Record<string, string> = { provider_id: providerId, account_id: acct.unipile_account_id };

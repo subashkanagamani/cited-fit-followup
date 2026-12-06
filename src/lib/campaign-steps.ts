@@ -12,6 +12,14 @@ export const STEP_INFO: Record<SequenceAction, { title: string; channel: 'Linked
   send_whatsapp: { title: 'WhatsApp template', channel: 'WhatsApp', kind: 'whatsapp' },
 };
 
+type Info = (typeof STEP_INFO)[SequenceAction];
+const EXTRA_INFO: Record<string, Info> = {
+  like_post: { title: 'Like latest post', channel: 'LinkedIn', kind: null },
+  inmail: { title: 'InMail', channel: 'LinkedIn', kind: 'message' },
+};
+/** STEP_INFO for a step, including the extra LinkedIn touches stored on view_profile steps. */
+export const stepInfo = (s: Pick<SequenceStep, 'a' | 'do'>): Info => (s.a === 'view_profile' && s.do && EXTRA_INFO[s.do]) || STEP_INFO[s.a];
+
 /** A step that has not been written is empty or still only the greeting it was created with. */
 export const isWritten = (s: SequenceStep) => { const text = s.m.trim(); return !!text && (s.a !== 'send_whatsapp' || /^[^|\n]+\|[^|\n]+/.test(text)) && !/^Hi \{\{\s*first_name\s*\}\},?$/.test(text) && (s.a !== 'send_email' || text.split('\n').slice(1).join('\n').trim().length > 0); };
 
@@ -28,14 +36,14 @@ export type BuilderCheck = { ok: boolean; text: string };
 export function builderChecks(steps: SequenceStep[], leads: Lead[]): BuilderCheck[] {
   const out: BuilderCheck[] = [];
   const n = leads.length;
-  const texts = steps.filter(s => STEP_INFO[s.a].kind).map(s => s.m);
-  const unwritten = steps.filter(s => STEP_INFO[s.a].kind && !s.conditionOnly && !isWritten(s)).length;
+  const texts = steps.filter(s => stepInfo(s).kind).map(s => s.m);
+  const unwritten = steps.filter(s => stepInfo(s).kind && !s.conditionOnly && !isWritten(s)).length;
   out.push(unwritten ? { ok: false, text: `${unwritten} ${unwritten === 1 ? 'step is' : 'steps are'} not written yet` } : { ok: true, text: 'Every step is written' });
   if (!n) return out;
   const nameless = leads.filter(l => { const f = String(l['first_name'] ?? '').trim(); return !f || f === 'Unknown'; }).length;
   out.push(nameless ? { ok: false, text: `${nameless} ${nameless === 1 ? 'prospect has' : 'prospects have'} no first name: the greeting will look wrong for them` } : { ok: true, text: `All ${n} prospects have a first name` });
   for (const s of steps) {
-    const limit = STEP_INFO[s.a].limit;
+    const limit = stepInfo(s).limit;
     if (!limit || !s.m.trim()) continue;
     const over = leads.filter(l => personalizeMessage(s.m, l).length > limit).length;
     out.push(over ? { ok: false, text: `The note is over LinkedIn’s ${limit}-character limit for ${over} ${over === 1 ? 'prospect' : 'prospects'} once their details are filled in` } : { ok: true, text: `Note is under LinkedIn’s ${limit}-character limit` });

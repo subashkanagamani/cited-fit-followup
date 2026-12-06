@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { AlertTriangle, Braces, Check, Eye, Linkedin, Loader2, Mail, MessageCircle, MessageSquare, Plus, Sparkles, UserMinus, UserPlus, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Braces, Check, Eye, Linkedin, Loader2, Mail, MessageCircle, MessageSquare, Plus, Sparkles, UserMinus, UserPlus, ThumbsUp, Send, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { draftCampaignStep } from '@/lib/campaign-builder.functions';
-import { builderChecks, isWritten, STEP_INFO, stepDays, type BuilderCheck } from '@/lib/campaign-steps';
+import { builderChecks, isWritten, stepInfo, stepDays, type BuilderCheck } from '@/lib/campaign-steps';
 import { personalizeMessage } from '@/lib/linkedin-rules';
 import type { SequenceAction, SequenceStep } from '@/lib/sequence-graph';
 import { initials } from '@/lib/dates';
@@ -30,11 +30,11 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
   const draft = useServerFn(draftCampaignStep);
   const days = stepDays(steps);
   const visible = steps.map((s, i) => ({ s, i })).filter(x => !x.s.conditionOnly);
-  const firstText = visible.find(x => STEP_INFO[x.s.a].kind)?.i ?? -1;
+  const firstText = visible.find(x => stepInfo(x.s).kind)?.i ?? -1;
   const [picked, setPicked] = useState(firstText);
-  const index = steps[picked] && STEP_INFO[steps[picked].a].kind ? picked : firstText;
+  const index = steps[picked] && stepInfo(steps[picked]).kind ? picked : firstText;
   const step = steps[index];
-  const info = step ? STEP_INFO[step.a] : null;
+  const info = step ? stepInfo(step) : null;
   const [leadId, setLeadId] = useState('');
   const lead = leads.find(l => l.id === leadId) ?? leads[0];
   const [busy, setBusy] = useState(false);
@@ -63,8 +63,8 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
   };
   const filled = lead ? personalizeMessage(step?.m ?? '', lead) : step?.m ?? '';
   const [filledSubject = '', ...filledRest] = filled.split('\n');
-  const heading = !step ? '' : step.a === 'send_invitation' ? 'Connection request note' : step.a === 'send_message' ? 'LinkedIn message' : step.a === 'send_email' ? 'Email' : 'WhatsApp template';
-  const hint = !step ? '' : step.a === 'send_invitation' ? `Sent with the request on Day ${days[index]}. LinkedIn allows up to 300 characters.` : step.a === 'send_message' ? `Sent on Day ${days[index]} to prospects who are connected with you.` : step.a === 'send_email' ? `Sent on Day ${days[index]} from your verified sending address.` : 'First line: the approved template as name|language. Then one line for each value the template needs.';
+  const heading = !step ? '' : step.do === 'inmail' ? 'InMail' : step.a === 'send_invitation' ? 'Connection request note' : step.a === 'send_message' ? 'LinkedIn message' : step.a === 'send_email' ? 'Email' : 'WhatsApp template';
+  const hint = !step ? '' : step.do === 'inmail' ? `Sent on Day ${days[index]} to prospects you are not connected with, using InMail credits (connected prospects get it as a normal message).` : step.a === 'send_invitation' ? `Sent with the request on Day ${days[index]}. LinkedIn allows up to 300 characters.` : step.a === 'send_message' ? `Sent on Day ${days[index]} to prospects who are connected with you.` : step.a === 'send_email' ? `Sent on Day ${days[index]} from your verified sending address.` : 'First line: the approved template as name|language. Then one line for each value the template needs.';
   const over = !!info?.limit && body.length > info.limit;
 
   return (
@@ -72,7 +72,7 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
       <section aria-label="Sequence" className="min-w-0">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Sequence · {visible.length} {visible.length === 1 ? 'step' : 'steps'} over {span} {span === 1 ? 'day' : 'days'}</h2>
         <ol className="space-y-3">
-          {visible.map(({ s, i }) => { const meta = STEP_INFO[s.a]; const Icon = ICON[s.a]; const writable = !!meta.kind; const done = isWritten(s); const label = s.a === 'send_message' && s.condition === 'connected' ? 'Message if connected' : s.a === 'send_email' && s.condition === 'no_reply' ? 'Email if no reply' : meta.title; return (
+          {visible.map(({ s, i }) => { const meta = stepInfo(s); const Icon = s.do === 'like_post' ? ThumbsUp : s.do === 'inmail' ? Send : ICON[s.a]; const writable = !!meta.kind; const done = isWritten(s); const label = s.a === 'send_message' && s.condition === 'connected' ? 'Message if connected' : s.a === 'send_email' && s.condition === 'no_reply' ? 'Email if no reply' : meta.title; return (
             <li key={i}><button type="button" disabled={!writable} aria-current={i === index ? 'step' : undefined} onClick={() => setPicked(i)} className={cn('flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors', i === index ? 'border-2 border-primary p-[15px]' : writable ? 'hover:border-primary/50' : 'cursor-default')}>
               <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg', i === index ? 'bg-accent text-primary' : 'bg-muted text-muted-foreground')}><Icon className="size-5" /></span>
               <span className="min-w-0 flex-1"><span className="block text-xs text-muted-foreground">Day {days[i]}</span><span className="block truncate text-[15px] font-semibold">{label}</span><span className={cn('block truncate text-sm', writable && !done ? 'text-highlight-foreground' : 'text-muted-foreground')}>{meta.channel} · {!writable ? 'automatic' : !done ? 'not written yet' : meta.limit ? `${s.m.length} / ${meta.limit} chars` : 'written'}</span></span>
