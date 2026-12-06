@@ -42,9 +42,10 @@ export const Route = createFileRoute("/_authenticated")({
 const ICONS = { home: Home, inbox: Inbox, campaigns: Send, prospects: Users, pipeline: Kanban, tasks: ListChecks, reports: BarChart3, settings: Settings } as const;
 
 function SendingStatus({ enabled }: { enabled: boolean }) {
-  const { data: accounts = [] } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listUnipileAccounts(), enabled, staleTime: 60000 });
+  const { data: accounts = [], isSuccess } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listUnipileAccounts(), enabled, staleTime: 60000 });
   const { data: queued = 0 } = useQuery({ queryKey: ['queued-today'], enabled, staleTime: 60000, queryFn: async () => { const end = new Date(); end.setHours(23, 59, 59, 999); const { count, error } = await supabase.from('linkedin_tasks').select('id', { count: 'exact', head: true }).eq('status', 'pending').lte('due_at', end.toISOString()); if (error) throw error; return count ?? 0; } });
-  if (!enabled) return null;
+  // Say nothing until the accounts have loaded, so the card never flashes a false "No sending account".
+  if (!enabled || !isSuccess) return null;
   const now = new Date().toISOString();
   const trouble = accounts.filter(a => a.status !== 'ok' || a.paused || (a.invites_paused_until && a.invites_paused_until > now)).length;
   const state = !accounts.length ? { dot: 'bg-muted-foreground', title: 'No sending account', line: 'Connect LinkedIn to start sending' } : trouble ? { dot: 'bg-warning', title: 'Sending needs attention', line: `${trouble} of ${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} paused or disconnected` } : { dot: 'bg-success', title: 'Sending healthy', line: `${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} · ${queued} ${queued === 1 ? 'step' : 'steps'} waiting to send` };
