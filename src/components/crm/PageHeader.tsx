@@ -12,13 +12,13 @@ export function PageHeader({ title, subtitle, description, children, tabs, count
   const navTabs = section && section.tabs.length > 1 && section.tabs.some(t => isUnder(path, t.to)) ? section.tabs : [];
   return (
     <div className="page-heading space-y-4">
-      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <h1 className="break-words font-semibold leading-tight">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
           {description && <span className="sr-only">{description}</span>}
         </div>
-        {children && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">{children}</div>}
+        {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
       </div>
       {tabs ?? (navTabs.length > 0 && <nav aria-label={`${section?.label} pages`} className="page-tabs">
         {navTabs.map(t => <Link key={t.to} to={t.to} preload="intent" aria-current={isUnder(path, t.to) ? 'page' : undefined}>{t.label}{counts?.[t.to] != null && <span className="page-tab-count">{counts[t.to]}</span>}</Link>)}

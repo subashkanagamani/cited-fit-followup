@@ -30,7 +30,7 @@ export function ChannelTools({ channel }: { channel: "email" | "whatsapp" }) {
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", ready ? "bg-success-soft text-success" : "bg-warning-soft text-[#B45309]")}><Mail className="size-4" /></span>
-        <div className="min-w-0 flex-1 text-sm">
+        <div className="min-w-[16rem] flex-1 text-sm">
           <p className="font-medium">{sender.verified ? `Email campaigns send from ${sender.email}` : sender.email ? `Verify ${sender.email} to send email campaigns` : "Add a sender domain to send email campaigns"}</p>
           <p className="text-muted-foreground">{boxes.length ? `${boxes.length} ${boxes.length === 1 ? "mailbox" : "mailboxes"} connected for 1:1 emails in outreach sequences.` : "Connect a mailbox to send 1:1 emails in outreach sequences."}</p>
         </div>
@@ -46,7 +46,7 @@ export function ChannelTools({ channel }: { channel: "email" | "whatsapp" }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
       <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", connected ? "bg-success-soft text-success" : "bg-warning-soft text-[#B45309]")}><MessageCircle className="size-4" /></span>
-      <div className="min-w-0 flex-1 text-sm">
+      <div className="min-w-[16rem] flex-1 text-sm">
         <p className="font-medium">{connected ? `WhatsApp Business: ${wa.number || "connected"}${wa.name ? ` · ${wa.name}` : ""}` : "WhatsApp Business isn't connected yet"}</p>
         <p className="text-muted-foreground">{connected ? `${approved} approved ${approved === 1 ? "template" : "templates"}. Broadcasts go only to contacts who opted in.` : "Connect your number through Meta's official API to send broadcasts and WhatsApp steps."}</p>
       </div>
