@@ -98,7 +98,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       for (const o of open ?? []) { const k = `${o.campaign_id}:${o.contact_id}`; blocked.set(k, Math.min(blocked.get(k) ?? Infinity, o.step_order)); }
     }
     // Rotate across action types (invite, message, view…) so the sequence progresses in parallel.
-    const unblocked = (candidates ?? []).filter((c) => (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order);
+    // Email and WhatsApp steps are sent by runDueChannelSteps (channel-steps.server.ts), without a LinkedIn account.
+    const unblocked = (candidates ?? []).filter((c) => c.action !== "send_email" && c.action !== "send_whatsapp" && (blocked.get(`${c.campaign_id}:${c.contact_id}`) ?? c.step_order) >= c.step_order);
     // Resolve acceptance/reply checks for people who already accepted or replied right away (no LinkedIn action needed),
     // so their messages unlock immediately instead of waiting behind the visit queue.
     const checks = unblocked.filter((c) => c.action === "view_profile" && c.condition !== "always" && c.contact_id);

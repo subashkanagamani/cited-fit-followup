@@ -14,7 +14,11 @@ export const Route = createFileRoute('/api/public/jobs/email-sequences')({
         let scheduled: unknown = null;
         try { const { runScheduledCampaigns } = await import('@/lib/scheduled-campaigns.server'); scheduled = await runScheduledCampaigns(1, 3); }
         catch (e) { scheduled = { error: (e as Error).message.slice(0, 300) }; }
-        return Response.json({ ...sequences, scheduled });
+        // Email and WhatsApp steps of outreach sequences (sent through Resend / WhatsApp, not a LinkedIn account).
+        let channelSteps: unknown = null;
+        try { const { runDueChannelSteps } = await import('@/lib/channel-steps.server'); channelSteps = await runDueChannelSteps(10); }
+        catch (e) { channelSteps = { error: (e as Error).message.slice(0, 300) }; }
+        return Response.json({ ...sequences, scheduled, channelSteps });
       },
     },
   },

@@ -1,12 +1,18 @@
 import { Ban, MessageSquareReply, UserX } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
-/** Plain-language stop conditions every lead in a LinkedIn campaign follows. */
-export function ReplyStopRules({ stopOnReply, onChange }: { stopOnReply: boolean; onChange?: (value: boolean) => void }) {
+export type CampaignChannels = { linkedin: boolean; email: boolean; whatsapp: boolean; invites?: boolean };
+
+/** Plain-language stop conditions every lead follows, worded for the channels the sequence uses. */
+export function ReplyStopRules({ stopOnReply, onChange, channels = { linkedin: true, email: false, whatsapp: false, invites: true } }: { stopOnReply: boolean; onChange?: (value: boolean) => void; channels?: CampaignChannels }) {
+  const replyWhen = channels.linkedin ? "Lead replies on LinkedIn" : "Lead replies to your outreach";
+  const replyThen = !stopOnReply ? "Replies are counted, but this campaign keeps sending"
+    : channels.linkedin ? `All remaining steps stop for this lead, in every campaign that stops on reply${channels.email || channels.whatsapp ? ". Email and WhatsApp replies reach your own inbox: stop the lead from the campaign's Audience tab" : ""}`
+    : "Email and WhatsApp replies reach your own inbox. Stop the lead from the campaign's Audience tab and no more steps go out";
   const rows = [
-    { icon: MessageSquareReply, when: "Lead replies on LinkedIn", then: stopOnReply ? "All remaining steps stop for this lead, in every campaign that stops on reply" : "Replies are counted, but this campaign keeps sending", toggle: true },
-    { icon: Ban, when: "Lead unsubscribes or is marked do-not-contact", then: "Skipped before every step" },
-    { icon: UserX, when: "Connection request isn't accepted", then: "Moves to the No path after the wait you set" },
+    { icon: MessageSquareReply, when: replyWhen, then: replyThen, toggle: true },
+    { icon: Ban, when: channels.email && !channels.linkedin ? "Lead unsubscribes, bounces or is marked do-not-contact" : "Lead unsubscribes or is marked do-not-contact", then: "Skipped before every step" },
+    ...(channels.invites ?? channels.linkedin ? [{ icon: UserX, when: "Connection request isn't accepted", then: "Moves to the No path after the wait you set" }] : []),
   ];
   return (
     <section className="rounded-lg border bg-muted/30 p-4" aria-label="Stop conditions">

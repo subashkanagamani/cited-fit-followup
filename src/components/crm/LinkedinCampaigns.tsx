@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -24,7 +24,8 @@ import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from '@/lib/workspace';
 
 import { SequenceFlow } from "@/components/lazy";
-import { ReplyStopRules } from "@/components/crm/ReplyStopRules";
+import { ReplyStopRules, type CampaignChannels } from "@/components/crm/ReplyStopRules";
+import { useIntegrations, useSender } from "@/components/campaigns/CampaignUi";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "./ListPagination";
 import { PageHeader, FilterChip } from "./PageHeader";
@@ -246,7 +247,13 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   const leadIds: string[] = (list?.contact_ids ?? []).filter((id: string) => !(skipDupes && inMine.has(id)) && !(filters["team_duplicates"] && inTeam.has(id)));
 
   const previewLeads = people.filter(p => (launched ? enrollments.filter(e => e.campaign_id === campaign.id).map(e => e.contact_id) : leadIds).includes(p.id)).map(p => ({ ...p, companies: { name: companies.find(c => c.id === p.company_id)?.name ?? "" } }));
-  const senderName = uAccounts.find(a => a.id === senderId)?.name || uAccounts.find(a => a.can_campaign)?.name || "You";
+  // Which channels this sequence uses decides which senders the Sending step asks for.
+  const channels: CampaignChannels = { linkedin: steps.some(s => STEP_INFO[s.a].channel === "LinkedIn"), email: steps.some(s => s.a === "send_email"), whatsapp: steps.some(s => s.a === "send_whatsapp"), invites: steps.some(s => s.a === "send_invitation" || s.a === "send_invitation_plain") };
+  const emailSender = useSender();
+  const { data: integrationStatus } = useIntegrations();
+  const whatsappNumber = integrationStatus?.whatsapp?.config?.["display_phone"] ?? "";
+  const linkedinName = uAccounts.find(a => a.id === senderId)?.name || uAccounts.find(a => a.can_campaign)?.name || "";
+  const senderName = (channels.linkedin ? linkedinName : emailSender.name) || linkedinName || "You";
 
   const save = async (launch: boolean) => {
     if (!user) return void toast.error("Sign in again to save this campaign");
@@ -257,10 +264,12 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
     if (steps.length > 30) { setTab(1); return void toast.error("Use up to 30 steps in a sequence."); }
     if (!days.length || startHour >= endHour) return void toast.error("Choose working days and a valid sending window.");
     try { new Intl.DateTimeFormat("en", { timeZone: timezone }).format(); } catch { return void toast.error("Choose a valid timezone."); }
-    if (launch && steps.some(s => !s.conditionOnly && STEP_INFO[s.a].kind && !isWritten(s))) { setTab(2); return void toast.error("Write every message step before launching."); }
-    if (launch && builderChecks(steps, previewLeads).some(c => !c.ok && /over LinkedIn/.test(c.text))) { setTab(2); return void toast.error("Shorten the connection note so it fits for every prospect."); }
+    if (launch && steps.some(s => !s.conditionOnly && STEP_INFO[s.a].kind && !isWritten(s))) { setTab(1); return void toast.error("Write every message step before launching."); }
+    if (launch && builderChecks(steps, previewLeads).some(c => !c.ok && /over LinkedIn/.test(c.text))) { setTab(1); return void toast.error("Shorten the connection note so it fits for every prospect."); }
     const sender = uAccounts.find((a) => a.id === senderId && a.can_campaign) ?? uAccounts.find((a) => a.can_campaign);
-    if (launch && automated && (!sender || sender.paused || sender.status !== "ok")) return void toast.error("Choose your own active LinkedIn account.");
+    if (launch && automated && channels.linkedin && (!sender || sender.paused || sender.status !== "ok")) { setTab(2); return void toast.error("Choose your own active LinkedIn account."); }
+    if (launch && automated && channels.email && !emailSender.verified) { setTab(2); return void toast.error("Verify your email sender domain before launching email steps."); }
+    if (launch && automated && channels.whatsapp && !integrationStatus?.whatsapp) { setTab(2); return void toast.error("Connect WhatsApp Business before launching WhatsApp steps."); }
     setBusy(true);
     try {
       const payload = { ai_brief: brief, name: name.trim(), list_id: listId, automated, step_gap_days: 0, message: steps.find((s) => s.m)?.m ?? "", timezone, work_days: days, start_hour: startHour, end_hour: endHour, stop_on_reply: stopReply, skip_duplicates: skipDupes, lead_filters: filters, sender_account_id:automated&&sender?sender.id:null,requires_approval:approval,experiment_enabled:experiment,goal,scheduled_start: scheduled ? new Date(scheduled).toISOString() : null };
@@ -282,12 +291,12 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   };
 
-  const tabs = ["Audience", "Channels & steps", "Write", "Sending", "Review"];
+  const tabs = ["Audience", "Steps & messages", "Sending", "Review"];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="campaign-dialog flex h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[1600px] flex-col gap-0 p-0">
         <DialogTitle className="sr-only">{campaign ? "Edit campaign" : "New campaign"}</DialogTitle>
-        <div className="grid grid-cols-5 border-b pr-10">
+        <div className="grid grid-cols-4 border-b pr-10">
           {tabs.map((t, i) => (
             <Button variant="ghost" key={t} onClick={() => setTab(i)} className={cn("h-auto min-w-0 whitespace-normal rounded-none border-b-2 px-2 py-4 text-left text-xs sm:px-6 sm:text-sm transition-colors", tab === i ? "border-primary text-foreground font-medium" : "border-transparent text-muted-foreground hover:text-foreground")}><span className={cn("mr-1.5 grid size-5 shrink-0 place-items-center rounded-full text-xs", tab === i ? "bg-accent text-primary" : i < tab ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{i < tab ? "✓" : i + 1}</span>{t}</Button>
           ))}
@@ -340,9 +349,16 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
               )}
             </div>
           )}
-          {tab === 1 && <SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} />}
-          {tab === 2 && <CampaignWrite steps={steps} setSteps={setSteps} brief={brief} setBrief={setBrief} leads={previewLeads} senderName={senderName} onAddStep={() => setTab(1)} />}
-          {tab === 3 && (
+          {tab === 1 && (
+            <div className="space-y-8">
+              <div id="sequence-steps"><SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} channels={channels} /></div>
+              {steps.length > 0 && <div className="space-y-4 border-t pt-6">
+                <div><h3 className="text-lg font-semibold">Write the messages</h3><p className="text-sm text-muted-foreground">Pick a step on the left to write it. The preview shows it filled in for a real prospect.</p></div>
+                <CampaignWrite steps={steps} setSteps={setSteps} brief={brief} setBrief={setBrief} leads={previewLeads} senderName={senderName} onAddStep={() => document.getElementById("sequence-steps")?.scrollIntoView({ behavior: "smooth" })} />
+              </div>}
+            </div>
+          )}
+          {tab === 2 && (
             <div className="max-w-xl space-y-6">
               <h3 className="text-lg font-semibold">Sending</h3>
               <div className="space-y-2"><label className="text-sm text-muted-foreground">Campaign name *</label><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Q4 founders outreach" /></div>
@@ -350,7 +366,9 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                 <div><p className="font-medium">Run automatically</p></div>
                 <Switch checked={automated} disabled={!!launched} onCheckedChange={setAutomated} />
               </div>
-              {automated && <div className="space-y-2"><label className="text-sm">Sender account</label><Select value={senderId || uAccounts.find((a) => a.can_campaign)?.id || ""} disabled={!!launched} onValueChange={setSenderId}><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger><SelectContent>{uAccounts.filter((a) => a.can_campaign).map((a) => <SelectItem key={a.id} value={a.id}>{a.name || "LinkedIn account"}</SelectItem>)}</SelectContent></Select></div>}
+              {automated && channels.email && <SenderCard icon={<Mail className="size-4" />} title="Email sender" line={emailSender.email ? `${emailSender.name || "Your company"} · ${emailSender.email}` : "No sender address yet"} ok={emailSender.verified} problem={emailSender.email ? "Domain not verified yet" : "Add and verify a sender domain"} to="/email/templates" search={{ tab: "sender" }} action="Manage sender" note="Emails go out through Resend from this address. Replies arrive in its inbox." />}
+              {automated && channels.whatsapp && <SenderCard icon={<MessageCircle className="size-4" />} title="WhatsApp number" line={integrationStatus?.whatsapp ? (whatsappNumber || "Connected") : "Not connected"} ok={!!integrationStatus?.whatsapp} problem="Connect WhatsApp Business" to="/whatsapp/connect" action={integrationStatus?.whatsapp ? "Manage" : "Connect"} note="Only approved templates are sent, and only to contacts who opted in." />}
+              {automated && channels.linkedin && <div className="space-y-2"><label className="text-sm">LinkedIn account</label><Select value={senderId || uAccounts.find((a) => a.can_campaign)?.id || ""} disabled={!!launched} onValueChange={setSenderId}><SelectTrigger><SelectValue placeholder="Select account" /></SelectTrigger><SelectContent>{uAccounts.filter((a) => a.can_campaign).map((a) => <SelectItem key={a.id} value={a.id}>{a.name || "LinkedIn account"}</SelectItem>)}</SelectContent></Select></div>}
               <div className="space-y-3 border-t pt-5"><h4 className="flex items-center gap-2 font-medium"><Clock className="size-4 text-primary" />Sending schedule</h4>
                 <label className="block text-sm">Timezone<Input className="mt-2" list="li-timezones" value={timezone} onChange={(e) => setTimezone(e.target.value)} /></label><datalist id="li-timezones">{["UTC", "Asia/Kolkata", "America/New_York", "America/Los_Angeles", "Europe/London", "Europe/Stockholm", "Asia/Singapore", "Australia/Sydney"].map((tz) => <option key={tz} value={tz} />)}</datalist>
                 <div className="flex flex-wrap gap-2">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, index) => <Button key={day} size="sm" variant={days.includes(index) ? "default" : "outline"} onClick={() => setDays(days.includes(index) ? days.filter((d) => d !== index) : [...days,index])}>{day}</Button>)}</div>
@@ -358,16 +376,16 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
                 {!launched && <label className="block text-sm">Start date (optional)<Input type="datetime-local" value={scheduled} onChange={(e) => setScheduled(e.target.value)} /></label>}
               </div>
               <label className="flex items-center justify-between gap-3 border-t py-4 text-sm">Manager approval<Switch checked={approval} onCheckedChange={setApproval}/></label><label className="flex items-center justify-between gap-3 text-sm">A/B message experiment<Switch checked={experiment} disabled={!!launched} onCheckedChange={setExperiment}/></label><Select value={goal} onValueChange={setGoal}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent>{["reply","qualified","booked","won"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select>
-              <label className="flex items-center justify-between gap-3 border-t py-4 text-sm"><span className="min-w-0"><span className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0 text-success" />Stop all outreach when the prospect replies</span><span className="mt-1 block text-xs text-muted-foreground">A reply on LinkedIn ends every remaining step for that lead.</span></span><Switch checked={stopReply} onCheckedChange={setStopReply} /></label>
+              <label className="flex items-center justify-between gap-3 border-t py-4 text-sm"><span className="min-w-0"><span className="flex items-center gap-2 font-medium"><ShieldCheck className="size-4 shrink-0 text-success" />Stop all outreach when the prospect replies</span><span className="mt-1 block text-xs text-muted-foreground">{channels.linkedin ? "A reply on LinkedIn ends every remaining step for that lead." : "When you stop a lead after their reply, no more steps go out to them."}</span></span><Switch checked={stopReply} onCheckedChange={setStopReply} /></label>
 
             </div>
           )}
-          {tab === 4 && <div className="mx-auto max-w-3xl space-y-6"><h2 className="text-xl font-semibold">Review {name || 'campaign'}</h2><dl className="grid gap-4 border-y py-5 sm:grid-cols-2">{[['Audience', `${launched ? previewLeads.length : leadIds.length} prospects · ${list?.name ?? 'No list'}`], ['Sending account', senderName], ['Schedule', `${days.map(d => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', ')} · ${startHour}:00–${endHour}:00 · ${timezone}`], ['Stops on reply', stopReply ? 'Yes' : 'No']].map(([k,v]) => <div key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="mt-1 break-words font-medium">{v}</dd></div>)}</dl><ol className="divide-y">{steps.filter(s => !s.conditionOnly).map((s,i) => <li key={i} className="py-4"><p className="font-semibold">Day {stepDays(steps)[i]} · {STEP_INFO[s.a].title}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{s.m || 'Automatic step'}</p></li>)}</ol><ChecksList checks={builderChecks(steps, previewLeads)} />{approval && <p className="text-sm text-highlight-foreground">Manager approval is required before sending.</p>}</div>}
+          {tab === 3 && <div className="mx-auto max-w-3xl space-y-6"><h2 className="text-xl font-semibold">Review {name || 'campaign'}</h2><dl className="grid gap-4 border-y py-5 sm:grid-cols-2">{[['Audience', `${launched ? previewLeads.length : leadIds.length} prospects · ${list?.name ?? 'No list'}`], ...(channels.linkedin ? [['LinkedIn account', linkedinName || 'Not chosen']] : []), ...(channels.email ? [['Email sender', emailSender.email ? `${emailSender.name ? `${emailSender.name} · ` : ''}${emailSender.email}${emailSender.verified ? '' : ' (not verified)'}` : 'Not set up']] : []), ...(channels.whatsapp ? [['WhatsApp number', integrationStatus?.whatsapp ? (whatsappNumber || 'Connected') : 'Not connected']] : []), ['Schedule', `${days.map(d => ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(', ')} · ${startHour}:00–${endHour}:00 · ${timezone}`], ['Stops on reply', stopReply ? 'Yes' : 'No']].map(([k,v]) => <div key={k}><dt className="text-sm text-muted-foreground">{k}</dt><dd className="mt-1 break-words font-medium">{v}</dd></div>)}</dl><ol className="divide-y">{steps.filter(s => !s.conditionOnly).map((s,i) => <li key={i} className="py-4"><p className="font-semibold">Day {stepDays(steps)[i]} · {STEP_INFO[s.a].title}</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{s.m || 'Automatic step'}</p></li>)}</ol><ChecksList checks={builderChecks(steps, previewLeads)} />{approval && <p className="text-sm text-highlight-foreground">Manager approval is required before sending.</p>}</div>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t p-4">
           {tab > 0 && <Button variant="outline" onClick={() => setTab(tab - 1)}>Back</Button>}
           <Button variant="outline" disabled={busy} onClick={() => save(false)}>{launched ? "Save changes" : "Save draft"}</Button>
-          {tab < 4 ? <Button onClick={() => setTab(tab + 1)}>Continue to {tabs[tab + 1]}</Button> : launched ? (
+          {tab < 3 ? <Button onClick={() => setTab(tab + 1)}>Continue to {tabs[tab + 1]}</Button> : launched ? (
             <Button disabled={busy} onClick={() => save(false)}>Save changes</Button>
           ) : (<>
             <Button variant="outline" disabled={busy} onClick={() => save(false)}>Save as draft</Button>
@@ -379,7 +397,22 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
   );
 }
 
-function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnReply }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean; stopOnReply: boolean; setStopOnReply: (value: boolean) => void }) {
+/** One sender in the Sending step: what it is, whether it's ready, and where to fix it. */
+function SenderCard({ icon, title, line, ok, problem, to, search, action, note }: { icon: ReactNode; title: string; line: string; ok: boolean; problem: string; to: string; search?: Record<string, string>; action: string; note: string }) {
+  return (
+    <div className="space-y-2">
+      <label className="text-sm">{title}</label>
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">{icon}</span>
+        <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{line}</p><p className={cn("text-xs", ok ? "text-success" : "text-[#B45309]")}>{ok ? "Ready to send" : problem}</p></div>
+        <Button size="sm" variant="outline" asChild><Link to={to} search={search as never}>{action}</Link></Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{note}</p>
+    </div>
+  );
+}
+
+function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnReply, channels }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean; stopOnReply: boolean; setStopOnReply: (value: boolean) => void; channels: CampaignChannels }) {
   const {user}=useSession();const qc=useQueryClient();
   const {data:saved=[]}=useQuery({queryKey:["outreach_templates"],queryFn:async()=>{const {data,error}=await supabase.from("outreach_templates").select("*");if(error)throw error;return data??[];}});
   const [picking, setPicking] = useState(false);
@@ -409,7 +442,7 @@ function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnRepl
   return (
     <div className="space-y-4">
       {!readOnly && <div className="flex justify-end"><Button variant="outline" size="sm" onClick={async()=>{const name=prompt("Workflow name");if(!name?.trim())return;const {error}=await supabase.from("outreach_templates").insert({name:name.trim(),steps:steps.map(s=>JSON.stringify(s)),owner_id:user?.id??null});if(error)toast.error(error.message);else{toast.success("Workflow saved");qc.invalidateQueries();}}}>Save as workflow</Button><Button variant="ghost" size="sm" onClick={() => setPicking(true)}>Choose a workflow</Button></div>}
-      <ReplyStopRules stopOnReply={stopOnReply} onChange={setStopOnReply} />
+      <ReplyStopRules stopOnReply={stopOnReply} onChange={setStopOnReply} channels={channels} />
       <SequenceFlow steps={steps} setSteps={setSteps} readOnly={readOnly} editableDelays editableMessages />
     </div>
   );
