@@ -6,7 +6,6 @@ import { format } from "date-fns";
 import { AlertTriangle, ArrowRight, ArrowUpRight, CalendarDays, CheckCircle2, Inbox, ListChecks, Plus, Send, Upload, Workflow, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CampaignWizard } from "@/components/crm/LinkedinCampaigns";
 import { supabase } from "@/integrations/supabase/client";
 import { fullName, useRows } from "@/lib/crm-data";
 import { useWorkspace } from '@/lib/workspace';
@@ -37,7 +36,6 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const go = "inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary hover:underline";
 
 function HomePage() {
-  const [creating, setCreating] = useState(false);
   const [days, setDays] = useState(30);
   const { user } = useSession();
   const { data: workspace } = useWorkspace();
@@ -51,7 +49,6 @@ function HomePage() {
   const { data: weekly } = useQuery({ queryKey: ['weekly-recommendations'], queryFn: () => review(), enabled: !!workspace?.onboarding_completed });
   const { data: contacts = [] } = useRows("contacts");
   const { data: activities = [] } = useRows("activities");
-  const { data: lists = [] } = useRows("contact_lists");
   const { data: totals, isPending: totalsPending } = useOutreachTotals(days);
   const { data: board } = useOutreachBoard();
   const { data: waiting = [] } = useNeedsReply();
@@ -115,7 +112,7 @@ function HomePage() {
         <div className="min-w-0"><h1 className="text-[1.75rem] font-semibold leading-tight">{greeting()}{first ? `, ${first}` : ''}</h1><p className="mt-1 text-sm text-muted-foreground">{format(new Date(), 'EEEE, d MMM')} · {waiting.length ? `${plural(waiting.length, 'reply needs', 'replies need')} you today` : 'no replies waiting'}</p></div>
         <div className="flex items-center gap-2">
           <Select value={String(days)} onValueChange={v => setDays(Number(v))}><SelectTrigger className="h-10 w-36 bg-card" aria-label="Period"><SelectValue /></SelectTrigger><SelectContent>{[7, 30, 90].map(d => <SelectItem key={d} value={String(d)}>{periodLabel(d)}</SelectItem>)}</SelectContent></Select>
-          <Button className="h-10" onClick={() => setCreating(true)}><Plus />New campaign</Button>
+          <Button className="h-10" asChild><Link to="/campaigns" search={{ new: true }}><Plus />New campaign</Link></Button>
         </div>
       </header>
       {error && <p role="alert" className="text-sm text-destructive">Today’s numbers could not be loaded. {error.message}</p>}
@@ -151,12 +148,11 @@ function HomePage() {
         <section className="surface min-w-0 p-6">
           <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Active campaigns</h2><Link to="/campaigns" className={go}>View all<ArrowRight className="size-4" /></Link></div>
           {live.length ? <ul className="mt-4 space-y-5">{live.slice(0, 4).map(({ c, s }) => <li key={c.id}><Link to="/campaign-details/$campaignId" params={{ campaignId: c.id }} className="block"><p className="truncate text-[15px] font-medium">{c.name}</p><div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${s?.enrolled ? Math.max(2, (100 * s.contacted) / s.enrolled) : 0}%` }} /></div><p className="mt-2 text-sm text-muted-foreground">{s?.contacted ?? 0} of {s?.enrolled ?? 0} contacted · {rate(s?.accepted ?? 0, s?.contacted ?? 0)} accepted · {rate(s?.replied ?? 0, s?.contacted ?? 0)} replied</p></Link></li>)}</ul>
-            : <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center"><Workflow className="size-8 text-muted-foreground/50" /><p className="text-sm text-muted-foreground">No campaign is running. Start one to see its progress here.</p><Button variant="outline" size="sm" onClick={() => setCreating(true)}><Plus />New campaign</Button></div>}
+            : <div className="flex min-h-48 flex-col items-center justify-center gap-3 text-center"><Workflow className="size-8 text-muted-foreground/50" /><p className="text-sm text-muted-foreground">No campaign is running. Start one to see its progress here.</p><Button variant="outline" size="sm" asChild><Link to="/campaigns" search={{ new: true }}><Plus />New campaign</Link></Button></div>}
         </section>
       </div>
 
       <section className="surface min-w-0 p-6"><h2 className="text-lg font-semibold">Recent activity</h2><ul className="mt-2 divide-y">{feed.map(a => <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-3 text-sm"><span className="min-w-0 break-words">{a.text}</span><time className="shrink-0 text-muted-foreground">{shortWhen(a.at)}</time></li>)}{!feed.length && <li className="py-6 text-sm text-muted-foreground">Requests sent, acceptances and replies will be listed here as they happen.</li>}</ul></section>
-      {creating && <CampaignWizard campaign={null} lists={lists} enrollments={board?.enrollments ?? []} onClose={() => setCreating(false)} />}
     </div>
   );
 }

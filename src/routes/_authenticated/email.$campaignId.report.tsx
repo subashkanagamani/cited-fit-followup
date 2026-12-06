@@ -70,7 +70,7 @@ function Report() {
   }, [data]);
 
   if (isLoading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/email">Back to email campaigns</Link></Button></div>;
+  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/campaigns" search={{ type: "email" }}>Back to email campaigns</Link></Button></div>;
 
   const sentRows = (data?.recipients ?? []).filter(r => r.contact_id && !["queued", "skipped", "bounced", "complained", "unsubscribed", "failed"].includes(r.status));
   const retarget: RetargetSegment[] = [

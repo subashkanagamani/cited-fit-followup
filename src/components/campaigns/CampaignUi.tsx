@@ -20,10 +20,10 @@ export function StatusPill({ tone = "neutral", dot = tone !== "neutral", childre
 }
 
 /** Full-screen editors (design, preview, template builder) use this bar instead of the app menu. */
-export function FocusBar({ back, eyebrow, title, children }: { back: { to: string; params?: Record<string, string> }; eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
+export function FocusBar({ back, eyebrow, title, children }: { back: { to: string; params?: Record<string, string>; search?: Record<string, string> }; eyebrow: ReactNode; title: ReactNode; children?: ReactNode }) {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-card px-4 md:px-6">
-      <Link to={back.to} params={back.params as never} aria-label="Back" className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-foreground hover:bg-muted"><ArrowLeft className="size-4" /></Link>
+      <Link to={back.to} params={back.params as never} search={back.search as never} aria-label="Back" className="grid size-9 shrink-0 place-items-center rounded-lg border bg-card text-foreground hover:bg-muted"><ArrowLeft className="size-4" /></Link>
       <div className="min-w-0 flex-1"><p className="truncate text-xs text-muted-foreground">{eyebrow}</p><p className="truncate text-[15px] font-bold">{title}</p></div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </header>

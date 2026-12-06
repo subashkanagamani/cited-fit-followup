@@ -42,7 +42,7 @@ function EmailSetup() {
   const locked = !!camp && !["draft", "scheduled"].includes(camp.status);
 
   if (!isNew && isLoading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  if (!isNew && !camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/email">Back to email campaigns</Link></Button></div>;
+  if (!isNew && !camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/campaigns" search={{ type: "email" }}>Back to email campaigns</Link></Button></div>;
 
   const audienceLine = !camp ? "" : `${camp.audience_type === "list" ? `${list?.name ?? "Contact list"} (${(audience?.total ?? 0).toLocaleString("en-IN")})` : `All contacts (${(audience?.total ?? 0).toLocaleString("en-IN")})`} · only people who opted in to email · ${(audience?.eligible ?? 0).toLocaleString("en-IN")} will receive it`;
 
@@ -114,14 +114,14 @@ function NewCampaignDialog({ onClose }: { onClose: () => void }) {
     navigate({ to: "/email/$campaignId", params: { campaignId: data.id }, replace: true });
   };
   return (
-    <Dialog open onOpenChange={o => { if (!o) { onClose(); navigate({ to: "/email" }); } }}>
+    <Dialog open onOpenChange={o => { if (!o) { onClose(); navigate({ to: "/campaigns", search: { type: "email" } }); } }}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>Create an email campaign</DialogTitle><DialogDescription>One designed email to a whole list — a newsletter, an offer or an announcement.</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5"><Label htmlFor="cname">Campaign name (only you see this)</Label><Input id="cname" autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="e.g. December newsletter" /></div>
           <AudienceFields audience={audience} setAudience={setAudience} listId={listId} setListId={setListId} lists={lists} />
         </div>
-        <DialogFooter><Button variant="outline" onClick={() => { onClose(); navigate({ to: "/email" }); }}>Cancel</Button><Button disabled={busy || !name.trim() || (audience === "list" && !listId)} onClick={create}>{busy && <Loader2 className="animate-spin" />}Create campaign</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={() => { onClose(); navigate({ to: "/campaigns", search: { type: "email" } }); }}>Cancel</Button><Button disabled={busy || !name.trim() || (audience === "list" && !listId)} onClick={create}>{busy && <Loader2 className="animate-spin" />}Create campaign</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

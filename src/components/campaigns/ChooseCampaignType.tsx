@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Layers, Mail, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,8 +12,9 @@ const TYPES: { key: CampaignType; title: string; text: string; tags: string[]; i
 ];
 
 /** "What do you want to send?" — the first step of every new campaign. */
-export function ChooseCampaignType({ open, onClose, onChoose }: { open: boolean; onClose: () => void; onChoose: (t: CampaignType) => void }) {
-  const [sel, setSel] = useState<CampaignType>("email");
+export function ChooseCampaignType({ open, onClose, onChoose, initial = "sequence" }: { open: boolean; onClose: () => void; onChoose: (t: CampaignType) => void; initial?: CampaignType }) {
+  const [sel, setSel] = useState<CampaignType>(initial);
+  useEffect(() => { if (open) setSel(initial); }, [open, initial]);
   const picked = TYPES.find(t => t.key === sel)!;
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>

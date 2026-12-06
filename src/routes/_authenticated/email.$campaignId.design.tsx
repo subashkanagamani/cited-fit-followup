@@ -30,7 +30,7 @@ function DesignRoute() {
   const { data: camp, isLoading } = useEmailCampaign(campaignId);
   const [start, setStart] = useState<Design | null>(null);
   if (isLoading) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/email">Back to email campaigns</Link></Button></div>;
+  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/campaigns" search={{ type: "email" }}>Back to email campaigns</Link></Button></div>;
   if (!["draft", "scheduled"].includes(camp.status)) return <div className="py-20 text-center"><p className="font-semibold">This campaign has been sent, so its design can't change.</p><Button asChild variant="link"><Link to="/email/$campaignId/report" params={{ campaignId }}>See the report</Link></Button></div>;
   const existing = camp.design?.blocks?.length ? { ...camp.design, settings: { ...SETTINGS, ...camp.design.settings } } : null;
   if (!existing && !start && !camp.body.trim()) return <Gallery campaign={camp} onPick={setStart} />;

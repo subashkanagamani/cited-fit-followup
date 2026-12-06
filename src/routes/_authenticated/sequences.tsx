@@ -23,7 +23,7 @@ import { ChannelCampaignWizard } from "@/components/crm/ChannelCampaignWizard";
 import type { Json } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/_authenticated/sequences")({
-  head: () => ({ meta: [{ title: "Email campaigns — RevoLogic" }, { name: "description", content: "Email campaigns: automated 1:1 emails from your own mailbox plus call and task steps." }, { property: "og:title", content: "Email campaigns — RevoLogic" }, { property: "og:description", content: "Automated 1:1 emails and tasks that stop when leads reply." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "Mailbox sequences — RevoLogic" }, { name: "description", content: "Email campaigns: automated 1:1 emails from your own mailbox plus call and task steps." }, { property: "og:title", content: "Email campaigns — RevoLogic" }, { property: "og:description", content: "Automated 1:1 emails and tasks that stop when leads reply." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Sequences,
 });
 
@@ -68,7 +68,7 @@ function Sequences() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Email campaigns" />
+        <PageHeader title="Mailbox sequences (older)" subtitle="New 1:1 email sequences are built as Outreach sequences in Campaigns; choose your mailboxes in the Sending step." />
         <Button onClick={() => setCreating(true)}><Plus className="size-4" />New campaign</Button>
       </div>
       <p className="text-sm text-muted-foreground">Personal 1:1 emails sent from your own <Link to="/email-accounts" className="font-medium text-primary">email account</Link>, mixed with call and LinkedIn tasks. Leads are removed automatically the moment they reply. For bulk newsletters, use <Link to="/email" className="font-medium text-primary">Marketing email</Link>.</p>

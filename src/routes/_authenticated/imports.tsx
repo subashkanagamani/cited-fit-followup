@@ -11,6 +11,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ListPagination } from '@/components/crm/ListPagination';
 import { ContactImportDialog } from '@/components/crm/ContactImportDialog';
+import { PageHeader } from '@/components/crm/PageHeader';
+import { useProspectCounts } from '@/lib/prospect-counts';
 import { listLeadImports, leadImportRows, commitLeadImport, reviewLeadImport, exportLeadImport } from '@/lib/staged-import.functions';
 import { download, toCsv } from '@/lib/csv';
 const options = queryOptions({ queryKey: ['lead-imports'], queryFn: () => listLeadImports() });
@@ -24,7 +26,9 @@ function Imports() {
   const { job: requested } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [chosen, setChosen] = useState<string | null>(null);
-  const id = chosen ?? requested ?? jobs[0]?.id;
+  const { data: tabCounts } = useProspectCounts();
+  // Open the upload that is waiting for review first (the one Home points to), else the newest.
+  const id = chosen ?? requested ?? (jobs.find(j => j.state === 'reviewing') ?? jobs[0])?.id;
   const job = jobs.find(j => j.id === id);
   const [page, setPage] = useState(1), [size, setSize] = useState(25);
   const [state, setState] = useState<'all'|'ready'|'invalid'|'excluded'|'imported'|'duplicate'|'suppressed'>('all');
@@ -53,7 +57,7 @@ function Imports() {
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   return <div className="space-y-6">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Imports</h1><p className="mt-1 text-sm text-muted-foreground">{jobs.length} recent uploads</p></div><ContactImportDialog label="Upload leads" /></header>
+    <PageHeader title="Prospects" subtitle={`Uploaded files and what happened to each row · ${jobs.length} recent ${jobs.length === 1 ? 'upload' : 'uploads'}`} counts={tabCounts}><ContactImportDialog label="Upload leads" /></PageHeader>
     {!jobs.length ? <div className="border-y py-16 text-center"><FileUp className="mx-auto mb-3 size-8 text-muted-foreground" /><p>No uploads awaiting review.</p></div> : <>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]"><Select value={id ?? ''} disabled={busy} onValueChange={v => { setChosen(v); setPage(1); setSelected([]); navigate({ search: { job: v } }); }}><SelectTrigger aria-label="Upload"><SelectValue /></SelectTrigger><SelectContent>{jobs.map(j => <SelectItem key={j.id} value={j.id}>{j.source} · {j.total_rows.toLocaleString()} · {j.state}</SelectItem>)}</SelectContent></Select>
       <Select value={state} disabled={busy} onValueChange={v => { setState(v as typeof state); setPage(1); setSelected([]); }}><SelectTrigger aria-label="Row outcome"><SelectValue /></SelectTrigger><SelectContent>{['all','ready','invalid','excluded','imported','duplicate','suppressed'].map(s => <SelectItem key={s} value={s}>{s === 'all' ? 'All outcomes' : s}</SelectItem>)}</SelectContent></Select></div>

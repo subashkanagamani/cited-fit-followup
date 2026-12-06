@@ -82,16 +82,16 @@ function EmailAccounts() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Mailboxes" />
-        <Button onClick={() => setAdding(true)}><Plus className="size-4" />Add new</Button>
+        <Button onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button>
       </div>
       {!!data.length && <MailboxSetup accounts={data} />}
 
       {data.length === 0 ? (
         <div className="rounded-xl border bg-card p-10 text-center">
           <Mail className="mx-auto size-10 text-primary" />
-          <h2 className="mt-3 font-semibold">No email accounts yet</h2>
+          <h2 className="mt-3 font-semibold">No mailboxes yet</h2>
           <p className="mt-1 text-sm text-muted-foreground">Connect Gmail, Outlook or any email provider to start sending sequences.</p>
-          <Button className="mt-4" onClick={() => setAdding(true)}><Plus className="size-4" />Add email account</Button>
+          <Button className="mt-4" onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button>
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
@@ -119,7 +119,7 @@ function EmailAccounts() {
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Connect a new email account</DialogTitle><DialogDescription>Pick your email provider. You'll sign in securely — we never see your password.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Connect a mailbox</DialogTitle><DialogDescription>Pick your email provider. You'll sign in securely — we never see your password.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((p) => (
               <Button variant="outline" key={p.id} disabled={!!busy || (available && !available[p.id])} onClick={() => connect(p.id)} className="h-auto whitespace-normal flex-col gap-2 rounded-lg p-6 text-center">

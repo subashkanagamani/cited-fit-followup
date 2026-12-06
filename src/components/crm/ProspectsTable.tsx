@@ -18,6 +18,7 @@ import { sameContact } from '@/lib/contact-identity';
 import { initials, shortWhen } from '@/lib/dates';
 import { usePagination } from '@/hooks/usePagination';
 import { PageHeader } from './PageHeader';
+import { useProspectCounts } from '@/lib/prospect-counts';
 import { StageBadge } from './StageBadge';
 import { ListPagination } from './ListPagination';
 import { EntityForm } from './EntityForm';
@@ -72,11 +73,12 @@ export function ProspectsTable() {
   const allSel = pageIds.length > 0 && pageIds.every(id => selected.has(id));
   const toggle = (id: string) => setSelected(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const clickImporter = (index: number) => importers.current?.querySelectorAll<HTMLButtonElement>(':scope > button')[index]?.click();
+  const { data: tabCounts } = useProspectCounts();
   const clear = () => { setQ(''); setStage('all'); setCampaign('all'); setLinkedin('all'); setMore(emptyProspectFilters); };
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Prospects" subtitle={`${contacts.length} people · ${companies.length} companies · ${lists.length} ${lists.length === 1 ? 'list' : 'lists'}`} counts={{ '/prospects': contacts.length, '/companies': companies.length, '/lists': lists.length }}>
+      <PageHeader title="Prospects" subtitle={`${contacts.length} people · ${companies.length} companies · ${lists.length} ${lists.length === 1 ? 'list' : 'lists'}`} counts={{ ...tabCounts, '/prospects': contacts.length, '/companies': companies.length, '/lists': lists.length }}>
         <Button variant="outline" className="h-10" onClick={() => download('prospects.csv', toCsv(rows, cfg.fields.map(f => f.key)))}>Export</Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button className="h-10"><Plus />Add prospects<ChevronDown className="ml-1 border-l border-primary-foreground/30 pl-2" /></Button></DropdownMenuTrigger>

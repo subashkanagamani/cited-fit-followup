@@ -58,7 +58,7 @@ function BroadcastReport() {
   }, [data]);
 
   if (isLoading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Broadcast not found</p><Button asChild variant="link"><Link to="/whatsapp" search={{ tab: "broadcasts" }}>Back to WhatsApp</Link></Button></div>;
+  if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Broadcast not found</p><Button asChild variant="link"><Link to="/campaigns" search={{ type: "whatsapp" }}>Back to WhatsApp</Link></Button></div>;
   const ids = (statuses: string[]) => (data?.rs ?? []).filter(r => statuses.includes(r.status) && r.contact_id).map(r => r.contact_id as string);
   const retarget: RetargetSegment[] = [
     { key: "read", label: "Read, no reply", hint: "Opened your message but didn't answer", contactIds: ids(["read"]) },

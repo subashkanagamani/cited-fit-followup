@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -36,7 +36,8 @@ import { rate } from "@/lib/outreach-metrics";
 import { ago, shortWhen } from "@/lib/dates";
 import { useRows } from "@/lib/crm-data";
 import { CampaignWrite, ChecksList, type AiBrief } from "./CampaignWrite";
-import { ChooseCampaignType } from "@/components/campaigns/ChooseCampaignType";
+import { ChooseCampaignType, type CampaignType } from "@/components/campaigns/ChooseCampaignType";
+import { ChannelTools } from "@/components/campaigns/ChannelTools";
 import { ChannelCampaignWizard } from "./ChannelCampaignWizard";
 import { builderChecks, STEP_INFO, stepInfo, isWritten, stepDays } from "@/lib/campaign-steps";
 import { Linkedin, Mail, MessageCircle, MoreHorizontal, Pause, Play, Sparkles } from "lucide-react";
@@ -141,12 +142,12 @@ function useCampaignData() {
   return { campaigns: campaigns.data ?? [], enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
 }
 
-type CampaignRow = { key: string; channel: 'linkedin' | 'email' | 'whatsapp'; name: string; sub: string; status: string; li?: any };
+type CampaignRow = { key: string; channel: 'linkedin' | 'email' | 'whatsapp'; name: string; sub: string; status: string; li?: any; other?: { to: string; params: Record<string, string>; recipients: number; engaged: number; engagedLabel: string; responded: number; respondedLabel: string; at: string | null; scheduled: string | null } };
 const CHANNEL_ICON = { linkedin: Linkedin, email: Mail, whatsapp: MessageCircle } as const;
-type Chip = 'all' | 'linkedin' | 'email' | 'whatsapp' | 'drafts' | 'approval';
+export type Chip = 'all' | 'linkedin' | 'email' | 'whatsapp' | 'drafts' | 'approval';
 
 /** Every campaign on every channel in one table; chips filter it, nothing opens a different page. */
-export function LinkedinCampaigns() {
+export function LinkedinCampaigns({ chip, setChip, startNew = false, clearNew }: { chip: Chip; setChip: (c: Chip) => void; startNew?: boolean; clearNew?: () => void }) {
   const qc = useQueryClient();
   const { campaigns, enrollments, lists } = useCampaignData();
   const { data: board } = useOutreachBoard();
@@ -156,9 +157,9 @@ export function LinkedinCampaigns() {
   const { data: whatsapp = [] } = useRows("whatsapp_campaigns");
   const [q, setQ] = useState("");
   const [newChannel,setNewChannel] = useState<"email"|"whatsapp"|null>(null);
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState(startNew);
+  useEffect(() => { if (startNew) { setChoosing(true); clearNew?.(); } }, [startNew]);
   const navigate = useNavigate();
-  const [chip, setChip] = useState<Chip>("all");
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<any | null>(null);
 
@@ -187,9 +188,12 @@ export function LinkedinCampaigns() {
   const rows: CampaignRow[] = [
     ...campaigns.map((c): CampaignRow => ({ key: `li:${c.id}`, channel: "linkedin", name: c.name, sub: `${accountName(c.sender_account_id)} · ${started(c)}`, status: c.status === "sent" ? "active" : c.status, li: c })),
     ...sequences.map((s: any): CampaignRow => ({ key: `seq:${s.id}`, channel: "email", name: s.name, sub: `Email steps · ${started(s)}`, status: s.status })),
-    ...newsletters.map((n): CampaignRow => ({ key: `news:${n.id}`, channel: "email", name: n.name, sub: `Newsletter · ${started(n)}`, status: n.status === "sent" ? "sent" : n.status })),
-    ...whatsapp.map((w): CampaignRow => ({ key: `wa:${w.id}`, channel: "whatsapp", name: w.name, sub: `WhatsApp · ${started(w)}`, status: w.status === "sent" ? "sent" : w.status })),
+    ...newsletters.map((n): CampaignRow => ({ key: `news:${n.id}`, channel: "email", name: n.name || "Untitled email campaign", sub: `Email campaign · ${n.subject ? `“${n.subject}”` : "no subject yet"}`, status: n.status, other: { to: ["sent", "sending"].includes(n.status) ? "/email/$campaignId/report" : "/email/$campaignId", params: { campaignId: n.id }, recipients: n.recipients ?? 0, engaged: n.opens ?? 0, engagedLabel: "opened", responded: n.clicks ?? 0, respondedLabel: "clicked", at: n.sent_at ?? n.updated_at, scheduled: n.status === "scheduled" ? n.scheduled_at : null } })),
+    ...whatsapp.map((w): CampaignRow => ({ key: `wa:${w.id}`, channel: "whatsapp", name: w.name, sub: `WhatsApp broadcast · ${w.template_name || "no template yet"}`, status: w.status, other: { to: ["draft", "scheduled"].includes(w.status) ? "/whatsapp/broadcast/$broadcastId" : "/whatsapp/broadcast/$broadcastId/report", params: { broadcastId: w.id }, recipients: w.recipients ?? 0, engaged: w.delivered ?? 0, engagedLabel: "delivered", responded: w.replies ?? 0, respondedLabel: "replied", at: w.sent_at ?? w.updated_at, scheduled: w.status === "scheduled" ? w.scheduled_at : null } })),
   ];
+  const begin = (t: CampaignType) => { setChoosing(false); if (t === "sequence") setEditing(null); else if (t === "email") navigate({ to: "/email/$campaignId", params: { campaignId: "new" } }); else navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" } }); };
+  // In the Email or WhatsApp view, "New" starts that kind straight away; elsewhere it asks what to send.
+  const startCampaign = () => chip === "email" ? begin("email") : chip === "whatsapp" ? begin("whatsapp") : setChoosing(true);
   const needsApproval = (r: CampaignRow) => !!r.li?.requires_approval && r.li.approval_status !== "approved";
   const match: Record<Chip, (r: CampaignRow) => boolean> = { all: () => true, linkedin: r => r.channel === "linkedin", email: r => r.channel === "email", whatsapp: r => r.channel === "whatsapp", drafts: r => r.status === "draft", approval: needsApproval };
   const shown = rows.filter(r => match[chip](r) && r.name.toLowerCase().includes(q.toLowerCase()));
@@ -203,30 +207,32 @@ export function LinkedinCampaigns() {
     <div className="space-y-5">
       <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`}>
         <Button variant="outline" className="h-10" asChild><Link to="/ai-outreach"><Sparkles />Write messages with AI</Link></Button>
-        <Button className="h-10" onClick={() => setChoosing(true)}><Plus />New campaign</Button>
+        <Button className="h-10" onClick={startCampaign}><Plus />{chip === "email" ? "New email campaign" : chip === "whatsapp" ? "New WhatsApp broadcast" : "New campaign"}</Button>
       </PageHeader>
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(([value, label]) => <FilterChip key={value} active={chip === value} onClick={() => setChip(value)} count={rows.filter(match[value]).length}>{label}</FilterChip>)}
         <div className="relative ml-auto w-full sm:w-72"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search campaigns" aria-label="Search campaigns" className="h-10 bg-card pl-9" /></div>
       </div>
+      {(chip === "email" || chip === "whatsapp") && <ChannelTools channel={chip} />}
       {chip === "approval" && shown.length > 0 && <p className="rounded-lg bg-warning-soft px-4 py-3 text-sm">These campaigns send nothing until their messages are approved. <Link to="/campaign-review" className="font-semibold text-primary hover:underline">Review messages</Link></p>}
 
       <div className="surface overflow-x-auto">
         <table className="w-full min-w-[820px] text-left">
-          <thead><tr><th className="px-5">Campaign</th><th className="px-3">Status</th><th className="px-3">Progress</th><th className="px-3 text-right">Accepted</th><th className="px-3 text-right">Replied</th><th className="px-3">Last activity</th><th className="w-12" /></tr></thead>
+          <thead><tr><th className="px-5">Campaign</th><th className="px-3">Status</th><th className="px-3">Progress</th><th className="px-3 text-right" title="LinkedIn: accepted · Email: opened · WhatsApp: delivered">Engaged</th><th className="px-3 text-right" title="LinkedIn and WhatsApp: replied · Email: clicked">Responded</th><th className="px-3">Last activity</th><th className="w-12" /></tr></thead>
           <tbody>
             {pagination.pageRows.map(r => {
               const Icon = CHANNEL_ICON[r.channel];
               const s = r.li ? board?.byCampaign.get(r.li.id) : undefined;
-              const open = r.li ? <Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("seq:") ? <Link to="/sequences" className="font-semibold hover:underline">{r.name}</Link> : r.channel === "whatsapp" ? <Link to={["draft", "scheduled"].includes(r.status) ? "/whatsapp/broadcast/$broadcastId" : "/whatsapp/broadcast/$broadcastId/report"} params={{ broadcastId: r.key.slice(3) }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("news:") ? <Link to={r.status === "sent" ? "/email/$campaignId/report" : "/email/$campaignId"} params={{ campaignId: r.key.slice(5) }} className="font-semibold hover:underline">{r.name}</Link> : <Link to="/email" className="font-semibold hover:underline">{r.name}</Link>;
+              const open = r.li ? <Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }} className="font-semibold hover:underline">{r.name}</Link> : r.other ? <Link to={r.other.to as never} params={r.other.params as never} className="font-semibold hover:underline">{r.name}</Link> : <Link to="/sequences" className="font-semibold hover:underline">{r.name}</Link>;
+              const o = r.other;
               return (
                 <tr key={r.key} className="border-t">
                   <td className="px-5"><div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary"><Icon className="size-4" aria-label={r.channel} /></span><div className="min-w-0"><p className="truncate text-[15px]">{open}</p><p className="truncate text-[13px] text-muted-foreground">{r.sub}</p></div></div></td>
                   <td className="px-3">{badge(needsApproval(r) ? "needs approval" : r.status)}</td>
-                  <td className="px-3">{s && s.contacted ? <div className="w-56 max-w-full"><div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(2, (100 * s.contacted) / Math.max(1, s.enrolled))}%` }} /></div><p className="mt-1.5 text-[13px] text-muted-foreground">{s.contacted} of {s.enrolled} contacted</p></div> : <span className="text-sm text-muted-foreground">{r.li ? (s?.enrolled ? `${s.enrolled} prospects · not started` : "Not started") : "See details"}</span>}</td>
-                  {[s?.accepted, s?.replied].map((n, i) => <td key={i} className="px-3 text-right tabular-nums">{s && s.contacted ? <><p className="text-[15px] font-semibold">{rate(n ?? 0, s.contacted)}</p><p className="text-[13px] text-muted-foreground">{n ?? 0} of {s.contacted}</p></> : <span className="text-muted-foreground">—</span>}</td>)}
-                  <td className="px-3 text-sm">{r.status === "draft" && r.li ? <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setEditing(r.li)}>Edit draft →</button> : s?.lastAt ? ago(s.lastAt) : <span className="text-muted-foreground">—</span>}</td>
-                  <td className="pr-3 text-right">{r.li && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Actions for ${r.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+                  <td className="px-3">{s && s.contacted ? <div className="w-56 max-w-full"><div className="h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(2, (100 * s.contacted) / Math.max(1, s.enrolled))}%` }} /></div><p className="mt-1.5 text-[13px] text-muted-foreground">{s.contacted} of {s.enrolled} contacted</p></div> : o ? (o.recipients && !["draft", "scheduled"].includes(r.status) ? <span className="text-[13px] text-muted-foreground">Sent to {o.recipients.toLocaleString("en-IN")}</span> : <span className="text-sm text-muted-foreground">{o.scheduled ? `Scheduled ${shortWhen(o.scheduled)}` : "Not sent yet"}</span>) : <span className="text-sm text-muted-foreground">{r.li ? (s?.enrolled ? `${s.enrolled} prospects · not started` : "Not started") : "Not started"}</span>}</td>
+                  {o ? [[o.engaged, o.engagedLabel], [o.responded, o.respondedLabel]].map(([n, label], i) => <td key={i} className="px-3 text-right tabular-nums">{o.recipients && !["draft", "scheduled"].includes(r.status) ? <><p className="text-[15px] font-semibold">{rate(Number(n), o.recipients)}</p><p className="text-[13px] text-muted-foreground">{n} {label}</p></> : <span className="text-muted-foreground">—</span>}</td>) : [s?.accepted, s?.replied].map((n, i) => <td key={i} className="px-3 text-right tabular-nums">{s && s.contacted ? <><p className="text-[15px] font-semibold">{rate(n ?? 0, s.contacted)}</p><p className="text-[13px] text-muted-foreground">{n ?? 0} of {s.contacted} {i === 0 ? "accepted" : "replied"}</p></> : <span className="text-muted-foreground">—</span>}</td>)}
+                  <td className="px-3 text-sm">{r.status === "draft" && r.li ? <button type="button" className="font-semibold text-primary hover:underline" onClick={() => setEditing(r.li)}>Edit draft →</button> : r.status === "draft" && o ? <Link to={o.to as never} params={o.params as never} className="font-semibold text-primary hover:underline">Edit draft →</Link> : s?.lastAt ? ago(s.lastAt) : o?.at ? ago(o.at) : <span className="text-muted-foreground">—</span>}</td>
+                  <td className="pr-3 text-right">{o && <Button size="icon" variant="ghost" asChild aria-label={`Open ${r.name}`}><Link to={o.to as never} params={o.params as never}><BarChart3 /></Link></Button>}{r.li && <DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Actions for ${r.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
                     <DropdownMenuItem asChild><Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }}><BarChart3 />Open</Link></DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setEditing(r.li)}><Pencil />Edit</DropdownMenuItem>
                     {r.li.status !== "draft" && <DropdownMenuItem onSelect={() => toggle(r.li, r.li.status !== "sent")}>{r.li.status === "sent" ? <><Pause />Pause</> : <><Play />Resume</>}</DropdownMenuItem>}
@@ -237,13 +243,13 @@ export function LinkedinCampaigns() {
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{rows.length ? "No campaigns match" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{rows.length ? "Try another filter or clear the search." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!rows.length && <Button className="mt-4" onClick={() => setChoosing(true)}><Plus />New campaign</Button>}</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{q ? "No campaigns match" : chip === "email" ? "No email campaigns yet" : chip === "whatsapp" ? "No WhatsApp broadcasts yet" : chip === "linkedin" ? "No LinkedIn campaigns yet" : chip === "drafts" ? "No drafts" : chip === "approval" ? "Nothing waiting for approval" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{q ? "Try another word or clear the search." : chip === "email" ? "Send one designed email — a newsletter, offer or announcement — to a whole list." : chip === "whatsapp" ? "Send an approved WhatsApp template to everyone in a list who opted in." : chip === "drafts" || chip === "approval" ? "Campaigns show up here when they need you." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!q && !["drafts", "approval"].includes(chip) && <Button className="mt-4" onClick={startCampaign}><Plus />{chip === "email" ? "New email campaign" : chip === "whatsapp" ? "New WhatsApp broadcast" : "New campaign"}</Button>}</td></tr>}
           </tbody>
         </table>
       </div>
       <ListPagination {...pagination} />
-      <p className="rounded-xl bg-accent px-5 py-4 text-sm text-secondary-foreground"><span className="mr-2 font-bold text-primary">Tip</span>Acceptance and reply rates are always counted against prospects contacted, the same as on Home and Reports.</p>
-      <ChooseCampaignType open={choosing} onClose={() => setChoosing(false)} onChoose={t => { setChoosing(false); if (t === "sequence") setEditing(null); else if (t === "email") navigate({ to: "/email/$campaignId", params: { campaignId: "new" } }); else navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" } }); }} />
+      <p className="rounded-xl bg-accent px-5 py-4 text-sm text-secondary-foreground"><span className="mr-2 font-bold text-primary">Tip</span>LinkedIn rates are counted against prospects contacted, the same as on Home and Reports; email and WhatsApp rates against the people each campaign was sent to.</p>
+      <ChooseCampaignType open={choosing} onClose={() => setChoosing(false)} onChoose={begin} initial={chip === "email" ? "email" : chip === "whatsapp" ? "whatsapp" : "sequence"} />
       {newChannel && <ChannelCampaignWizard channel={newChannel} onClose={() => setNewChannel(null)} />}
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
       <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle><AlertDialogDescription>Its remaining steps are cancelled and its results are removed. This can’t be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleting && remove(deleting)}>Delete campaign</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Palette } from "lucide-react";
 import { PageHeader } from "@/components/crm/PageHeader";
 import { EntityPage } from "@/components/crm/EntityPage";
@@ -21,10 +21,10 @@ function EmailTemplates() {
   const [row, setRow] = useState<Row | null>(null);
   return (
     <div className="space-y-5">
-      <PageHeader title="Email templates & sender" subtitle="Saved designs you can start a campaign from, and the address campaigns are sent from."
-        tabs={<nav className="page-tabs" aria-label="Email settings">{(["templates", "sender"] as const).map(t => <button key={t} type="button" aria-pressed={tab === t} onClick={() => navigate({ search: { tab: t } })}>{t === "templates" ? "My saved templates" : "Sender domain"}</button>)}</nav>} />
+      <PageHeader title="Email" subtitle="Saved designs you can start a campaign from, and the domain email campaigns are sent from."
+        tabs={<nav className="page-tabs" aria-label="Email settings">{(["templates", "sender"] as const).map(t => <button key={t} type="button" aria-pressed={tab === t} onClick={() => navigate({ search: { tab: t } })}>{t === "templates" ? "Templates" : "Sender domain"}</button>)}</nav>}><Button variant="outline" asChild><Link to="/campaigns" search={{ type: "email" }}>All email campaigns</Link></Button></PageHeader>
       {tab === "templates" ? <>
-        <EntityPage table="email_templates" description="Reusable emails. Click Design to build a rich email with drag and drop." rowActions={(r) => <Button size="sm" variant="ghost" onClick={() => setRow(r)}><Palette className="size-3.5" />Design</Button>} />
+        <EntityPage embedded table="email_templates" description="Reusable emails. Click Design to build a rich email with drag and drop." rowActions={(r) => <Button size="sm" variant="ghost" onClick={() => setRow(r)}><Palette className="size-3.5" />Design</Button>} />
         <EmailBuilder table="email_templates" row={row} onClose={() => setRow(null)} />
       </> : <EmailSenderDomain />}
     </div>

@@ -16,6 +16,7 @@ import { money, refLabel, useBulkInsert, useBulkRemove, useRemove, useRows, useS
 import { download, parseCsv, toCsv } from "@/lib/csv";
 import { EntityForm } from "./EntityForm";
 import { PageHeader } from "./PageHeader";
+import { useProspectCounts } from "@/lib/prospect-counts";
 import { ProspectFilters, emptyProspectFilters, filterProspect } from './ProspectFilters';
 import { LIFECYCLE } from '@/lib/crm-config';
 import { usePagination } from '@/hooks/usePagination';
@@ -43,12 +44,17 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
   }
 }
 
-export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate }: {
+export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate, embedded }: {
   table: TableName; description?: string; rowActions?: (r: Row) => ReactNode; onRowClick?: (r: Row) => void;
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
   onCreate?: (() => void) | undefined;
+  /** Inside another page's header and tabs: show the actions only, no second title. */
+  embedded?: boolean;
 }) {
   const cfg = ENTITIES[table];
+  // Companies and Lists are tabs of Prospects: same title and tab counts as People and Imports.
+  const inProspects = table === 'contacts' || table === 'companies' || table === 'contact_lists';
+  const { data: tabCounts } = useProspectCounts();
   const nameKey = cfg.fields[0]?.key ?? 'name';
   const { data = [], isLoading } = useRows(table);
   const save = useSave(table, cfg.logAs, nameKey);
@@ -107,7 +113,7 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
 
   return (
     <div className="space-y-6">
-      <PageHeader title={table === 'contacts' ? 'Prospects' : cfg.title} description={description}>
+      {embedded ? <div className="flex flex-wrap items-center justify-end gap-2">
         {headerExtra}
         {importable && <input ref={fileRef} type="file" accept=".csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />}
         <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-10" aria-label="More actions"><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
@@ -115,7 +121,15 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
           <DropdownMenuItem onSelect={() => download(`${table}.csv`, toCsv(rows, cfg.fields.map((f) => f.key)))}><Download />Export</DropdownMenuItem>
         </DropdownMenuContent></DropdownMenu>
         <Button className="h-10" onClick={() => { if (onCreate) { onCreate(); return; } setEditing(null); setOpen(true); }}><Plus className="size-4" />{onCreate ? "Create campaign" : `New ${cfg.singular}`}</Button>
-      </PageHeader>
+      </div> : <PageHeader title={inProspects ? 'Prospects' : cfg.title} subtitle={inProspects ? description : undefined} description={description} counts={inProspects ? tabCounts : undefined}>
+        {headerExtra}
+        {importable && <input ref={fileRef} type="file" accept=".csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />}
+        <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-10" aria-label="More actions"><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
+          {importable && <DropdownMenuItem disabled={bulk.isPending} onSelect={() => fileRef.current?.click()}><Upload />Import CSV</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={() => download(`${table}.csv`, toCsv(rows, cfg.fields.map((f) => f.key)))}><Download />Export</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu>
+        <Button className="h-10" onClick={() => { if (onCreate) { onCreate(); return; } setEditing(null); setOpen(true); }}><Plus className="size-4" />{onCreate ? "Create campaign" : `New ${cfg.singular}`}</Button>
+      </PageHeader>}
 
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

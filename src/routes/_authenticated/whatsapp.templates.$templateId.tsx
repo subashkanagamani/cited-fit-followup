@@ -86,7 +86,7 @@ function TemplateBuilder() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <FocusBar back={{ to: "/whatsapp", params: {} }} eyebrow="WhatsApp / Templates" title="New template">
+      <FocusBar back={{ to: "/whatsapp", search: { tab: "templates" } }} eyebrow="WhatsApp / Templates" title="New template">
         <Button variant="outline" onClick={saveDraft}>Save draft</Button>
         <Button disabled={!ready || busy} onClick={send}>{busy ? <Loader2 className="animate-spin" /> : <Check />}Submit to Meta for review</Button>
       </FocusBar>

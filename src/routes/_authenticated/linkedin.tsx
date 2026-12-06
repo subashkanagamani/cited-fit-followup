@@ -65,7 +65,7 @@ function AutomationAccounts() {
             : "LinkedIn automation isn't enabled yet. Ask your workspace owner or an admin to enable it."}
         </div>
       )}
-      <Button onClick={connect} disabled={!integ?.unipile}><Linkedin className="size-4" />Connect LinkedIn for automation</Button>
+      <Button onClick={connect} disabled={!integ?.unipile}><Linkedin className="size-4" />Add LinkedIn account</Button>
       <div className="grid gap-3 lg:grid-cols-2">
         {accounts.map((a) => (
           <Card key={a.id}><CardContent className="space-y-3 p-4">

@@ -124,12 +124,12 @@ function BroadcastWizard() {
   const canContinue = step === 0 ? !!template : step === 1 ? (audience !== "list" || !!listId) && !!aud?.receive.length : step === 2 ? plan.params.every(p => p.field !== "custom" ? !!p.fallback.trim() : !!(p.value || p.fallback).trim()) && (!template?.header?.format || !["IMAGE", "VIDEO", "DOCUMENT"].includes(template.header.format) || /^https:\/\//.test(plan.header?.link ?? "")) : true;
 
   if (!isNew && isLoading) return <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
-  if (!isNew && !camp) return <div className="py-20 text-center"><p className="font-semibold">Broadcast not found</p><Button asChild variant="link"><Link to="/whatsapp" search={{ tab: "broadcasts" }}>Back to WhatsApp</Link></Button></div>;
+  if (!isNew && !camp) return <div className="py-20 text-center"><p className="font-semibold">Broadcast not found</p><Button asChild variant="link"><Link to="/campaigns" search={{ type: "whatsapp" }}>Back to WhatsApp</Link></Button></div>;
   if (locked && camp) return <div className="py-20 text-center"><p className="font-semibold">This broadcast has already gone out.</p><Button asChild variant="link"><Link to="/whatsapp/broadcast/$broadcastId/report" params={{ broadcastId: camp.id }}>See the report</Link></Button></div>;
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <FocusBar back={{ to: "/whatsapp", params: {} }} eyebrow="New WhatsApp broadcast" title={camp?.name || "Untitled broadcast"}>
+      <FocusBar back={{ to: "/campaigns", search: { type: "whatsapp" } }} eyebrow="New WhatsApp broadcast" title={camp?.name || "Untitled broadcast"}>
         <Stepper steps={STEPS} current={step} />
         {step > 0 && <Button variant="outline" onClick={() => go(step - 1)}>Back</Button>}
         {step < 3 && <Button className="bg-[#16A34A] hover:bg-[#15803D]" disabled={!canContinue} onClick={next}>Continue to {STEPS[step + 1]}</Button>}
@@ -252,7 +252,7 @@ function ScheduleStep({ campaign, name, setName, eligible, template, previewCont
     setBusy(true);
     try {
       await saveName();
-      if (mode === "later") { await schedule({ data: { campaignId: campaign.id, sendAt: zonedToUtc(date, time, zone).toISOString() } }); toast.success(`Scheduled for ${format(new Date(`${date}T${time}`), "EEE d MMM")} at ${time}`); qc.invalidateQueries(); navigate({ to: "/whatsapp", search: { tab: "broadcasts" } }); return; }
+      if (mode === "later") { await schedule({ data: { campaignId: campaign.id, sendAt: zonedToUtc(date, time, zone).toISOString() } }); toast.success(`Scheduled for ${format(new Date(`${date}T${time}`), "EEE d MMM")} at ${time}`); qc.invalidateQueries(); navigate({ to: "/campaigns", search: { type: "whatsapp" } }); return; }
       if (!confirm(`Send this template to ${eligible.toLocaleString("en-IN")} people now?`)) return;
       setProgress({ done: 0, total: 0 });
       for (let i = 0; i < 2000; i++) { const r = await send({ data: { channel: "whatsapp", campaignId: campaign.id } }); setProgress({ done: r.total - r.remaining, total: r.total }); if (!r.remaining) { if (r.failed) toast.warning(`${r.total - r.failed} sent, ${r.failed} need a look. ${r.lastError ?? ""}`); else toast.success(`Sent to ${r.total} people`); break; } }
