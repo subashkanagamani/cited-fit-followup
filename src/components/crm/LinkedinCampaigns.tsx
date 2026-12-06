@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
@@ -23,7 +23,7 @@ import { enrollOutreachContacts, outreachAccounts } from "@/lib/outreach.functio
 import { Badge } from "@/components/ui/badge";
 import { useWorkspace } from '@/lib/workspace';
 
-import { SequenceFlow } from "@/components/crm/SequenceFlow";
+import { SequenceFlow } from "@/components/lazy";
 import { ReplyStopRules } from "@/components/crm/ReplyStopRules";
 import { usePagination } from "@/hooks/usePagination";
 import { ListPagination } from "./ListPagination";
@@ -33,6 +33,7 @@ import { rate } from "@/lib/outreach-metrics";
 import { ago, shortWhen } from "@/lib/dates";
 import { useRows } from "@/lib/crm-data";
 import { CampaignWrite, ChecksList, type AiBrief } from "./CampaignWrite";
+import { ChooseCampaignType } from "@/components/campaigns/ChooseCampaignType";
 import { ChannelCampaignWizard } from "./ChannelCampaignWizard";
 import { builderChecks, STEP_INFO, isWritten, stepDays } from "@/lib/campaign-steps";
 import { Linkedin, Mail, MessageCircle, MoreHorizontal, Pause, Play, Sparkles } from "lucide-react";
@@ -114,6 +115,8 @@ export function LinkedinCampaigns() {
   const { data: whatsapp = [] } = useRows("whatsapp_campaigns");
   const [q, setQ] = useState("");
   const [newChannel,setNewChannel] = useState<"email"|"whatsapp"|null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const navigate = useNavigate();
   const [chip, setChip] = useState<Chip>("all");
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<any | null>(null);
@@ -158,17 +161,8 @@ export function LinkedinCampaigns() {
   return (
     <div className="space-y-5">
       <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button className="h-10"><Plus />New campaign</Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuItem onSelect={() => setEditing(null)}><Linkedin />LinkedIn campaign</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setNewChannel("email")}><Mail />Email campaign</DropdownMenuItem>
-            <DropdownMenuItem asChild><Link to="/email"><Mail />Email newsletter</Link></DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setNewChannel("whatsapp")}><MessageCircle />WhatsApp campaign</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem asChild><Link to="/ai-outreach"><Sparkles />Write messages with AI</Link></DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button variant="outline" className="h-10" asChild><Link to="/ai-outreach"><Sparkles />Write messages with AI</Link></Button>
+        <Button className="h-10" onClick={() => setChoosing(true)}><Plus />New campaign</Button>
       </PageHeader>
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(([value, label]) => <FilterChip key={value} active={chip === value} onClick={() => setChip(value)} count={rows.filter(match[value]).length}>{label}</FilterChip>)}
@@ -183,7 +177,7 @@ export function LinkedinCampaigns() {
             {pagination.pageRows.map(r => {
               const Icon = CHANNEL_ICON[r.channel];
               const s = r.li ? board?.byCampaign.get(r.li.id) : undefined;
-              const open = r.li ? <Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("seq:") ? <Link to="/sequences" className="font-semibold hover:underline">{r.name}</Link> : r.channel === "whatsapp" ? <Link to="/whatsapp" className="font-semibold hover:underline">{r.name}</Link> : <Link to="/email" className="font-semibold hover:underline">{r.name}</Link>;
+              const open = r.li ? <Link to="/campaign-details/$campaignId" params={{ campaignId: r.li.id }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("seq:") ? <Link to="/sequences" className="font-semibold hover:underline">{r.name}</Link> : r.channel === "whatsapp" ? <Link to={["draft", "scheduled"].includes(r.status) ? "/whatsapp/broadcast/$broadcastId" : "/whatsapp/broadcast/$broadcastId/report"} params={{ broadcastId: r.key.slice(3) }} className="font-semibold hover:underline">{r.name}</Link> : r.key.startsWith("news:") ? <Link to={r.status === "sent" ? "/email/$campaignId/report" : "/email/$campaignId"} params={{ campaignId: r.key.slice(5) }} className="font-semibold hover:underline">{r.name}</Link> : <Link to="/email" className="font-semibold hover:underline">{r.name}</Link>;
               return (
                 <tr key={r.key} className="border-t">
                   <td className="px-5"><div className="flex min-w-0 items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary"><Icon className="size-4" aria-label={r.channel} /></span><div className="min-w-0"><p className="truncate text-[15px]">{open}</p><p className="truncate text-[13px] text-muted-foreground">{r.sub}</p></div></div></td>
@@ -202,12 +196,13 @@ export function LinkedinCampaigns() {
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{rows.length ? "No campaigns match" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{rows.length ? "Try another filter or clear the search." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!rows.length && <Button className="mt-4" onClick={() => setEditing(null)}><Plus />New campaign</Button>}</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{rows.length ? "No campaigns match" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{rows.length ? "Try another filter or clear the search." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!rows.length && <Button className="mt-4" onClick={() => setChoosing(true)}><Plus />New campaign</Button>}</td></tr>}
           </tbody>
         </table>
       </div>
       <ListPagination {...pagination} />
       <p className="rounded-xl bg-accent px-5 py-4 text-sm text-secondary-foreground"><span className="mr-2 font-bold text-primary">Tip</span>Acceptance and reply rates are always counted against prospects contacted, the same as on Home and Reports.</p>
+      <ChooseCampaignType open={choosing} onClose={() => setChoosing(false)} onChoose={t => { setChoosing(false); if (t === "sequence") setEditing(null); else if (t === "email") navigate({ to: "/email/$campaignId", params: { campaignId: "new" } }); else navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" } }); }} />
       {newChannel && <ChannelCampaignWizard channel={newChannel} onClose={() => setNewChannel(null)} />}
       {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
       <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle><AlertDialogDescription>Its remaining steps are cancelled and its results are removed. This can’t be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleting && remove(deleting)}>Delete campaign</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

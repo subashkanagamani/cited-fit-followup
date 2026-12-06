@@ -1,3 +1,4 @@
+import "@xyflow/react/dist/style.css";
 import { useEffect, useMemo, useState } from "react";
 import { ReactFlow, ReactFlowProvider, Background, Handle, Position, applyNodeChanges, useReactFlow, type Node, type Edge, type NodeProps, type NodeChange } from "@xyflow/react";
 import dagre from "@dagrejs/dagre";

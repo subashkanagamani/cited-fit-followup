@@ -30,7 +30,6 @@ import { Route as AuthenticatedCostControlsRouteImport } from './routes/_authent
 import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authenticated/custom-fields'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
-import { Route as AuthenticatedEmailRouteImport } from './routes/_authenticated/email'
 import { Route as AuthenticatedEmailAccountsRouteImport } from './routes/_authenticated/email-accounts'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticated/imports'
@@ -53,7 +52,6 @@ import { Route as AuthenticatedSequencesRouteImport } from './routes/_authentica
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
-import { Route as AuthenticatedWhatsappRouteImport } from './routes/_authenticated/whatsapp'
 import { Route as AgencyInviteTokenRouteImport } from './routes/agency-invite.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './routes/_authenticated/campaign-details.$campaignId'
@@ -66,6 +64,18 @@ import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/em
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
 import { Route as ApiPublicJobsEmailSequencesRouteImport } from './routes/api/public/jobs/email-sequences'
+import { Route as AuthenticatedEmailIndexRouteImport } from './routes/_authenticated/email.index'
+import { Route as AuthenticatedEmailTemplatesRouteImport } from './routes/_authenticated/email.templates'
+import { Route as AuthenticatedEmailCampaignIdIndexRouteImport } from './routes/_authenticated/email.$campaignId.index'
+import { Route as AuthenticatedEmailCampaignIdDesignRouteImport } from './routes/_authenticated/email.$campaignId.design'
+import { Route as AuthenticatedEmailCampaignIdPreviewRouteImport } from './routes/_authenticated/email.$campaignId.preview'
+import { Route as AuthenticatedEmailCampaignIdReportRouteImport } from './routes/_authenticated/email.$campaignId.report'
+import { Route as AuthenticatedWhatsappIndexRouteImport } from './routes/_authenticated/whatsapp.index'
+import { Route as AuthenticatedWhatsappConnectRouteImport } from './routes/_authenticated/whatsapp.connect'
+import { Route as AuthenticatedWhatsappTemplatesTemplateIdRouteImport } from './routes/_authenticated/whatsapp.templates.$templateId'
+import { Route as AuthenticatedWhatsappBroadcastBroadcastIdIndexRouteImport } from './routes/_authenticated/whatsapp.broadcast.$broadcastId.index'
+import { Route as AuthenticatedWhatsappBroadcastBroadcastIdReportRouteImport } from './routes/_authenticated/whatsapp.broadcast.$broadcastId.report'
+import { Route as ApiPublicJobsScheduledCampaignsRouteImport } from './routes/api/public/jobs/scheduled-campaigns'
 import { Route as ApiPublicJobsLeadResearchRouteImport } from './routes/api/public/jobs/lead-research'
 import { Route as ApiPublicJobsLinkedinAcceptancesRouteImport } from './routes/api/public/jobs/linkedin-acceptances'
 import { Route as ApiPublicJobsWorkspaceReportsRouteImport } from './routes/api/public/jobs/workspace-reports'
@@ -186,11 +196,6 @@ const AuthenticatedDealsRoute = AuthenticatedDealsRouteImport.update({
   path: '/deals',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedEmailRoute = AuthenticatedEmailRouteImport.update({
-  id: '/email',
-  path: '/email',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedEmailAccountsRoute =
   AuthenticatedEmailAccountsRouteImport.update({
     id: '/email-accounts',
@@ -308,11 +313,6 @@ const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedWhatsappRoute = AuthenticatedWhatsappRouteImport.update({
-  id: '/whatsapp',
-  path: '/whatsapp',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AgencyInviteTokenRoute = AgencyInviteTokenRouteImport.update({
   id: '/agency-invite/$token',
   path: '/agency-invite/$token',
@@ -374,6 +374,66 @@ const ApiPublicHooksLinkedinRunnerRoute =
     path: '/api/public/hooks/linkedin-runner',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedEmailIndexRoute = AuthenticatedEmailIndexRouteImport.update({
+  id: '/email/',
+  path: '/email/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailTemplatesRoute = AuthenticatedEmailTemplatesRouteImport.update({
+  id: '/email/templates',
+  path: '/email/templates',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailCampaignIdIndexRoute = AuthenticatedEmailCampaignIdIndexRouteImport.update({
+  id: '/email/$campaignId/',
+  path: '/email/$campaignId/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailCampaignIdDesignRoute = AuthenticatedEmailCampaignIdDesignRouteImport.update({
+  id: '/email/$campaignId/design',
+  path: '/email/$campaignId/design',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailCampaignIdPreviewRoute = AuthenticatedEmailCampaignIdPreviewRouteImport.update({
+  id: '/email/$campaignId/preview',
+  path: '/email/$campaignId/preview',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedEmailCampaignIdReportRoute = AuthenticatedEmailCampaignIdReportRouteImport.update({
+  id: '/email/$campaignId/report',
+  path: '/email/$campaignId/report',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWhatsappIndexRoute = AuthenticatedWhatsappIndexRouteImport.update({
+  id: '/whatsapp/',
+  path: '/whatsapp/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWhatsappConnectRoute = AuthenticatedWhatsappConnectRouteImport.update({
+  id: '/whatsapp/connect',
+  path: '/whatsapp/connect',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWhatsappTemplatesTemplateIdRoute = AuthenticatedWhatsappTemplatesTemplateIdRouteImport.update({
+  id: '/whatsapp/templates/$templateId',
+  path: '/whatsapp/templates/$templateId',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute = AuthenticatedWhatsappBroadcastBroadcastIdIndexRouteImport.update({
+  id: '/whatsapp/broadcast/$broadcastId/',
+  path: '/whatsapp/broadcast/$broadcastId/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedWhatsappBroadcastBroadcastIdReportRoute = AuthenticatedWhatsappBroadcastBroadcastIdReportRouteImport.update({
+  id: '/whatsapp/broadcast/$broadcastId/report',
+  path: '/whatsapp/broadcast/$broadcastId/report',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicJobsScheduledCampaignsRoute = ApiPublicJobsScheduledCampaignsRouteImport.update({
+  id: '/api/public/jobs/scheduled-campaigns',
+  path: '/api/public/jobs/scheduled-campaigns',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsEmailSequencesRoute =
   ApiPublicJobsEmailSequencesRouteImport.update({
     id: '/api/public/jobs/email-sequences',
@@ -427,6 +487,18 @@ const ApiPublicWhatsappWebhookRoute =
   } as any)
 
 export interface FileRoutesByFullPath {
+  '/email/': typeof AuthenticatedEmailIndexRoute
+  '/email/templates': typeof AuthenticatedEmailTemplatesRoute
+  '/email/$campaignId/': typeof AuthenticatedEmailCampaignIdIndexRoute
+  '/email/$campaignId/design': typeof AuthenticatedEmailCampaignIdDesignRoute
+  '/email/$campaignId/preview': typeof AuthenticatedEmailCampaignIdPreviewRoute
+  '/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
+  '/whatsapp/': typeof AuthenticatedWhatsappIndexRoute
+  '/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
+  '/whatsapp/broadcast/$broadcastId/': typeof AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute
+  '/whatsapp/broadcast/$broadcastId/report': typeof AuthenticatedWhatsappBroadcastBroadcastIdReportRoute
+  '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
@@ -447,7 +519,6 @@ export interface FileRoutesByFullPath {
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
-  '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
@@ -470,7 +541,6 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
-  '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -493,6 +563,18 @@ export interface FileRoutesByFullPath {
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesByTo {
+  '/email': typeof AuthenticatedEmailIndexRoute
+  '/email/templates': typeof AuthenticatedEmailTemplatesRoute
+  '/email/$campaignId': typeof AuthenticatedEmailCampaignIdIndexRoute
+  '/email/$campaignId/design': typeof AuthenticatedEmailCampaignIdDesignRoute
+  '/email/$campaignId/preview': typeof AuthenticatedEmailCampaignIdPreviewRoute
+  '/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
+  '/whatsapp': typeof AuthenticatedWhatsappIndexRoute
+  '/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
+  '/whatsapp/broadcast/$broadcastId': typeof AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute
+  '/whatsapp/broadcast/$broadcastId/report': typeof AuthenticatedWhatsappBroadcastBroadcastIdReportRoute
+  '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/contact': typeof ContactRoute
@@ -513,7 +595,6 @@ export interface FileRoutesByTo {
   '/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
-  '/email': typeof AuthenticatedEmailRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
@@ -536,7 +617,6 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
-  '/whatsapp': typeof AuthenticatedWhatsappRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -559,6 +639,18 @@ export interface FileRoutesByTo {
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesById {
+  '/_authenticated/email/': typeof AuthenticatedEmailIndexRoute
+  '/_authenticated/email/templates': typeof AuthenticatedEmailTemplatesRoute
+  '/_authenticated/email/$campaignId/': typeof AuthenticatedEmailCampaignIdIndexRoute
+  '/_authenticated/email/$campaignId/design': typeof AuthenticatedEmailCampaignIdDesignRoute
+  '/_authenticated/email/$campaignId/preview': typeof AuthenticatedEmailCampaignIdPreviewRoute
+  '/_authenticated/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
+  '/_authenticated/whatsapp/': typeof AuthenticatedWhatsappIndexRoute
+  '/_authenticated/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/_authenticated/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
+  '/_authenticated/whatsapp/broadcast/$broadcastId/': typeof AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute
+  '/_authenticated/whatsapp/broadcast/$broadcastId/report': typeof AuthenticatedWhatsappBroadcastBroadcastIdReportRoute
+  '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
@@ -581,7 +673,6 @@ export interface FileRoutesById {
   '/_authenticated/custom-fields': typeof AuthenticatedCustomFieldsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
-  '/_authenticated/email': typeof AuthenticatedEmailRoute
   '/_authenticated/email-accounts': typeof AuthenticatedEmailAccountsRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/imports': typeof AuthenticatedImportsRoute
@@ -604,7 +695,6 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
-  '/_authenticated/whatsapp': typeof AuthenticatedWhatsappRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -629,6 +719,18 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
+    | '/email/'
+    | '/email/templates'
+    | '/email/$campaignId/'
+    | '/email/$campaignId/design'
+    | '/email/$campaignId/preview'
+    | '/email/$campaignId/report'
+    | '/whatsapp/'
+    | '/whatsapp/connect'
+    | '/whatsapp/templates/$templateId'
+    | '/whatsapp/broadcast/$broadcastId/'
+    | '/whatsapp/broadcast/$broadcastId/report'
+    | '/api/public/jobs/scheduled-campaigns'
     | '/'
     | '/auth'
     | '/contact'
@@ -649,7 +751,6 @@ export interface FileRouteTypes {
     | '/custom-fields'
     | '/dashboard'
     | '/deals'
-    | '/email'
     | '/email-accounts'
     | '/home'
     | '/imports'
@@ -672,7 +773,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
-    | '/whatsapp'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
@@ -695,6 +795,18 @@ export interface FileRouteTypes {
     | '/api/public/whatsapp/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/email'
+    | '/email/templates'
+    | '/email/$campaignId'
+    | '/email/$campaignId/design'
+    | '/email/$campaignId/preview'
+    | '/email/$campaignId/report'
+    | '/whatsapp'
+    | '/whatsapp/connect'
+    | '/whatsapp/templates/$templateId'
+    | '/whatsapp/broadcast/$broadcastId'
+    | '/whatsapp/broadcast/$broadcastId/report'
+    | '/api/public/jobs/scheduled-campaigns'
     | '/'
     | '/auth'
     | '/contact'
@@ -715,7 +827,6 @@ export interface FileRouteTypes {
     | '/custom-fields'
     | '/dashboard'
     | '/deals'
-    | '/email'
     | '/email-accounts'
     | '/home'
     | '/imports'
@@ -738,7 +849,6 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
-    | '/whatsapp'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
@@ -760,6 +870,18 @@ export interface FileRouteTypes {
     | '/api/public/unipile/notify'
     | '/api/public/whatsapp/webhook'
   id:
+    | '/_authenticated/email/'
+    | '/_authenticated/email/templates'
+    | '/_authenticated/email/$campaignId/'
+    | '/_authenticated/email/$campaignId/design'
+    | '/_authenticated/email/$campaignId/preview'
+    | '/_authenticated/email/$campaignId/report'
+    | '/_authenticated/whatsapp/'
+    | '/_authenticated/whatsapp/connect'
+    | '/_authenticated/whatsapp/templates/$templateId'
+    | '/_authenticated/whatsapp/broadcast/$broadcastId/'
+    | '/_authenticated/whatsapp/broadcast/$broadcastId/report'
+    | '/api/public/jobs/scheduled-campaigns'
     | '__root__'
     | '/'
     | '/_authenticated'
@@ -782,7 +904,6 @@ export interface FileRouteTypes {
     | '/_authenticated/custom-fields'
     | '/_authenticated/dashboard'
     | '/_authenticated/deals'
-    | '/_authenticated/email'
     | '/_authenticated/email-accounts'
     | '/_authenticated/home'
     | '/_authenticated/imports'
@@ -805,7 +926,6 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/tasks'
     | '/_authenticated/team'
-    | '/_authenticated/whatsapp'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/_authenticated/campaign-details/$campaignId'
@@ -829,6 +949,7 @@ export interface FileRouteTypes {
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  ApiPublicJobsScheduledCampaignsRoute: typeof ApiPublicJobsScheduledCampaignsRoute
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
@@ -855,6 +976,90 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/_authenticated/email/': {
+      id: '/_authenticated/email/'
+      path: '/email'
+      fullPath: '/email/'
+      preLoaderRoute: typeof AuthenticatedEmailIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email/templates': {
+      id: '/_authenticated/email/templates'
+      path: '/email/templates'
+      fullPath: '/email/templates'
+      preLoaderRoute: typeof AuthenticatedEmailTemplatesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email/$campaignId/': {
+      id: '/_authenticated/email/$campaignId/'
+      path: '/email/$campaignId'
+      fullPath: '/email/$campaignId/'
+      preLoaderRoute: typeof AuthenticatedEmailCampaignIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email/$campaignId/design': {
+      id: '/_authenticated/email/$campaignId/design'
+      path: '/email/$campaignId/design'
+      fullPath: '/email/$campaignId/design'
+      preLoaderRoute: typeof AuthenticatedEmailCampaignIdDesignRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email/$campaignId/preview': {
+      id: '/_authenticated/email/$campaignId/preview'
+      path: '/email/$campaignId/preview'
+      fullPath: '/email/$campaignId/preview'
+      preLoaderRoute: typeof AuthenticatedEmailCampaignIdPreviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/email/$campaignId/report': {
+      id: '/_authenticated/email/$campaignId/report'
+      path: '/email/$campaignId/report'
+      fullPath: '/email/$campaignId/report'
+      preLoaderRoute: typeof AuthenticatedEmailCampaignIdReportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp/': {
+      id: '/_authenticated/whatsapp/'
+      path: '/whatsapp'
+      fullPath: '/whatsapp/'
+      preLoaderRoute: typeof AuthenticatedWhatsappIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp/connect': {
+      id: '/_authenticated/whatsapp/connect'
+      path: '/whatsapp/connect'
+      fullPath: '/whatsapp/connect'
+      preLoaderRoute: typeof AuthenticatedWhatsappConnectRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp/templates/$templateId': {
+      id: '/_authenticated/whatsapp/templates/$templateId'
+      path: '/whatsapp/templates/$templateId'
+      fullPath: '/whatsapp/templates/$templateId'
+      preLoaderRoute: typeof AuthenticatedWhatsappTemplatesTemplateIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp/broadcast/$broadcastId/': {
+      id: '/_authenticated/whatsapp/broadcast/$broadcastId/'
+      path: '/whatsapp/broadcast/$broadcastId'
+      fullPath: '/whatsapp/broadcast/$broadcastId/'
+      preLoaderRoute: typeof AuthenticatedWhatsappBroadcastBroadcastIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/whatsapp/broadcast/$broadcastId/report': {
+      id: '/_authenticated/whatsapp/broadcast/$broadcastId/report'
+      path: '/whatsapp/broadcast/$broadcastId/report'
+      fullPath: '/whatsapp/broadcast/$broadcastId/report'
+      preLoaderRoute: typeof AuthenticatedWhatsappBroadcastBroadcastIdReportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/jobs/scheduled-campaigns': {
+      id: '/api/public/jobs/scheduled-campaigns'
+      path: '/api/public/jobs/scheduled-campaigns'
+      fullPath: '/api/public/jobs/scheduled-campaigns'
+      preLoaderRoute: typeof ApiPublicJobsScheduledCampaignsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -1000,13 +1205,6 @@ declare module '@tanstack/react-router' {
       path: '/deals'
       fullPath: '/deals'
       preLoaderRoute: typeof AuthenticatedDealsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/email': {
-      id: '/_authenticated/email'
-      path: '/email'
-      fullPath: '/email'
-      preLoaderRoute: typeof AuthenticatedEmailRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/email-accounts': {
@@ -1163,13 +1361,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/whatsapp': {
-      id: '/_authenticated/whatsapp'
-      path: '/whatsapp'
-      fullPath: '/whatsapp'
-      preLoaderRoute: typeof AuthenticatedWhatsappRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/agency-invite/$token': {
       id: '/agency-invite/$token'
       path: '/agency-invite/$token'
@@ -1314,6 +1505,17 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedEmailIndexRoute: typeof AuthenticatedEmailIndexRoute
+  AuthenticatedEmailTemplatesRoute: typeof AuthenticatedEmailTemplatesRoute
+  AuthenticatedEmailCampaignIdIndexRoute: typeof AuthenticatedEmailCampaignIdIndexRoute
+  AuthenticatedEmailCampaignIdDesignRoute: typeof AuthenticatedEmailCampaignIdDesignRoute
+  AuthenticatedEmailCampaignIdPreviewRoute: typeof AuthenticatedEmailCampaignIdPreviewRoute
+  AuthenticatedEmailCampaignIdReportRoute: typeof AuthenticatedEmailCampaignIdReportRoute
+  AuthenticatedWhatsappIndexRoute: typeof AuthenticatedWhatsappIndexRoute
+  AuthenticatedWhatsappConnectRoute: typeof AuthenticatedWhatsappConnectRoute
+  AuthenticatedWhatsappTemplatesTemplateIdRoute: typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
+  AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute: typeof AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute
+  AuthenticatedWhatsappBroadcastBroadcastIdReportRoute: typeof AuthenticatedWhatsappBroadcastBroadcastIdReportRoute
   AuthenticatedAgencyRoute: typeof AuthenticatedAgencyRoute
   AuthenticatedAgencyIntegrationsRoute: typeof AuthenticatedAgencyIntegrationsRoute
   AuthenticatedAgencyReportsRoute: typeof AuthenticatedAgencyReportsRoute
@@ -1328,7 +1530,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedCustomFieldsRoute: typeof AuthenticatedCustomFieldsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
-  AuthenticatedEmailRoute: typeof AuthenticatedEmailRoute
   AuthenticatedEmailAccountsRoute: typeof AuthenticatedEmailAccountsRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
@@ -1351,7 +1552,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
-  AuthenticatedWhatsappRoute: typeof AuthenticatedWhatsappRoute
   AuthenticatedCampaignDetailsCampaignIdRoute: typeof AuthenticatedCampaignDetailsCampaignIdRoute
   AuthenticatedContactsIdRoute: typeof AuthenticatedContactsIdRoute
   AuthenticatedProspectsIdRoute: typeof AuthenticatedProspectsIdRoute
@@ -1360,6 +1560,17 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedEmailIndexRoute: AuthenticatedEmailIndexRoute,
+  AuthenticatedEmailTemplatesRoute: AuthenticatedEmailTemplatesRoute,
+  AuthenticatedEmailCampaignIdIndexRoute: AuthenticatedEmailCampaignIdIndexRoute,
+  AuthenticatedEmailCampaignIdDesignRoute: AuthenticatedEmailCampaignIdDesignRoute,
+  AuthenticatedEmailCampaignIdPreviewRoute: AuthenticatedEmailCampaignIdPreviewRoute,
+  AuthenticatedEmailCampaignIdReportRoute: AuthenticatedEmailCampaignIdReportRoute,
+  AuthenticatedWhatsappIndexRoute: AuthenticatedWhatsappIndexRoute,
+  AuthenticatedWhatsappConnectRoute: AuthenticatedWhatsappConnectRoute,
+  AuthenticatedWhatsappTemplatesTemplateIdRoute: AuthenticatedWhatsappTemplatesTemplateIdRoute,
+  AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute: AuthenticatedWhatsappBroadcastBroadcastIdIndexRoute,
+  AuthenticatedWhatsappBroadcastBroadcastIdReportRoute: AuthenticatedWhatsappBroadcastBroadcastIdReportRoute,
   AuthenticatedAgencyRoute: AuthenticatedAgencyRoute,
   AuthenticatedAgencyIntegrationsRoute: AuthenticatedAgencyIntegrationsRoute,
   AuthenticatedAgencyReportsRoute: AuthenticatedAgencyReportsRoute,
@@ -1374,7 +1585,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedCustomFieldsRoute: AuthenticatedCustomFieldsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
-  AuthenticatedEmailRoute: AuthenticatedEmailRoute,
   AuthenticatedEmailAccountsRoute: AuthenticatedEmailAccountsRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedImportsRoute: AuthenticatedImportsRoute,
@@ -1397,7 +1607,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
-  AuthenticatedWhatsappRoute: AuthenticatedWhatsappRoute,
   AuthenticatedCampaignDetailsCampaignIdRoute:
     AuthenticatedCampaignDetailsCampaignIdRoute,
   AuthenticatedContactsIdRoute: AuthenticatedContactsIdRoute,
@@ -1410,6 +1619,7 @@ const AuthenticatedRouteRouteWithChildren =
   AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  ApiPublicJobsScheduledCampaignsRoute: ApiPublicJobsScheduledCampaignsRoute,
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,

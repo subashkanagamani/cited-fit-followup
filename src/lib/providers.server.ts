@@ -1,4 +1,3 @@
-import { AwsClient } from "aws4fetch";
 import { open } from "./secure-box.server";
 
 export const GRAPH = "https://graph.facebook.com/v21.0";
@@ -51,34 +50,6 @@ export async function resendSend(apiKey: string, from: string, to: string, subje
   return ((await res.json()) as { id: string }).id;
 }
 
-// ---------- Amazon SES (legacy) ----------
-export function sesClient(secret: { access_key_id: string; secret_access_key: string }, region: string) {
-  return new AwsClient({ accessKeyId: secret.access_key_id, secretAccessKey: secret.secret_access_key, region, service: "ses" });
-}
-
-export async function sesCheck(secret: { access_key_id: string; secret_access_key: string }, region: string) {
-  const res = await sesClient(secret, region).fetch(`https://email.${region}.amazonaws.com/v2/email/account`);
-  if (!res.ok) throw new Error(`Amazon SES rejected these details: ${await readError(res)}`);
-  const j = (await res.json()) as { ProductionAccessEnabled?: boolean; SendQuota?: { Max24HourSend?: number } };
-  return { production: !!j.ProductionAccessEnabled, dailyQuota: j.SendQuota?.Max24HourSend ?? 0 };
-}
-
-export async function sesSend(
-  aws: AwsClient, region: string, from: string, to: string, subject: string, html: string,
-) {
-  const res = await aws.fetch(`https://email.${region}.amazonaws.com/v2/email/outbound-emails`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      FromEmailAddress: from,
-      Destination: { ToAddresses: [to] },
-      Content: { Simple: { Subject: { Data: subject }, Body: { Html: { Data: html }, Text: { Data: html.replace(/<[^>]+>/g, "") } } } },
-    }),
-  });
-  if (!res.ok) throw new Error(await readError(res));
-  return ((await res.json()) as { MessageId: string }).MessageId;
-}
-
 // ---------- WhatsApp (Meta Cloud API) ----------
 export async function waCheck(token: string, phoneNumberId: string) {
   const res = await fetch(`${GRAPH}/${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating`, {
@@ -88,28 +59,50 @@ export async function waCheck(token: string, phoneNumberId: string) {
   return (await res.json()) as { display_phone_number: string; verified_name: string; quality_rating?: string };
 }
 
+export type WaComponent = { type: string; format?: string; text?: string; buttons?: { type: string; text: string; url?: string; phone_number?: string }[]; example?: unknown };
+
 export async function waTemplates(token: string, wabaId: string) {
-  const res = await fetch(`${GRAPH}/${wabaId}/message_templates?fields=name,language,status,category,components&limit=200`, {
+  const res = await fetch(`${GRAPH}/${wabaId}/message_templates?fields=id,name,language,status,category,components,rejected_reason,quality_score&limit=200`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) throw new Error(`Couldn't load templates: ${await readError(res)}`);
-  const j = (await res.json()) as { data: { name: string; language: string; status: string; category: string; components: { type: string; text?: string }[] }[] };
+  const j = (await res.json()) as { data: { id: string; name: string; language: string; status: string; category: string; components: WaComponent[]; rejected_reason?: string }[] };
   return j.data.map((t) => ({
-    name: t.name, language: t.language, status: t.status, category: t.category,
+    id: t.id, name: t.name, language: t.language, status: t.status, category: t.category,
     body: t.components.find((c) => c.type === "BODY")?.text ?? "",
+    header: t.components.find((c) => c.type === "HEADER") ?? null,
+    footer: t.components.find((c) => c.type === "FOOTER")?.text ?? "",
+    buttons: t.components.find((c) => c.type === "BUTTONS")?.buttons ?? [],
+    rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "",
   }));
 }
 
-export async function waSendTemplate(token: string, phoneNumberId: string, to: string, name: string, language: string, params: string[]) {
+/** Number details shown on the WhatsApp page: display number, business name, quality and daily limit. */
+export async function waPhoneInfo(token: string, phoneNumberId: string) {
+  const res = await fetch(`${GRAPH}/${phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,name_status`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(`Couldn't read the WhatsApp number: ${await readError(res)}`);
+  return (await res.json()) as { display_phone_number: string; verified_name: string; quality_rating?: string; messaging_limit_tier?: string; name_status?: string };
+}
+
+/** Submits a new message template to Meta for review. */
+export async function waCreateTemplate(token: string, wabaId: string, template: { name: string; language: string; category: string; components: unknown[] }) {
+  const res = await fetch(`${GRAPH}/${wabaId}/message_templates`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(template),
+  });
+  if (!res.ok) throw new Error(`Meta didn't accept this template: ${await readError(res)}`);
+  return (await res.json()) as { id: string; status: string; category: string };
+}
+
+export async function waSendTemplate(token: string, phoneNumberId: string, to: string, name: string, language: string, params: string[], header?: { type: "image" | "video" | "document"; link: string } | null) {
+  const components: unknown[] = [];
+  if (header?.link) components.push({ type: "header", parameters: [{ type: header.type, [header.type]: { link: header.link } }] });
+  if (params.length) components.push({ type: "body", parameters: params.map((text) => ({ type: "text", text })) });
   const res = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({
       messaging_product: "whatsapp", to, type: "template",
-      template: {
-        name, language: { code: language },
-        ...(params.length ? { components: [{ type: "body", parameters: params.map((text) => ({ type: "text", text })) }] } : {}),
-      },
+      template: { name, language: { code: language }, ...(components.length ? { components } : {}) },
     }),
   });
   if (!res.ok) throw new Error(await readError(res));

@@ -95,8 +95,11 @@ function AppLayout() {
   const inSettings = section?.key === 'settings';
   const title = inSettings ? `Settings / ${settingsLabel(path, tab)}` : section?.label ?? 'RevoLogic';
   const onboarding = path === '/onboarding';
+  // Full-screen editors (email design, preview, WhatsApp template builder) bring their own top bar.
+  const focus = /^\/email\/[^/]+\/(design|preview)$/.test(path) || /^\/whatsapp\/(connect|templates\/[^/]+|broadcast\/[^/]+)$/.test(path);
   const flush = path === '/inbox';
   const loading = !onboarding && !path.startsWith('/settings') && (workspace.isPending || role.isPending || needsOnboarding);
+  if (focus) return <main className="min-h-screen bg-background">{loading ? <div className="grid min-h-screen place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <Outlet />}</main>;
   return (
     <div className="flex min-h-screen bg-background">
       <aside className={`app-sidebar sticky top-0 hidden h-dvh w-[220px] shrink-0 border-sidebar-border ${onboarding ? '' : 'md:block'}`}><SidebarNav ready={ready} /></aside>
