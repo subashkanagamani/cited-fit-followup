@@ -420,7 +420,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
               <div id="sequence-steps"><SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} channels={channels} /></div>
               {steps.length > 0 && <div className="space-y-4 border-t pt-6">
                 <div><h3 className="text-lg font-semibold">Write the messages</h3><p className="text-sm text-muted-foreground">Pick a step on the left to write it. The preview shows it filled in for a real prospect.</p></div>
-                <CampaignWrite steps={steps} setSteps={setSteps} brief={brief} setBrief={setBrief} leads={previewLeads} senderName={senderName} onAddStep={() => document.getElementById("sequence-steps")?.scrollIntoView({ behavior: "smooth" })} />
+                <CampaignWrite steps={steps} setSteps={setSteps} brief={brief} setBrief={setBrief} leads={previewLeads} senderName={senderName} testMailbox={chosenBoxes.find(m => m.status === "ok" && !m.paused)?.id} onAddStep={() => document.getElementById("sequence-steps")?.scrollIntoView({ behavior: "smooth" })} />
               </div>}
             </div>
           )}

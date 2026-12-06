@@ -29,6 +29,7 @@ import { ChannelProspectDetails } from './ChannelProspectDetails';
 
 type Filter = 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
 const CHANNEL = { linkedin: { icon: Linkedin, label: 'LinkedIn' }, email: { icon: Mail, label: 'Email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' } } as const;
+const STATUS_OPTIONS: [string, string][] = [['any', 'Any status'], ['unlabelled', 'Not labelled yet'], ['interested', 'Interested'], ['meeting', 'Meeting booked'], ['won', 'Won'], ['later', 'Later'], ['referral', 'Referral'], ['out_of_office', 'Out of office'], ['not_interested', 'Not interested']];
 const dayLabel = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
 const clock = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 
@@ -43,11 +44,17 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
   const { data: board } = useOutreachBoard();
   const [filter, setFilter] = useState<Filter>('needs');
   const [account, setAccount] = useState('all');
+  // Unibox-style: filter by lead status (from the pipeline stage and the reply label) and by campaign.
+  const [status, setStatus] = useState('any');
+  const [campaign, setCampaign] = useState('all');
   const [search, setSearch] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const accountName = (id?: string) => accounts.find(a => a.id === id)?.name || 'LinkedIn account';
   const stageFor = (r: InboxItem): Stage => (r.contactId && board?.byContact.get(r.contactId)?.stage) || 'replied';
-  const inAccount = rows.filter(r => account === 'all' || r.accountId === account);
+  const statusOf = (r: InboxItem) => { const st = stageFor(r); return st === 'meeting' || st === 'won' ? st : st === 'interested' || r.classification === 'interested' ? 'interested' : st === 'lost' || r.classification === 'not_interested' ? 'not_interested' : r.classification && r.classification !== 'unclassified' ? r.classification : 'unlabelled'; };
+  const campaignOf = (r: InboxItem) => (r.contactId && board?.byContact.get(r.contactId)?.campaignId) || null;
+  const inAccount = rows.filter(r => (account === 'all' || r.accountId === account) && (status === 'any' || statusOf(r) === status) && (campaign === 'all' || campaignOf(r) === campaign));
+  const campaignsInInbox = [...new Set(rows.map(campaignOf).filter((c): c is string => !!c))].map(id => ({ id, name: board?.campaignName.get(id) ?? 'Campaign' }));
   const counts = { needs: inAccount.filter(needsReply).length, all: inAccount.length };
   const shown = useMemo(() => inAccount.filter(r => (filter === 'needs' ? needsReply(r) : filter === 'all' ? true : filter === 'hot' ? r.hot : r.channel === filter) && `${r.name} ${r.preview}`.toLowerCase().includes(search.toLowerCase())), [inAccount, filter, search]);
   const selected = rows.find(r => r.key === selectedKey);
@@ -68,6 +75,10 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
             </div>
           </div>
           <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Search conversations" className="h-10 border-0 bg-muted pl-9" placeholder="Search conversations" value={search} onChange={e => setSearch(e.target.value)} /></div>
+          <div className="flex gap-2">
+            <Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Lead status" className="h-9 flex-1 bg-card text-sm"><SelectValue /></SelectTrigger><SelectContent>{STATUS_OPTIONS.map(([v, l]) => <SelectItem key={v} value={v}>{l}{v !== 'any' ? ` (${rows.filter(r => statusOf(r) === v).length})` : ''}</SelectItem>)}</SelectContent></Select>
+            <Select value={campaign} onValueChange={setCampaign}><SelectTrigger aria-label="Campaign" className="h-9 flex-1 bg-card text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All campaigns</SelectItem>{campaignsInInbox.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+          </div>
           <div className="flex flex-wrap gap-2">
             <FilterChip active={filter === 'needs'} onClick={() => setFilter('needs')} count={counts.needs}>Needs reply</FilterChip>
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} count={counts.all}>All</FilterChip>

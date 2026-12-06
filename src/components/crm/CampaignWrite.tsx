@@ -9,6 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { draftCampaignStep } from '@/lib/campaign-builder.functions';
+import { sendTestFromMailbox } from '@/lib/mailboxes.functions';
+import { useSession } from '@/hooks/useAuth';
 import { builderChecks, isWritten, stepInfo, stepDays, type BuilderCheck } from '@/lib/campaign-steps';
 import { personalizeMessage } from '@/lib/linkedin-rules';
 import type { SequenceAction, SequenceStep } from '@/lib/sequence-graph';
@@ -26,8 +28,11 @@ export function ChecksList({ checks }: { checks: BuilderCheck[] }) {
 }
 
 /** Step 3 of the campaign builder: every message in one place, with a live preview for a real prospect. */
-export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderName, onAddStep }: { steps: SequenceStep[]; setSteps: (s: SequenceStep[]) => void; brief: AiBrief; setBrief: (b: AiBrief) => void; leads: Lead[]; senderName: string; onAddStep: () => void }) {
+export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderName, onAddStep, testMailbox }: { steps: SequenceStep[]; setSteps: (s: SequenceStep[]) => void; brief: AiBrief; setBrief: (b: AiBrief) => void; leads: Lead[]; senderName: string; onAddStep: () => void; testMailbox?: string | undefined }) {
   const draft = useServerFn(draftCampaignStep);
+  const sendTest = useServerFn(sendTestFromMailbox);
+  const { user } = useSession();
+  const [testing, setTesting] = useState(false);
   const days = stepDays(steps);
   const visible = steps.map((s, i) => ({ s, i })).filter(x => !x.s.conditionOnly);
   const firstText = visible.find(x => stepInfo(x.s).kind)?.i ?? -1;
@@ -61,6 +66,12 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
       toast.success('Draft written. Read it and edit before you continue.', before.trim() ? { action: { label: 'Undo', onClick: () => setText(before) } } : undefined);
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
+  const test = async () => {
+    if (!step || !testMailbox || !user?.email) return;
+    setTesting(true);
+    try { await sendTest({ data: { id: testMailbox, to: user.email, key: crypto.randomUUID(), subject, body, ...(lead ? { contactId: lead.id } : {}) } }); toast.success(`Test sent to ${user.email}${lead ? `, filled in for ${leadName(lead)}` : ''}`); }
+    catch (e) { toast.error((e as Error).message); } finally { setTesting(false); }
+  };
   const filled = lead ? personalizeMessage(step?.m ?? '', lead) : step?.m ?? '';
   const [filledSubject = '', ...filledRest] = filled.split('\n');
   const heading = !step ? '' : step.do === 'inmail' ? 'InMail' : step.a === 'send_invitation' ? 'Connection request note' : step.a === 'send_message' ? 'LinkedIn message' : step.a === 'send_email' ? 'Email' : 'WhatsApp template';
@@ -85,12 +96,12 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
 
       <section className="surface min-w-0 p-6 sm:p-8">
         {!step || !info ? <div className="py-16 text-center"><p className="font-semibold">Nothing to write yet</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">This campaign has no step with a message. Add a connection request with a note, a message or an email first.</p><Button variant="outline" className="mt-4" onClick={onAddStep}><Plus />Add step</Button></div> : <>
-          <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-xl font-semibold">{heading}</h2><p className="mt-1 text-sm text-muted-foreground">{hint}</p></div>{info.kind !== 'whatsapp' && <Button variant="secondary" className="shrink-0 border border-primary/20 text-primary" disabled={busy} onClick={write}>{busy ? <Loader2 className="animate-spin" /> : <Sparkles />}Write with AI</Button>}</div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="text-xl font-semibold">{heading}</h2><p className="mt-1 text-sm text-muted-foreground">{hint}</p></div><div className="flex shrink-0 flex-wrap gap-2">{isEmail && <Button variant="outline" disabled={testing || !testMailbox || !subject.trim() || !body.trim()} title={testMailbox ? `Sends this email to ${user?.email ?? 'you'} from your first chosen mailbox` : 'Choose a mailbox in Sending to send a test'} onClick={test}>{testing ? <Loader2 className="animate-spin" /> : <Send />}Send test</Button>}{info.kind !== 'whatsapp' && <Button variant="secondary" className="border border-primary/20 text-primary" disabled={busy} onClick={write}>{busy ? <Loader2 className="animate-spin" /> : <Sparkles />}Write with AI</Button>}</div></div>
           <div className="mt-5 rounded-xl border bg-card p-4 focus-within:border-primary/50">
             {isEmail && <Input aria-label="Email subject" placeholder="Subject" maxLength={200} className="mb-2 border-0 border-b bg-transparent px-1 text-[15px] font-semibold shadow-none focus-visible:ring-0" value={subject} onChange={e => setText(`${e.target.value.replace(/\n/g, ' ')}\n${body}`)} />}
             <Textarea ref={box} aria-label={heading} rows={isEmail ? 9 : 5} maxLength={4000} className="min-h-28 resize-y border-0 bg-transparent px-1 text-[15px] leading-7 shadow-none focus-visible:ring-0" placeholder={step.a === 'send_whatsapp' ? 'welcome_offer|en\n{{first_name}}' : 'Hi {{first_name}}, …'} value={body} onChange={e => setBody(e.target.value)} />
             <div className="mt-2 flex items-center justify-between gap-3 border-t pt-3">
-              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="rounded-full"><Braces />Insert variable</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{TOKENS.map(([token, label]) => <DropdownMenuItem key={token} onSelect={() => insert(token)}>{label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{`{{${token}}}`}</span></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+              <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="sm" className="rounded-full"><Braces />Insert variable</Button></DropdownMenuTrigger><DropdownMenuContent align="start">{TOKENS.map(([token, label]) => <DropdownMenuItem key={token} onSelect={() => insert(token)}>{label}<span className="ml-auto pl-4 text-xs text-muted-foreground">{`{{${token}}}`}</span></DropdownMenuItem>)}<DropdownMenuItem onSelect={() => { const el = box.current, text = '{{RANDOM | Hi | Hello | Hey}}'; const at = el ? el.selectionStart : body.length; setBody(body.slice(0, at) + text + body.slice(el ? el.selectionEnd : body.length)); }}>Spintax (vary wording)<span className="ml-auto pl-4 text-xs text-muted-foreground">{'{{RANDOM | a | b}}'}</span></DropdownMenuItem></DropdownMenuContent></DropdownMenu>
               {info.limit && <span className={cn('text-sm font-semibold tabular-nums', over ? 'text-destructive' : 'text-success')}>{body.length} / {info.limit}</span>}
             </div>
           </div>

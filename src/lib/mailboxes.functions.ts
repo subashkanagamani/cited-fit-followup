@@ -169,7 +169,7 @@ export const disconnectMailbox = createServerFn({ method: "POST" })
 
 export const sendTestFromMailbox = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), to: z.string().email(), key: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), to: z.string().email(), key: z.string().uuid(), subject: z.string().max(300).optional(), body: z.string().max(10000).optional(), contactId: z.string().uuid().optional() }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const db = await admin();
@@ -181,7 +181,16 @@ export const sendTestFromMailbox = createServerFn({ method: "POST" })
     if (reserved.error) throw new Error(reserved.error.message);
     const m = await import("./mailboxes.server");
     try {
-      await m.sendSingleEmail(mb, data.to, "Test email from RevoLogic", "This is a test to confirm your email account is connected and can send.");
+      // A sequence step's test: filled in for the chosen lead (read with the caller's own access), sent only to the caller.
+      let subject = "Test email from RevoLogic", body = "This is a test to confirm your email account is connected and can send.";
+      if (data.subject !== undefined && data.body) {
+        const { personalizeMessage } = await import("./linkedin-rules");
+        const { data: c } = data.contactId ? await context.supabase.from("contacts").select("*, companies(name)").eq("id", data.contactId).maybeSingle() : { data: null };
+        const lead = c ? { ...c, company_name: (c as { companies?: { name?: string } | null }).companies?.name ?? "" } : null;
+        subject = `[Test] ${personalizeMessage(data.subject, lead) || "(no subject)"}`;
+        body = personalizeMessage(data.body, lead);
+      }
+      await m.sendSingleEmail(mb, data.to, subject, body);
       const receipt = await db.from('mailbox_test_operations').update({ status: 'sent' }).eq('id',reserved.data);
       if (receipt.error) throw receipt.error;
     } catch {

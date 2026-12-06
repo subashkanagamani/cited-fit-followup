@@ -28,7 +28,25 @@ export function companyOf(contact: Record<string, unknown> | null) {
   return String(name ?? "").trim() || "your company";
 }
 
+/**
+ * Spintax, as in lemlist and Instantly: `{{RANDOM | Hi | Hello}}` or `{Hi|Hello}` picks one option.
+ * The pick is fixed per lead (from the contact id), so the preview, a test send and the real send agree,
+ * while different leads get different wording.
+ */
+export function spin(text: string, seed: string) {
+  let n = 0;
+  const pick = (options: string[]) => {
+    let h = 2166136261;
+    for (const ch of `${seed}:${n++}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    return options[Math.abs(h) % options.length]?.trim() ?? "";
+  };
+  return text
+    .replace(/\{\{\s*RANDOM\s*\|([^{}]*)\}\}/gi, (_m, body: string) => pick(body.split("|")))
+    .replace(/(?<!\{)\{([^{}|\n]*\|[^{}\n]*)\}(?!\})/g, (_m, body: string) => pick(body.split("|")));
+}
+
 export function personalizeMessage(text: string, contact: Record<string, unknown> | null) {
+  text = spin(text, String(contact?.["id"] ?? ""));
   return text.replace(/\{\{\s*(first_name|last_name|job_title|city|country|email|company)\s*\}\}/g, (_match, key: string) => key === "company" ? companyOf(contact) : String(contact?.[key] ?? ""));
 }
 

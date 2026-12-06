@@ -14,6 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
 import { MailboxSetup, mailboxSetupOptions } from '@/components/crm/MailboxSetup';
+import { supabase } from "@/integrations/supabase/client";
+import { sendingOf } from "@/lib/sequence-extras";
 
 const mailboxOptions = queryOptions({queryKey:['mailboxes'],queryFn:()=>listMailboxes()});
 
@@ -41,6 +43,21 @@ function EmailAccounts() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<Mb | null>(null);
+  const [q, setQ] = useState("");
+  // Which outreach campaigns send from each mailbox (chosen in the campaign's Sending step).
+  const { data: usedBy = {} } = useQuery({ queryKey: ["mailbox-campaigns"], queryFn: async () => {
+    const { data: rows } = await supabase.from("linkedin_campaigns").select("id,name,status,ai_brief").neq("status", "draft");
+    const out: Record<string, string[]> = {};
+    for (const c of rows ?? []) for (const id of sendingOf(c.ai_brief).mailboxes ?? []) (out[id] ??= []).push(c.name);
+    return out;
+  } });
+  const today = new Date().toISOString().slice(0, 10);
+  const active = data.filter(m => !m.paused && m.status === "ok");
+  const stats = [
+    ["Connected", data.length], ["Ready to send", active.length], ["Need attention", data.filter(m => m.status !== "ok").length],
+    ["Daily capacity", active.reduce((n, m) => n + m.daily_limit, 0)], ["Sent today", data.reduce((n, m) => n + m.sent_today, 0)],
+  ] as const;
+  const shown = data.filter(m => `${m.email} ${m.name ?? ""}`.toLowerCase().includes(q.toLowerCase()));
 
   const avail = useServerFn(mailProvidersAvailable);
   const complete = useServerFn(completeMailboxConnect);
@@ -80,10 +97,9 @@ function EmailAccounts() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title="Mailboxes" />
-        <Button onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button>
-      </div>
+      <PageHeader title="Mailboxes" subtitle="Inboxes your outreach sequences send 1:1 emails from. Campaigns spread emails across the mailboxes you pick in their Sending step."><Button onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button></PageHeader>
+      {!!data.length && <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{stats.map(([label, value]) => <div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${label === "Need attention" && value ? "text-destructive" : ""}`}>{value.toLocaleString("en-IN")}</p></div>)}</div>}
+      {data.length > 3 && <Input className="max-w-sm" placeholder="Search mailboxes" aria-label="Search mailboxes" value={q} onChange={e => setQ(e.target.value)} />}
       {!!data.length && <MailboxSetup accounts={data} />}
 
       {data.length === 0 ? (
@@ -95,16 +111,18 @@ function EmailAccounts() {
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border bg-card">
-          {data.map((m) => (
+          {shown.map((m) => (
             <div key={m.id} className="flex flex-wrap items-center gap-4 border-b p-4 last:border-b-0">
               <span className="grid size-10 place-items-center rounded-lg bg-accent text-primary">{m.provider === "MAIL" ? <Server className="size-5" /> : <Mail className="size-5" />}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{m.email}</p>
-                <p className="text-xs text-muted-foreground">{LABEL[m.provider] ?? m.provider}{m.name ? ` · ${m.name}` : ""}{m.last_error ? ` · ${m.last_error}` : ""}</p>
+                <p className="text-xs text-muted-foreground">{LABEL[m.provider] ?? m.provider}{m.name ? ` · ${m.name}` : ""}{m.provider === "MAIL" ? " · replies checked by hand" : " · replies detected automatically"}</p>
+                {m.last_error && <p className="mt-0.5 truncate text-xs text-destructive">{m.last_error}</p>}
               </div>
+              <div className="w-40 text-xs text-muted-foreground" title={(usedBy[m.id] ?? []).join(", ")}>{usedBy[m.id]?.length ? `Used in ${usedBy[m.id]!.length} ${usedBy[m.id]!.length === 1 ? "campaign" : "campaigns"}` : "Not used in a campaign"}</div>
               <div className="w-40">
-                <p className="mb-1 text-xs text-muted-foreground">{m.sent_today} / {m.daily_limit} sent today</p>
-                <Progress value={(m.sent_today / m.daily_limit) * 100} />
+                <p className="mb-1 text-xs text-muted-foreground">{m.sent_day === today ? m.sent_today : 0} / {m.daily_limit} sent today</p>
+                <Progress value={((m.sent_day === today ? m.sent_today : 0) / m.daily_limit) * 100} />
               </div>
               <Badge variant={m.paused ? "secondary" : m.status === "ok" ? "success" : "destructive"}>{m.paused ? "Paused" : m.status === "ok" ? "Active" : "Needs reconnect"}</Badge>
               <div className="flex gap-1">
