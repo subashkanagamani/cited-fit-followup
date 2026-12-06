@@ -13,7 +13,7 @@ export const STEP_INFO: Record<SequenceAction, { title: string; channel: 'Linked
 };
 
 /** A step that has not been written is empty or still only the greeting it was created with. */
-export const isWritten = (s: SequenceStep) => { const text = s.m.trim(); return !!text && !/^Hi \{\{\s*first_name\s*\}\},?$/.test(text) && (s.a !== 'send_email' || text.split('\n').slice(1).join('\n').trim().length > 0); };
+export const isWritten = (s: SequenceStep) => { const text = s.m.trim(); return !!text && (s.a !== 'send_whatsapp' || /^[^|\n]+\|[^|\n]+/.test(text)) && !/^Hi \{\{\s*first_name\s*\}\},?$/.test(text) && (s.a !== 'send_email' || text.split('\n').slice(1).join('\n').trim().length > 0); };
 
 /** Day of the campaign each step runs on (the first step is Day 1), following the steps in order. */
 export function stepDays(steps: SequenceStep[]): number[] {

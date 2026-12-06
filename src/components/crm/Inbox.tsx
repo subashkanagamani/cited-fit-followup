@@ -25,6 +25,7 @@ import { FilterChip } from './PageHeader';
 import { EmailInbox } from './EmailInbox';
 import { WhatsappInbox } from './WhatsappInbox';
 import { ReplyTemplates } from './ReplyTemplates';
+import { ChannelProspectDetails } from './ChannelProspectDetails';
 
 type Filter = 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
 const CHANNEL = { linkedin: { icon: Linkedin, label: 'LinkedIn' }, email: { icon: Mail, label: 'Email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' } } as const;
@@ -93,7 +94,7 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
 
       {!selected ? <section className="col-span-1 hidden flex-col items-center justify-center bg-background px-8 text-center min-[900px]:flex xl:col-span-2"><div className="mb-4 grid size-14 place-items-center rounded-full bg-accent"><MessageSquare className="size-6 text-primary" /></div><h2 className="text-base font-semibold">Pick a conversation</h2><p className="mt-1 max-w-72 text-sm text-muted-foreground">Read the thread, reply, and mark the outcome so the Pipeline stays up to date.</p></section>
         : selected.channel === 'linkedin' && selected.accountId && selected.chatId ? <LinkedinThread key={selected.key} item={selected} accountId={selected.accountId} chatId={selected.chatId} canSend={!!accounts.find(a => a.id === selected.accountId)?.can_send} accountName={accountName(selected.accountId)} stage={stageFor(selected)} onBack={() => onSelect(undefined)} detailsOpen={detailsOpen} setDetailsOpen={setDetailsOpen} />
-        : <section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5 xl:col-span-2"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button>{selected.channel === 'email' ? <EmailInbox initialThreadId={selected.key.slice(3)} embedded /> : <WhatsappInbox initialAddress={selected.key.slice(3)} embedded />}</section>}
+        : <><section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button>{selected.channel === 'email' ? <EmailInbox initialThreadId={selected.key.slice(3)} embedded /> : <WhatsappInbox initialAddress={selected.key.slice(3)} embedded />}</section><ChannelProspectDetails item={selected} stage={stageFor(selected)} /></>}
     </div>
   );
 }

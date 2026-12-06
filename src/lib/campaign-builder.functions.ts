@@ -34,7 +34,7 @@ export const draftCampaignStep = createServerFn({ method: 'POST' }).middleware([
 export const markWhatsappOutcome = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((v: unknown) => z.object({ contactId: z.string().uuid(), address: z.string().min(1).max(40), messageId: z.string().uuid(), outcome: z.enum(['interested','not_interested','booked']), revision: z.string().datetime({ offset: true }).nullable() }).parse(v))
   .handler(async ({ data, context }) => {
-    const r = await context.supabase.rpc('mark_whatsapp_outcome', { _contact: data.contactId, _address: data.address, _message: data.messageId, _outcome: data.outcome, _revision: data.revision as unknown as string });
+    const r = await context.supabase.rpc('mark_whatsapp_outcome', { _contact: data.contactId, _address: data.address, _message: data.messageId, _outcome: data.outcome, ...(data.revision ? { _revision: data.revision } : {}) });
     if (r.error) throw new Error(r.error.message);
     return { ok: true };
   });

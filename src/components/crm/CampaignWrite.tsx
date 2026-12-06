@@ -68,7 +68,7 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
   const over = !!info?.limit && body.length > info.limit;
 
   return (
-    <div className="mx-auto grid max-w-[1500px] items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_360px]">
+    <div className="mx-auto grid max-w-[1500px] items-start gap-6 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)_360px]">
       <section aria-label="Sequence" className="min-w-0">
         <h2 className="mb-3 text-sm font-semibold text-muted-foreground">Sequence · {visible.length} {visible.length === 1 ? 'step' : 'steps'} over {span} {span === 1 ? 'day' : 'days'}</h2>
         <ol className="space-y-3">
@@ -96,7 +96,7 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
           </div>
           <div className="mt-5 rounded-xl bg-accent/60 p-5">
             <h3 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-primary" />AI brief for this campaign</h3>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="mt-3 grid gap-3 lg:grid-cols-3">
               {([['offer', 'Offer', 'Websites & SEO for startups', 600], ['tone', 'Tone', 'Friendly, short', 200], ['goal', 'Goal', 'Book a 15-min call', 200]] as const).map(([key, label, example, max]) => <label key={key} className="block rounded-lg border bg-card px-3 py-2"><span className="block text-xs text-muted-foreground">{label}</span><input className="w-full min-w-0 bg-transparent text-[15px] font-medium outline-hidden placeholder:font-normal placeholder:text-muted-foreground/70" placeholder={example} maxLength={max} value={brief[key]} onChange={e => setBrief({ ...brief, [key]: e.target.value })} /></label>)}
             </div>
             <p className="mt-3 text-sm text-muted-foreground">“Write with AI” drafts this step from the brief, and each prospect’s name and company are filled in when it is sent. Nothing is sent until you launch. For a different message per prospect, researched from their company, use <Link to="/ai-outreach" className="font-semibold text-primary hover:underline">Write messages with AI</Link>.</p>
@@ -104,7 +104,7 @@ export function CampaignWrite({ steps, setSteps, brief, setBrief, leads, senderN
         </>}
       </section>
 
-      <aside aria-label="Preview" className="min-w-0 space-y-5 lg:col-span-2 xl:col-span-1">
+      <aside aria-label="Preview" className="min-w-0 space-y-5 md:col-span-2 xl:col-span-1">
         <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-semibold text-muted-foreground">Preview</h2>{leads.length > 0 && <Select value={lead?.id ?? ''} onValueChange={setLeadId}><SelectTrigger aria-label="Preview for prospect" className="h-9 w-auto max-w-56 gap-2 bg-card"><SelectValue /></SelectTrigger><SelectContent align="end">{leads.slice(0, 200).map(l => <SelectItem key={l.id} value={l.id}>{leadName(l)}</SelectItem>)}</SelectContent></Select>}</div>
         <div className="surface p-5">
           {!step ? <p className="text-sm text-muted-foreground">Choose a step to see how it reads.</p> : <>

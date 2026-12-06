@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { emailReviewSchema, matchingInbound, plainReplyHtml, reviewedReturnAt, threadReference } from './email-inbox';
 
 export const listEmailInbox = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data, error } = await context.supabase.from('email_reply_threads').select('*,contacts(first_name,last_name,email)').order('last_inbound_at', { ascending: false }).limit(500);
+  const { data, error } = await context.supabase.from('email_reply_threads').select('*,contacts(first_name,last_name,email,job_title,city,companies(name))').order('last_inbound_at', { ascending: false }).limit(500);
   if (error) throw error;
   return data ?? [];
 });

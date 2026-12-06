@@ -16,17 +16,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { CampaignWrite, ChecksList, type AiBrief } from './CampaignWrite';
 
+type EmailDraft = { id: string; name: string; status: string; steps: { type: string; delay_days: number; subject?: string; body?: string; new_thread?: boolean }[]; settings: { start_hour: number; end_hour: number; days: number[]; tz: string; stop_on_reply: boolean; list_id?: string; sending_account_id?: string; ai_brief?: AiBrief } };
 const TABS = ['Audience','Channels & steps','Write','Sending','Review'];
 /** Standalone email and WhatsApp drafts use their existing channel records, not a LinkedIn account or new sender. */
-export function ChannelCampaignWizard({ channel, onClose }: { channel: 'email' | 'whatsapp'; onClose: () => void }) {
+export function ChannelCampaignWizard({ channel, onClose, emailDraft }: { channel: 'email' | 'whatsapp'; onClose: () => void; emailDraft?: EmailDraft }) {
   const qc = useQueryClient(), boxesFn = useServerFn(listMailboxes), waFn = useServerFn(listWhatsappTemplates);
   const { data: lists = [] } = useRows('contact_lists'), { data: people = [] } = useRows('contacts'), { data: companies = [] } = useRows('companies');
   const boxes = useQuery({ queryKey: ['mailboxes'], queryFn: () => boxesFn(), enabled: channel === 'email' });
   const approved = useQuery({ queryKey: ['whatsapp-templates'], queryFn: () => waFn(), enabled: channel === 'whatsapp', retry: false });
-  const [tab,setTab] = useState(0), [name,setName] = useState(''), [listId,setListId] = useState(''), [mailbox,setMailbox] = useState('');
-  const [tz,setTz] = useState('Asia/Kolkata'), [start,setStart] = useState(9), [end,setEnd] = useState(18), [days,setDays] = useState([1,2,3,4,5]), [stop,setStop] = useState(true), [scheduled,setScheduled] = useState('');
-  const [steps,setSteps] = useState<SequenceStep[]>([{ a: channel === 'email' ? 'send_email' : 'send_whatsapp', d: 0, m: '' }]);
-  const [brief,setBrief] = useState<AiBrief>({ offer: '', tone: 'Friendly, short', goal: 'Start a conversation' });
+  const [tab,setTab] = useState(0), [name,setName] = useState(emailDraft?.name ?? ''), [listId,setListId] = useState(emailDraft?.settings.list_id ?? ''), [mailbox,setMailbox] = useState(emailDraft?.settings.sending_account_id ?? '');
+  const [tz,setTz] = useState(emailDraft?.settings.tz ?? 'Asia/Kolkata'), [start,setStart] = useState(emailDraft?.settings.start_hour ?? 9), [end,setEnd] = useState(emailDraft?.settings.end_hour ?? 18), [days,setDays] = useState(emailDraft?.settings.days ?? [1,2,3,4,5]), [stop,setStop] = useState(emailDraft?.settings.stop_on_reply ?? true), [scheduled,setScheduled] = useState('');
+  const [steps,setSteps] = useState<SequenceStep[]>(emailDraft ? emailDraft.steps.map(s => ({ a: 'send_email', d: s.delay_days, m: `${s.subject ?? ''}\n${s.body ?? ''}` })) : [{ a: channel === 'email' ? 'send_email' : 'send_whatsapp', d: 0, m: '' }]);
+  const [brief,setBrief] = useState<AiBrief>(emailDraft?.settings.ai_brief ?? { offer: '', tone: 'Friendly, short', goal: 'Start a conversation' });
   const [template,setTemplate] = useState(''), [values,setValues] = useState<string[]>([]), [busy,setBusy] = useState(false);
   const list = lists.find(l => l.id === listId), ids = (list?.contact_ids ?? []) as string[];
   const leads = people.filter(p => ids.includes(p.id)).map(p => ({ ...p, companies: { name: companies.find(c => c.id === p.company_id)?.name ?? '' } }));
@@ -40,10 +41,10 @@ export function ChannelCampaignWizard({ channel, onClose }: { channel: 'email' |
     setBusy(true);
     try {
       if (channel === 'email') {
-        const row = { name: name.trim(), status: 'paused', steps: steps.map(s => { const [subject = '', ...lines] = s.m.split('\n'); return { type: 'email', delay_days: s.d, subject, body: lines.join('\n'), new_thread: false }; }), settings: { start_hour: start, end_hour: end, days, tz, stop_on_reply: stop, suggested_contact_ids: ids, list_id: listId, sending_account_id: mailbox, ai_brief: brief } };
-        const r = await supabase.from('email_sequences').insert(row); if (r.error) throw r.error;
+        const row = { name: name.trim(), status: emailDraft?.status ?? 'paused', steps: steps.map(s => { const [subject = '', ...lines] = s.m.split('\n'); return { type: 'email', delay_days: s.d, subject, body: lines.join('\n'), new_thread: emailDraft?.steps[steps.indexOf(s)]?.new_thread ?? false }; }), settings: { ...emailDraft?.settings, start_hour: start, end_hour: end, days, tz, stop_on_reply: stop, suggested_contact_ids: ids, list_id: listId, sending_account_id: mailbox, ai_brief: brief } };
+        const r = emailDraft ? await supabase.from('email_sequences').update(row).eq('id', emailDraft.id).select('id').single() : await supabase.from('email_sequences').insert(row); if (r.error) throw r.error;
       } else {
-        const r = await supabase.from('whatsapp_campaigns').insert({ name: name.trim(), audience_type: 'list', list_id: listId, status: 'draft', template_name: t?.name ?? null, template_language: t?.language ?? 'en', message: values.join('|'), scheduled_at: scheduled ? new Date(scheduled).toISOString() : null }); if (r.error) throw r.error;
+        const r = await supabase.from('whatsapp_campaigns').insert({ name: name.trim(), audience_type: 'list', list_id: listId, status: 'draft', template_name: t?.name ?? "", template_language: t?.language ?? 'en', message: values.join('|'), scheduled_at: scheduled ? new Date(scheduled).toISOString() : null }); if (r.error) throw r.error;
       }
       await Promise.all([qc.invalidateQueries({queryKey:['email-sequences']}),qc.invalidateQueries({queryKey:['whatsapp_campaigns']})]);
       toast.success('Campaign draft saved. Nothing was sent.'); onClose();
