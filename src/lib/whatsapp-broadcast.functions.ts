@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { automationSchema } from "./whatsapp-automation";
 
 // WhatsApp screens: number details, template submission, broadcast scheduling and test sends.
 // Broadcast sending itself stays in sendCampaignBatch / the scheduler (Meta's official API).
@@ -132,4 +133,24 @@ export const sendWhatsappTest = createServerFn({ method: "POST" })
     await reserveCost({ workspace: camp.workspace_id, campaign: camp.id, category: "whatsapp", key: `wa-test:${camp.id}:${data.to}:${Date.now()}` });
     const id = await p.waSendTemplate(token, phone, data.to.replace(/\D/g, ""), camp.template_name, camp.template_language, plan.params(c), plan.header);
     return { id };
+  });
+
+/** Keyword replies, STOP/START handling and the away message (owners and admins). */
+export const saveWhatsappAutomation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => automationSchema.parse(v))
+  .handler(async ({ data, context }) => {
+    const { data: manager } = await reader(context).rpc("is_manager", { _user_id: userOf(context) });
+    if (!manager) throw new Error("Only an owner or admin can change automatic replies.");
+    try { new Intl.DateTimeFormat("en", { timeZone: data.away.tz }).format(); } catch { throw new Error("Choose a valid timezone."); }
+    if (data.away.enabled && data.away.start_hour >= data.away.end_hour) throw new Error("Working hours must end after they start.");
+    const ws = await workspace(context);
+    const db = await admin();
+    const { data: row, error } = await db.from("integrations").select("id,config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
+    if (error) throw error;
+    if (!row) throw new Error("Connect WhatsApp Business first.");
+    const config = { ...((row.config ?? {}) as Record<string, unknown>), automation: JSON.stringify(data) };
+    const { error: saveError } = await db.from("integrations").update({ config: config as never }).eq("id", row.id);
+    if (saveError) throw saveError;
+    return { ok: true };
   });

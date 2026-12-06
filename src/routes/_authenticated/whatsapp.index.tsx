@@ -9,15 +9,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { StatusPill } from "@/components/campaigns/CampaignUi";
+import { WhatsappAutoReplies, WhatsappOptinTools } from "@/components/campaigns/WhatsappAutomation";
 import { CATEGORY_LABEL, languageName, useWaAccount, useWaTemplates } from "@/components/campaigns/WhatsappUi";
 import { pct } from "@/lib/email-campaign";
 import { fullName } from "@/lib/crm-data";
 import { shortWhen } from "@/lib/dates";
 import { pageHead } from "@/lib/page-head";
 
-type Tab = "broadcasts" | "templates" | "optins";
+type Tab = "broadcasts" | "templates" | "optins" | "automation";
 export const Route = createFileRoute("/_authenticated/whatsapp/")({
-  validateSearch: (s: Record<string, unknown>): { tab: Tab } => ({ tab: s["tab"] === "templates" || s["tab"] === "optins" ? s["tab"] : "broadcasts" }),
+  validateSearch: (s: Record<string, unknown>): { tab: Tab } => ({ tab: s["tab"] === "templates" || s["tab"] === "optins" || s["tab"] === "automation" ? s["tab"] : "broadcasts" }),
   head: () => pageHead("WhatsApp", "WhatsApp broadcasts, approved templates and opted-in contacts."),
   component: WhatsappPage,
 });
@@ -42,13 +43,13 @@ function WhatsappPage() {
     return { rows: data ?? [], count: count ?? 0 };
   } });
 
-  const tabs: [Tab, string, number][] = [["broadcasts", "Broadcasts", broadcasts.length], ["templates", "Templates", templates.length], ["optins", "Opt-ins", optins?.count ?? 0]];
+  const tabs: [Tab, string, number][] = [["broadcasts", "Broadcasts", broadcasts.length], ["templates", "Templates", templates.length], ["optins", "Opt-ins", optins?.count ?? 0], ["automation", "Auto-replies", -1]];
   const subtitle = !connected ? "Not connected yet" : account.number ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{account.number} · {account.name}</span><span className="inline-flex items-center gap-1 font-medium text-success"><span className="size-1.5 rounded-full bg-success" />Quality: {QUALITY[account.quality] ?? "Not rated yet"}</span>{account.dailyLimit ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs">Limit: {account.dailyLimit.toLocaleString("en-IN")} people / day</span> : null}</span> : "Connected";
 
   return (
     <div className="space-y-5">
       <PageHeader title="WhatsApp" subtitle={subtitle}
-        tabs={<nav className="page-tabs" aria-label="WhatsApp">{tabs.map(([t, l, n]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => navigate({ search: { tab: t } })}>{l}<span className="page-tab-count">{n}</span></button>)}</nav>}>
+        tabs={<nav className="page-tabs" aria-label="WhatsApp">{tabs.map(([t, l, n]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => navigate({ search: { tab: t } })}>{l}{n >= 0 && <span className="page-tab-count">{n}</span>}</button>)}</nav>}>
         {connected ? <>
           <Button variant="outline" asChild><Link to="/whatsapp/templates/$templateId" params={{ templateId: "new" }}><Plus />New template</Link></Button>
           <Button className="bg-[#16A34A] hover:bg-[#15803D]" asChild><Link to="/whatsapp/broadcast/$broadcastId" params={{ broadcastId: "new" }}><Plus />New broadcast</Link></Button>
@@ -76,6 +77,8 @@ function WhatsappPage() {
             </tr>); })}
             {!broadcasts.length && <tr><td colSpan={6} className="py-14 text-center"><p className="font-semibold">No broadcasts yet</p><p className="mt-1 text-sm text-muted-foreground">Send an approved template to everyone in a list who opted in to WhatsApp.</p></td></tr>}
           </tbody></table></div>}
+      {connected && tab === "automation" && <WhatsappAutoReplies />}
+      {connected && tab === "optins" && <WhatsappOptinTools phone={account.number ?? ""} />}
       {tab === "optins" && <div className="overflow-x-auto rounded-xl border bg-card">
         <p className="border-b px-5 py-3 text-sm text-muted-foreground"><b className="text-foreground">{(optins?.count ?? 0).toLocaleString("en-IN")}</b> contacts agreed to get WhatsApp messages and have a mobile number. Only they can receive broadcasts.</p>
         <table className="w-full min-w-[640px] text-left text-sm"><thead className="border-b bg-muted/40 text-xs text-muted-foreground"><tr>{["Contact", "Mobile", "How they opted in", "When"].map(h => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr></thead>

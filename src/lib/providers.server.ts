@@ -109,6 +109,17 @@ export async function waSendTemplate(token: string, phoneNumberId: string, to: s
   return ((await res.json()) as { messages: { id: string }[] }).messages[0]!.id;
 }
 
+/** A free-form text reply. Meta allows these only within 24 hours of the person's last message. */
+export async function waSendText(token: string, phoneNumberId: string, to: string, text: string) {
+  const res = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to, type: "text", text: { preview_url: false, body: text.slice(0, 4096) } }),
+  });
+  if (!res.ok) throw new Error(await readError(res));
+  return ((await res.json()) as { messages: { id: string }[] }).messages[0]!.id;
+}
+
 // ---------- LinkedIn ----------
 export const LI_SCOPES = "openid profile email w_member_social";
 

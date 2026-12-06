@@ -6,6 +6,7 @@ import { AlertTriangle, Check, CheckCheck, Copy, Download, Inbox, Loader2, X } f
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { RetargetMenu, type RetargetSegment } from "@/components/campaigns/RetargetMenu";
 import { Panel, Stat, StatusPill } from "@/components/campaigns/CampaignUi";
 import { pct } from "@/lib/email-campaign";
 import { download, toCsv } from "@/lib/csv";
@@ -58,6 +59,14 @@ function BroadcastReport() {
 
   if (isLoading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
   if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Broadcast not found</p><Button asChild variant="link"><Link to="/whatsapp" search={{ tab: "broadcasts" }}>Back to WhatsApp</Link></Button></div>;
+  const ids = (statuses: string[]) => (data?.rs ?? []).filter(r => statuses.includes(r.status) && r.contact_id).map(r => r.contact_id as string);
+  const retarget: RetargetSegment[] = [
+    { key: "read", label: "Read, no reply", hint: "Opened your message but didn't answer", contactIds: ids(["read"]) },
+    { key: "delivered", label: "Delivered, not read", hint: "Got it but haven't opened it yet", contactIds: ids(["delivered"]) },
+    { key: "noreply", label: "Didn't reply", hint: "Everyone who got it and hasn't replied", contactIds: ids(["sent", "delivered", "read"]) },
+    { key: "replied", label: "Replied", hint: "Everyone who answered", contactIds: ids(["replied"]) },
+    { key: "failed", label: "Failed", hint: "Not delivered; try again with another template", contactIds: ids(["failed"]) },
+  ];
   const duplicate = async () => {
     const { data: row, error } = await supabase.from("whatsapp_campaigns").insert({ name: `${camp.name} (copy)`, template_name: camp.template_name, template_language: camp.template_language, audience_type: camp.audience_type, list_id: camp.list_id, message: camp.message, status: "draft" }).select("id").single();
     if (error) { toast.error(error.message); return; }
@@ -71,7 +80,7 @@ function BroadcastReport() {
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-extrabold tracking-tight">{camp.name}</h1><StatusPill tone={camp.status === "sent" ? "positive" : "info"}>{camp.status === "sent" ? "Sent" : camp.status}</StatusPill></div>
           <p className="mt-1 text-sm text-muted-foreground">WhatsApp broadcast · {camp.template_name} · {camp.sent_at ? `sent ${format(new Date(camp.sent_at), "EEE d MMM, HH:mm")}` : "sending"} to {m.total.toLocaleString("en-IN")} contacts</p></div>
-        <div className="flex gap-2"><Button variant="outline" onClick={exportCsv} disabled={!data}><Download />Export</Button><Button onClick={duplicate}><Copy />Duplicate</Button></div>
+        <div className="flex gap-2"><Button variant="outline" onClick={exportCsv} disabled={!data}><Download />Export</Button><RetargetMenu campaignName={camp.name} segments={retarget} onCreated={async (listId, seg) => { const { data: row, error } = await supabase.from("whatsapp_campaigns").insert({ name: `${camp.name} · ${seg.label}`, template_name: camp.template_name, template_language: camp.template_language, audience_type: "list", list_id: listId, message: camp.message, status: "draft" }).select("id").single(); if (error) throw error; qc.invalidateQueries({ queryKey: ["wa-broadcasts"] }); toast.success(`Saved ${new Set(seg.contactIds).size} contacts as a list. Pick the follow-up template.`); navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: row.id } }); }} /><Button onClick={duplicate}><Copy />Duplicate</Button></div>
       </div>
       {loading ? <div className="grid min-h-40 place-items-center"><Loader2 className="size-5 animate-spin text-primary" /></div> : <>
         <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">

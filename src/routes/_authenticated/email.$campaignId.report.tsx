@@ -6,6 +6,7 @@ import { AlertTriangle, Copy, Download, Link2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { RetargetMenu, type RetargetSegment } from "@/components/campaigns/RetargetMenu";
 import { Panel, Stat, StatusPill } from "@/components/campaigns/CampaignUi";
 import { useEmailCampaign, pct, STATUS_LABEL, statusTone } from "@/lib/email-campaign";
 import { download, toCsv } from "@/lib/csv";
@@ -71,6 +72,12 @@ function Report() {
   if (isLoading) return <div className="grid min-h-[50vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>;
   if (!camp) return <div className="py-20 text-center"><p className="font-semibold">Campaign not found</p><Button asChild variant="link"><Link to="/email">Back to email campaigns</Link></Button></div>;
 
+  const sentRows = (data?.recipients ?? []).filter(r => r.contact_id && !["queued", "skipped", "bounced", "complained", "unsubscribed", "failed"].includes(r.status));
+  const retarget: RetargetSegment[] = [
+    { key: "unopened", label: "Didn't open", hint: "Resend with a new subject line", contactIds: sentRows.filter(r => !m.openedSet.has(r.id)).map(r => r.contact_id as string) },
+    { key: "opened", label: "Opened, no click", hint: "Interested but didn't act", contactIds: sentRows.filter(r => m.openedSet.has(r.id) && !m.clickedSet.has(r.id)).map(r => r.contact_id as string) },
+    { key: "clicked", label: "Clicked", hint: "Your warmest readers", contactIds: sentRows.filter(r => m.clickedSet.has(r.id)).map(r => r.contact_id as string) },
+  ];
   const duplicate = async () => {
     const { data: row, error } = await supabase.from("email_campaigns").insert({ name: `${camp.name} (copy)`, subject: camp.subject, body: camp.body, design: camp.design as never, audience_type: camp.audience_type, list_id: camp.list_id, from_name: camp.from_name, status: "draft" }).select("id").single();
     if (error) { toast.error(error.message); return; }
@@ -91,7 +98,7 @@ function Report() {
           <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-extrabold tracking-tight">{camp.name}</h1><StatusPill tone={statusTone(camp.status)}>{STATUS_LABEL[camp.status] ?? camp.status}</StatusPill></div>
           <p className="mt-1 text-sm text-muted-foreground">{camp.sent_at ? `Sent ${format(new Date(camp.sent_at), "d MMM, HH:mm")}` : m.start ? `Started ${format(new Date(m.start), "d MMM, HH:mm")}` : "Not sent yet"} to {m.total.toLocaleString("en-IN")} contacts · Subject: {camp.subject}</p>
         </div>
-        <div className="flex gap-2"><Button variant="outline" onClick={exportCsv} disabled={!data}><Download />Export</Button><Button onClick={duplicate}><Copy />Duplicate</Button></div>
+        <div className="flex gap-2"><Button variant="outline" onClick={exportCsv} disabled={!data}><Download />Export</Button><RetargetMenu campaignName={camp.name} segments={retarget} onCreated={async (listId, seg) => { const { data: row, error } = await supabase.from("email_campaigns").insert({ name: `${camp.name} · ${seg.label}`, subject: seg.key === "unopened" ? camp.subject : "", body: seg.key === "unopened" ? camp.body : "", design: (seg.key === "unopened" ? camp.design : null) as never, audience_type: "list", list_id: listId, from_name: camp.from_name, status: "draft" }).select("id").single(); if (error) throw error; qc.invalidateQueries({ queryKey: ["email-campaigns"] }); toast.success(seg.key === "unopened" ? "Copied the email for people who didn't open it. Try a new subject line." : `Saved ${new Set(seg.contactIds).size} contacts as a list. Write the follow-up.`); navigate({ to: "/email/$campaignId", params: { campaignId: row.id } }); }} /><Button onClick={duplicate}><Copy />Duplicate</Button></div>
       </div>
       <nav className="page-tabs" aria-label="Report sections">{([["overview", "Overview"], ["links", "Links & click map"], ["recipients", "Recipients"], ["preview", "Email preview"]] as const).map(([v, l]) => <button key={v} type="button" aria-pressed={tab === v} onClick={() => setTab(v)}>{l}</button>)}</nav>
 
