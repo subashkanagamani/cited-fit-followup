@@ -64,17 +64,25 @@ export function actionKind(action: string) {
 type QueueTask = { id: string; campaign_id: string; sender_account_id: string | null; action: string };
 type QueueEvent = { account_id: string | null; campaign_id: string | null; kind: string; created_at: string };
 
-/** Campaign turns are shared per account; messages win within each turn, other actions alternate. */
+/**
+ * Campaign turns are shared per account; messages win within each turn, other actions alternate.
+ * The view/invite alternation is tracked per campaign (falling back to the account's last action
+ * for a campaign with no history). Tracking it only per account locked campaigns into a fixed
+ * rhythm: with two campaigns taking turns, one always got the "view" slot and the other always
+ * the "invite" slot, so one campaign visited profiles every day but never sent a request.
+ */
 export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: QueueEvent[]): T[] {
   const campaignTurn = new Map<string, number>();
   const lastKind = new Map<string, string>();
   const latest = new Map<string, number>();
+  const campaignLatest = new Map<string, number>();
   for (const e of events) {
     if (!e.account_id) continue;
     const time = new Date(e.created_at).getTime();
     if (e.campaign_id) {
       const key = `${e.account_id}:${e.campaign_id}`;
       campaignTurn.set(key, Math.max(campaignTurn.get(key) ?? 0, time));
+      if (time > (campaignLatest.get(key) ?? 0)) { campaignLatest.set(key, time); lastKind.set(key, e.kind); }
     }
     if (time > (latest.get(e.account_id) ?? 0)) { latest.set(e.account_id, time); lastKind.set(e.account_id, e.kind); }
   }
@@ -85,8 +93,10 @@ export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: Queu
     let best = 0;
     const score = (t: T): [number, number] => {
       const account = t.sender_account_id ?? "";
+      const key = `${account}:${t.campaign_id}`;
       const kind = actionKind(t.action);
-      return [campaignTurn.get(`${account}:${t.campaign_id}`) ?? 0, kind === "message" ? 0 : kind === lastKind.get(account) ? 2 : 1];
+      const previous = lastKind.get(key) ?? lastKind.get(account);
+      return [campaignTurn.get(key) ?? 0, kind === "message" ? 0 : kind === previous ? 2 : 1];
     };
     for (let i = 1; i < remaining.length; i++) {
       const candidate = remaining[i], current = remaining[best];
@@ -99,6 +109,7 @@ export function orderLinkedinQueue<T extends QueueTask>(tasks: T[], events: Queu
     result.push(chosen);
     const account = chosen.sender_account_id ?? "";
     campaignTurn.set(`${account}:${chosen.campaign_id}`, turn++);
+    lastKind.set(`${account}:${chosen.campaign_id}`, actionKind(chosen.action));
     lastKind.set(account, actionKind(chosen.action));
   }
   return result;

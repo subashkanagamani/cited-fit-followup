@@ -8,10 +8,9 @@ async function admin() {
   return supabaseAdmin;
 }
 
-const BATCHES_PER_CAMPAIGN = 10;
 const TABLE = { email: "email_campaigns", whatsapp: "whatsapp_campaigns" } as const;
 
-export async function runScheduledCampaigns(maxPerChannel = 3) {
+export async function runScheduledCampaigns(maxPerChannel = 3, batchesPerCampaign = 10) {
   const db = await admin();
   const { runCampaignBatch } = await import("./campaign-send.server");
   const now = new Date().toISOString();
@@ -34,7 +33,7 @@ export async function runScheduledCampaigns(maxPerChannel = 3) {
     for (const c of claimed) {
       try {
         let last = { remaining: 0, total: 0, failed: 0 };
-        for (let i = 0; i < BATCHES_PER_CAMPAIGN; i++) {
+        for (let i = 0; i < batchesPerCampaign; i++) {
           last = await runCampaignBatch({ reader: db, channel, campaignId: c.id, userId: c.owner_id });
           if (!last.remaining) break;
         }
