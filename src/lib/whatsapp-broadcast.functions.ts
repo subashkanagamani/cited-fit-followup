@@ -154,3 +154,54 @@ export const saveWhatsappAutomation = createServerFn({ method: "POST" })
     if (saveError) throw saveError;
     return { ok: true };
   });
+
+// ---------- One-click connect (Meta Embedded Signup, as AiSensy and Gallabox use) ----------
+// Runs on RevoLogic's own Meta app (a Meta Tech Provider app). Its id, Embedded Signup
+// configuration id and app secret are platform settings: META_APP_ID, META_ES_CONFIG_ID, META_APP_SECRET.
+const metaApp = () => {
+  const appId = process.env["META_APP_ID"], configId = process.env["META_ES_CONFIG_ID"], secret = process.env["META_APP_SECRET"];
+  return appId && configId && secret ? { appId, configId, secret } : null;
+};
+
+/** Public ids the browser needs to open Meta's signup window (null when one-click connect isn't set up). */
+export const whatsappSignupConfig = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => { const m = metaApp(); return m ? { appId: m.appId, configId: m.configId } : null; });
+
+/** Finishes Embedded Signup: exchanges the code, subscribes the app to the account, registers the number, saves it. */
+export const completeWhatsappSignup = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((v: unknown) => z.object({ code: z.string().min(10).max(2000), phoneNumberId: z.string().regex(/^\d{5,30}$/), wabaId: z.string().regex(/^\d{5,30}$/) }).parse(v))
+  .handler(async ({ data, context }) => {
+    const { data: manager } = await reader(context).rpc("is_manager", { _user_id: userOf(context) });
+    if (!manager) throw new Error("Only an owner or admin can connect WhatsApp.");
+    const m = metaApp();
+    if (!m) throw new Error("One-click WhatsApp connect isn't set up yet. Use the manual steps below.");
+    const { GRAPH, waCheck } = await import("./providers.server");
+    const graph = async (path: string, init?: RequestInit) => {
+      const res = await fetch(`${GRAPH}${path}`, init);
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown> & { error?: { message?: string } };
+      if (!res.ok) throw new Error(body.error?.message ?? `Meta returned ${res.status}`);
+      return body;
+    };
+    const token = await graph(`/oauth/access_token?client_id=${m.appId}&client_secret=${encodeURIComponent(m.secret)}&code=${encodeURIComponent(data.code)}`);
+    const access = String(token["access_token"] ?? "");
+    if (!access) throw new Error("Meta didn't return an access token. Try connecting again.");
+    const auth = { Authorization: `Bearer ${access}`, "content-type": "application/json" };
+    // Receive this account's messages and delivery updates on RevoLogic's webhook.
+    await graph(`/${data.wabaId}/subscribed_apps`, { method: "POST", headers: auth });
+    // Register the number for the Cloud API (a fresh 6-digit PIN becomes its two-step verification PIN).
+    const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));
+    try { await graph(`/${data.phoneNumberId}/register`, { method: "POST", headers: auth, body: JSON.stringify({ messaging_product: "whatsapp", pin }) }); }
+    catch (e) { if (!/already registered|registered/i.test((e as Error).message)) throw new Error(`Couldn't register the number with WhatsApp: ${(e as Error).message}`); }
+    const phone = await waCheck(access, data.phoneNumberId);
+    const ws = await workspace(context);
+    const db = await admin();
+    const { seal, randomToken } = await import("./secure-box.server");
+    const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
+    const old = (existing?.config ?? {}) as Record<string, string>;
+    const config = { ...old, phone_number_id: data.phoneNumberId, business_account_id: data.wabaId, display_phone: phone.display_phone_number, verified_name: phone.verified_name, verify_token: process.env["META_WEBHOOK_VERIFY_TOKEN"] ?? old["verify_token"] ?? randomToken(16), connected_via: "embedded_signup" };
+    const { error } = await db.from("integrations").upsert({ provider: "whatsapp", workspace_id: ws, config: config as never, secret_ciphertext: await seal({ access_token: access, app_secret: m.secret, pin }), updated_by: userOf(context), updated_at: new Date().toISOString() }, { onConflict: "provider,workspace_id" });
+    if (error) throw new Error(error.message);
+    return { number: phone.display_phone_number, name: phone.verified_name };
+  });

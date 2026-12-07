@@ -1,37 +1,56 @@
 import { useEffect, useState } from "react";
-import { Layers, Mail, MessageCircle } from "lucide-react";
+import { Layers, Linkedin, Mail, MailPlus, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
-export type CampaignType = "sequence" | "email" | "whatsapp";
-const TYPES: { key: CampaignType; title: string; text: string; tags: string[]; icon: typeof Mail; tone: string; button: string }[] = [
-  { key: "sequence", title: "Outreach sequence", text: "LinkedIn + email steps, one person at a time. Stops when they reply.", tags: ["Cold outreach", "Follow-ups"], icon: Layers, tone: "bg-accent text-primary", button: "Continue with Outreach sequence" },
-  { key: "email", title: "Email campaign", text: "One designed email to a list. Newsletters, offers, announcements.", tags: ["Newsletters", "Promotions"], icon: Mail, tone: "bg-coral-soft text-destructive", button: "Continue with Email campaign" },
-  { key: "whatsapp", title: "WhatsApp broadcast", text: "An approved WhatsApp template to people who opted in.", tags: ["Offers", "Reminders"], icon: MessageCircle, tone: "bg-success-soft text-success", button: "Continue with WhatsApp broadcast" },
+/**
+ * Every kind of campaign, named by channel. The three sequences share one builder (1:1, step by step,
+ * stop on reply) and only start from different playbooks; newsletters and broadcasts send one message to a list.
+ */
+export type CampaignType = "linkedin" | "email_sequence" | "multichannel" | "email" | "whatsapp";
+export type SequencePreset = "linkedin" | "email" | "multichannel";
+export const presetOf = (t: CampaignType): SequencePreset | null => t === "linkedin" ? "linkedin" : t === "email_sequence" ? "email" : t === "multichannel" ? "multichannel" : null;
+
+const TYPES: { key: CampaignType; group: "sequence" | "broadcast"; title: string; text: string; tags: string[]; icon: typeof Mail; tone: string }[] = [
+  { key: "linkedin", group: "sequence", title: "LinkedIn campaign", text: "Profile visits, connection requests and messages from your LinkedIn accounts.", tags: ["Connect", "Follow up"], icon: Linkedin, tone: "bg-accent text-primary" },
+  { key: "email_sequence", group: "sequence", title: "Email sequence", text: "1:1 cold emails and follow-ups from your own mailboxes, in the same thread.", tags: ["Cold email", "Follow-ups"], icon: MailPlus, tone: "bg-coral-soft text-destructive" },
+  { key: "multichannel", group: "sequence", title: "Multichannel sequence", text: "LinkedIn, email and WhatsApp steps in one flow, with conditions.", tags: ["LinkedIn + email", "WhatsApp"], icon: Layers, tone: "bg-accent text-primary" },
+  { key: "email", group: "broadcast", title: "Email newsletter", text: "One designed email to a whole list: newsletters, offers, announcements.", tags: ["Newsletters", "Promotions"], icon: Mail, tone: "bg-coral-soft text-destructive" },
+  { key: "whatsapp", group: "broadcast", title: "WhatsApp broadcast", text: "An approved WhatsApp template to everyone in a list who opted in.", tags: ["Offers", "Reminders"], icon: MessageCircle, tone: "bg-success-soft text-success" },
 ];
 
-/** "What do you want to send?" — the first step of every new campaign. */
-export function ChooseCampaignType({ open, onClose, onChoose, initial = "sequence" }: { open: boolean; onClose: () => void; onChoose: (t: CampaignType) => void; initial?: CampaignType }) {
-  const [sel, setSel] = useState<CampaignType>(initial);
-  useEffect(() => { if (open) setSel(initial); }, [open, initial]);
-  const picked = TYPES.find(t => t.key === sel)!;
+/** "What do you want to send?" — the first step of every new campaign. `only` narrows it to one channel's options. */
+export function ChooseCampaignType({ open, onClose, onChoose, initial, only }: { open: boolean; onClose: () => void; onChoose: (t: CampaignType) => void; initial?: CampaignType | undefined; only?: CampaignType[] | undefined }) {
+  const options = TYPES.filter(t => !only?.length || only.includes(t.key));
+  const first = initial && options.some(o => o.key === initial) ? initial : options[0]!.key;
+  const [sel, setSel] = useState<CampaignType>(first);
+  useEffect(() => { if (open) setSel(first); }, [open, first]);
+  const picked = options.find(t => t.key === sel) ?? options[0]!;
+  const groups = (["sequence", "broadcast"] as const).map(g => ({ g, items: options.filter(o => o.group === g) })).filter(x => x.items.length);
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-3xl">
-        <DialogHeader><DialogTitle className="text-xl">What do you want to send?</DialogTitle><DialogDescription>Pick the type that fits. You can mix channels in a sequence.</DialogDescription></DialogHeader>
-        <div role="radiogroup" className="grid gap-3 sm:grid-cols-3">
-          {TYPES.map(t => { const Icon = t.icon; return (
-            <button key={t.key} type="button" role="radio" aria-checked={sel === t.key} onClick={() => setSel(t.key)} onDoubleClick={() => onChoose(t.key)}
-              className={cn("flex flex-col rounded-xl border p-4 text-left transition", sel === t.key ? "border-primary ring-2 ring-primary" : "hover:border-primary/40")}>
-              <span className={cn("grid size-9 place-items-center rounded-lg", t.tone)}><Icon className="size-4" /></span>
-              <p className="mt-4 font-bold">{t.title}</p>
-              <p className="mt-1 flex-1 text-sm text-muted-foreground">{t.text}</p>
-              <div className="mt-3 flex flex-wrap gap-1.5">{t.tags.map(tag => <span key={tag} className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{tag}</span>)}</div>
-            </button>
-          ); })}
+      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
+        <DialogHeader><DialogTitle className="text-xl">What do you want to send?</DialogTitle><DialogDescription>Sequences reach people one by one and stop when they reply. Broadcasts send one message to a whole list.</DialogDescription></DialogHeader>
+        <div role="radiogroup" aria-label="Campaign type" className="space-y-4">
+          {groups.map(({ g, items }) => (
+            <div key={g} className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g === "sequence" ? "Sequences · 1:1 outreach" : "Broadcasts · one message to a list"}</p>
+              <div className={cn("grid gap-3", items.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+                {items.map(t => { const Icon = t.icon; return (
+                  <button key={t.key} type="button" role="radio" aria-checked={sel === t.key} onClick={() => setSel(t.key)} onDoubleClick={() => onChoose(t.key)}
+                    className={cn("flex flex-col rounded-xl border p-4 text-left transition", sel === t.key ? "border-primary ring-2 ring-primary" : "hover:border-primary/40")}>
+                    <span className={cn("grid size-9 place-items-center rounded-lg", t.tone)}><Icon className="size-4" /></span>
+                    <p className="mt-3 font-bold">{t.title}</p>
+                    <p className="mt-1 flex-1 text-sm text-muted-foreground">{t.text}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">{t.tags.map(tag => <span key={tag} className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{tag}</span>)}</div>
+                  </button>
+                ); })}
+              </div>
+            </div>
+          ))}
         </div>
-        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={() => onChoose(sel)}>{picked.button}</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={() => onChoose(picked.key)}>Continue with {picked.title}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

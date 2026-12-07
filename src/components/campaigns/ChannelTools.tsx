@@ -31,7 +31,7 @@ export function ChannelTools({ channel }: { channel: "email" | "whatsapp" }) {
       <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3">
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", ready ? "bg-success-soft text-success" : "bg-warning-soft text-[#B45309]")}><Mail className="size-4" /></span>
         <div className="min-w-[16rem] flex-1 text-sm">
-          <p className="font-medium">{sender.verified ? `Email campaigns send from ${sender.email}` : sender.email ? `Verify ${sender.email} to send email campaigns` : "Add a sender domain to send email campaigns"}</p>
+          <p className="font-medium">{sender.verified ? `Email newsletters send from ${sender.email}` : sender.email ? `Verify ${sender.email} to send email newsletters` : "Add a sender domain to send email newsletters"}</p>
           <p className="text-muted-foreground">{boxes.length ? `${boxes.length} ${boxes.length === 1 ? "mailbox" : "mailboxes"} connected for 1:1 emails in outreach sequences.` : "Connect a mailbox to send 1:1 emails in outreach sequences."}</p>
         </div>
         <div className="flex flex-wrap gap-2">

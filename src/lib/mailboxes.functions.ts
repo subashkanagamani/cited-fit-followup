@@ -109,14 +109,18 @@ export const connectSmtpMailbox = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     email: z.string().email().max(200), name: z.string().max(100).default(""), host: z.string().min(3).max(200).regex(/^[a-z0-9.-]+$/i),
     port: z.number().int().refine((p) => [465, 587, 2525].includes(p), "Use port 465 or 587"), username: z.string().min(1).max(200), password: z.string().min(1).max(500),
+    imapHost: z.string().min(3).max(200).regex(/^[a-z0-9.-]+$/i).optional(), imapPort: z.number().int().min(1).max(65535).optional(),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const w = await ws(ctx);
     const { smtpVerify } = await import("./smtp.server");
     const cfg = { host: data.host.toLowerCase(), port: data.port, secure: data.port === 465, username: data.username, password: data.password };
-    try { await smtpVerify(cfg); } catch (e) { throw new Error(`Couldn't sign in to ${cfg.host}: ${(e as Error).message}`); }
-    return saveMailbox(ctx, w, "MAIL", data.email, data.name, { kind: "smtp", ...cfg }, { host: cfg.host, port: cfg.port });
+    try { await smtpVerify(cfg); } catch (e) { throw new Error(`Couldn't sign in to ${cfg.host}: ${(e as Error).message}. For Gmail and Outlook use an app password, not your normal password.`); }
+    // IMAP lets the app see replies, so sequences stop for anyone who answers.
+    const imap = data.imapHost ? { host: data.imapHost.toLowerCase(), port: data.imapPort ?? 993 } : undefined;
+    if (imap) { const { imapVerify } = await import("./imap.server"); try { await imapVerify({ ...imap, username: data.username, password: data.password }); } catch (e) { throw new Error(`Sending works, but reading replies from ${imap.host} failed: ${(e as Error).message}. Turn on IMAP in your mailbox settings.`); } }
+    return saveMailbox(ctx, w, "MAIL", data.email, data.name, { kind: "smtp", ...cfg, ...(imap ? { imap } : {}) }, { host: cfg.host, port: cfg.port, ...(imap ? { imap_host: imap.host } : {}) });
   });
 
 export const listMailboxes = createServerFn({ method: "GET" })

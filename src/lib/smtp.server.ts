@@ -3,9 +3,9 @@
 
 export type SmtpConfig = { host: string; port: number; secure: boolean; username: string; password: string };
 
-type Conn = { write(s: string): Promise<void>; read(): Promise<string>; upgrade(): Promise<void>; close(): void };
+export type Conn = { write(s: string): Promise<void>; read(): Promise<string>; upgrade(): Promise<void>; close(): void };
 
-async function openConn(host: string, port: number, implicitTls: boolean): Promise<Conn> {
+export async function openConn(host: string, port: number, implicitTls: boolean): Promise<Conn> {
   const enc = new TextEncoder(), dec = new TextDecoder();
   // Hosting runtime: cloudflare:sockets
   try {

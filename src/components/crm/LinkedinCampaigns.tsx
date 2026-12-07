@@ -36,11 +36,11 @@ import { rate } from "@/lib/outreach-metrics";
 import { ago, shortWhen } from "@/lib/dates";
 import { useRows } from "@/lib/crm-data";
 import { CampaignWrite, ChecksList, type AiBrief } from "./CampaignWrite";
-import { ChooseCampaignType, type CampaignType } from "@/components/campaigns/ChooseCampaignType";
+import { ChooseCampaignType, presetOf, type CampaignType, type SequencePreset } from "@/components/campaigns/ChooseCampaignType";
 import { ChannelTools } from "@/components/campaigns/ChannelTools";
 import { ChannelCampaignWizard } from "./ChannelCampaignWizard";
 import { builderChecks, STEP_INFO, stepInfo, isWritten, stepDays } from "@/lib/campaign-steps";
-import { Linkedin, Mail, MessageCircle, MoreHorizontal, Pause, Play, Sparkles } from "lucide-react";
+import { Layers, Linkedin, Mail, MessageCircle, MoreHorizontal, Pause, Play, Sparkles } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { reachableSequenceSteps, type SequenceAction, type SequenceStep } from "@/lib/sequence-graph";
@@ -58,9 +58,25 @@ const ACTIONS: Record<Action, { label: string; icon: typeof Eye; hasMsg: boolean
 };
 
 const HI = "Hi {{first_name}}, ";
+/** Which channels a sequence uses (a condition on email data counts as email). */
+function sequenceChannels(steps: Step[]) {
+  const acts = steps.filter(s => !s.conditionOnly).map(s => s.a);
+  return { linkedin: acts.some(a => !["send_email", "send_whatsapp"].includes(a)), email: acts.includes("send_email"), whatsapp: acts.includes("send_whatsapp") };
+}
+/** Playbooks shown for the kind picked in "What do you want to send?". */
+function fitsPreset(steps: Step[], preset?: SequencePreset) {
+  if (!preset) return true;
+  const c = sequenceChannels(steps), n = [c.linkedin, c.email, c.whatsapp].filter(Boolean).length;
+  return preset === "linkedin" ? c.linkedin && n === 1 : preset === "email" ? c.email && n === 1 : n > 1;
+}
 // Multichannel playbooks with conditions (yes/no are 1-based step targets; steps.length + 1 ends the path).
 const T = "no_reply" as const;
 const PLAYBOOKS: { name: string; tag: string; steps: Step[] }[] = [
+  { name: "3-step cold email", tag: "Email sequence", steps: [
+    { a: "send_email", d: 0, m: "Quick question, {{first_name}}\n{{RANDOM | Hi | Hello}} {{first_name}},\n\nI help teams like {{company}} with …. Worth a short chat?", condition: "always", yes: 2 },
+    { a: "send_email", d: 3, m: "Re: Quick question\nHi {{first_name}}, just bumping this to the top of your inbox.", condition: "always", yes: 3 },
+    { a: "send_email", d: 4, m: "Re: Quick question\nHi {{first_name}}, I'll close the loop here. Reply any time if it becomes a priority.", condition: "always", yes: 4 },
+  ] },
   { name: "Email first, then LinkedIn", tag: "Multichannel", steps: [
     { a: "send_email", d: 0, m: "Quick question, {{first_name}}\nHi {{first_name}},\n\nI help teams like {{company}} with …. Worth a short chat?", condition: "always", yes: 2 },
     { a: "view_profile", d: 2, m: "", condition: "always", yes: 3 },
@@ -142,8 +158,8 @@ function useCampaignData() {
   return { campaigns: campaigns.data ?? [], enrollments: enrollments.data ?? [], tasks: tasks.data ?? [], lists: lists.data ?? [] };
 }
 
-type CampaignRow = { key: string; channel: 'linkedin' | 'email' | 'whatsapp'; name: string; sub: string; status: string; li?: any; other?: { to: string; params: Record<string, string>; recipients: number; engaged: number; engagedLabel: string; responded: number; respondedLabel: string; at: string | null; scheduled: string | null } };
-const CHANNEL_ICON = { linkedin: Linkedin, email: Mail, whatsapp: MessageCircle } as const;
+type CampaignRow = { key: string; channels: ('linkedin' | 'email' | 'whatsapp')[]; channel: 'linkedin' | 'email' | 'whatsapp' | 'multi'; name: string; sub: string; status: string; li?: any; other?: { to: string; params: Record<string, string>; recipients: number; engaged: number; engagedLabel: string; responded: number; respondedLabel: string; at: string | null; scheduled: string | null } };
+const CHANNEL_ICON = { linkedin: Linkedin, email: Mail, whatsapp: MessageCircle, multi: Layers } as const;
 export type Chip = 'all' | 'linkedin' | 'email' | 'whatsapp' | 'drafts' | 'approval';
 
 /** Every campaign on every channel in one table; chips filter it, nothing opens a different page. */
@@ -161,6 +177,7 @@ export function LinkedinCampaigns({ chip, setChip, startNew = false, clearNew }:
   useEffect(() => { if (startNew) { setChoosing(true); clearNew?.(); } }, [startNew]);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<any | null | undefined>(undefined);
+  const [preset, setPreset] = useState<SequencePreset>("multichannel");
   const [deleting, setDeleting] = useState<any | null>(null);
 
   const refresh = () => qc.invalidateQueries();
@@ -186,16 +203,18 @@ export function LinkedinCampaigns({ chip, setChip, startNew = false, clearNew }:
   const accountName = (id: string | null) => accounts.find(a => a.id === id)?.name || "LinkedIn";
   const started = (c: any) => `started ${c.status === "draft" ? "—" : shortWhen(c.scheduled_start ?? c.created_at)}`;
   const rows: CampaignRow[] = [
-    ...campaigns.map((c): CampaignRow => ({ key: `li:${c.id}`, channel: "linkedin", name: c.name, sub: `${accountName(c.sender_account_id)} · ${started(c)}`, status: c.status === "sent" ? "active" : c.status, li: c })),
-    ...sequences.map((s: any): CampaignRow => ({ key: `seq:${s.id}`, channel: "email", name: s.name, sub: `Email steps · ${started(s)}`, status: s.status })),
-    ...newsletters.map((n): CampaignRow => ({ key: `news:${n.id}`, channel: "email", name: n.name || "Untitled email campaign", sub: `Email campaign · ${n.subject ? `“${n.subject}”` : "no subject yet"}`, status: n.status, other: { to: ["sent", "sending"].includes(n.status) ? "/email/$campaignId/report" : "/email/$campaignId", params: { campaignId: n.id }, recipients: n.recipients ?? 0, engaged: n.opens ?? 0, engagedLabel: "opened", responded: n.clicks ?? 0, respondedLabel: "clicked", at: n.sent_at ?? n.updated_at, scheduled: n.status === "scheduled" ? n.scheduled_at : null } })),
-    ...whatsapp.map((w): CampaignRow => ({ key: `wa:${w.id}`, channel: "whatsapp", name: w.name, sub: `WhatsApp broadcast · ${w.template_name || "no template yet"}`, status: w.status, other: { to: ["draft", "scheduled"].includes(w.status) ? "/whatsapp/broadcast/$broadcastId" : "/whatsapp/broadcast/$broadcastId/report", params: { broadcastId: w.id }, recipients: w.recipients ?? 0, engaged: w.delivered ?? 0, engagedLabel: "delivered", responded: w.replies ?? 0, respondedLabel: "replied", at: w.sent_at ?? w.updated_at, scheduled: w.status === "scheduled" ? w.scheduled_at : null } })),
+    ...campaigns.map((c): CampaignRow => { const ch = sequenceChannels(parseSteps(c.steps)); const list = ([...(ch.linkedin ? ["linkedin"] : []), ...(ch.email ? ["email"] : []), ...(ch.whatsapp ? ["whatsapp"] : [])] as CampaignRow["channels"]); const channels = list.length ? list : ["linkedin" as const]; const kind = channels.length > 1 ? "Multichannel sequence" : channels[0] === "email" ? "Email sequence" : channels[0] === "whatsapp" ? "WhatsApp sequence" : "LinkedIn campaign"; return { key: `li:${c.id}`, channels, channel: channels.length > 1 ? "multi" : channels[0]!, name: c.name, sub: `${kind} · ${ch.linkedin ? `${accountName(c.sender_account_id)} · ` : ""}${started(c)}`, status: c.status === "sent" ? "active" : c.status, li: c }; }),
+    ...sequences.map((s: any): CampaignRow => ({ key: `seq:${s.id}`, channels: ["email"], channel: "email", name: s.name, sub: `Mailbox sequence (older) · ${started(s)}`, status: s.status })),
+    ...newsletters.map((n): CampaignRow => ({ key: `news:${n.id}`, channels: ["email"], channel: "email", name: n.name || "Untitled email campaign", sub: `Email newsletter · ${n.subject ? `“${n.subject}”` : "no subject yet"}`, status: n.status, other: { to: ["sent", "sending"].includes(n.status) ? "/email/$campaignId/report" : "/email/$campaignId", params: { campaignId: n.id }, recipients: n.recipients ?? 0, engaged: n.opens ?? 0, engagedLabel: "opened", responded: n.clicks ?? 0, respondedLabel: "clicked", at: n.sent_at ?? n.updated_at, scheduled: n.status === "scheduled" ? n.scheduled_at : null } })),
+    ...whatsapp.map((w): CampaignRow => ({ key: `wa:${w.id}`, channels: ["whatsapp"], channel: "whatsapp", name: w.name, sub: `WhatsApp broadcast · ${w.template_name || "no template yet"}`, status: w.status, other: { to: ["draft", "scheduled"].includes(w.status) ? "/whatsapp/broadcast/$broadcastId" : "/whatsapp/broadcast/$broadcastId/report", params: { broadcastId: w.id }, recipients: w.recipients ?? 0, engaged: w.delivered ?? 0, engagedLabel: "delivered", responded: w.replies ?? 0, respondedLabel: "replied", at: w.sent_at ?? w.updated_at, scheduled: w.status === "scheduled" ? w.scheduled_at : null } })),
   ];
-  const begin = (t: CampaignType) => { setChoosing(false); if (t === "sequence") setEditing(null); else if (t === "email") navigate({ to: "/email/$campaignId", params: { campaignId: "new" } }); else navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" } }); };
+  const begin = (t: CampaignType) => { setChoosing(false); const p = presetOf(t); if (p) { setPreset(p); setEditing(null); } else if (t === "email") navigate({ to: "/email/$campaignId", params: { campaignId: "new" } }); else navigate({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" } }); };
   // In the Email or WhatsApp view, "New" starts that kind straight away; elsewhere it asks what to send.
-  const startCampaign = () => chip === "email" ? begin("email") : chip === "whatsapp" ? begin("whatsapp") : setChoosing(true);
+  // Same chooser everywhere; a channel filter narrows it to that channel's kinds (e.g. Email: sequence or newsletter).
+  const chooserOnly: CampaignType[] | undefined = chip === "linkedin" ? ["linkedin", "multichannel"] : chip === "email" ? ["email_sequence", "email"] : chip === "whatsapp" ? ["whatsapp", "multichannel"] : undefined;
+  const startCampaign = () => setChoosing(true);
   const needsApproval = (r: CampaignRow) => !!r.li?.requires_approval && r.li.approval_status !== "approved";
-  const match: Record<Chip, (r: CampaignRow) => boolean> = { all: () => true, linkedin: r => r.channel === "linkedin", email: r => r.channel === "email", whatsapp: r => r.channel === "whatsapp", drafts: r => r.status === "draft", approval: needsApproval };
+  const match: Record<Chip, (r: CampaignRow) => boolean> = { all: () => true, linkedin: r => r.channels.includes("linkedin"), email: r => r.channels.includes("email"), whatsapp: r => r.channels.includes("whatsapp"), drafts: r => r.status === "draft", approval: needsApproval };
   const shown = rows.filter(r => match[chip](r) && r.name.toLowerCase().includes(q.toLowerCase()));
   const pagination = usePagination(shown, JSON.stringify([q, chip]));
   const active = rows.filter(r => r.status === "active").length;
@@ -207,7 +226,7 @@ export function LinkedinCampaigns({ chip, setChip, startNew = false, clearNew }:
     <div className="space-y-5">
       <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`}>
         <Button variant="outline" className="h-10" asChild><Link to="/ai-outreach"><Sparkles />Write messages with AI</Link></Button>
-        <Button className="h-10" onClick={startCampaign}><Plus />{chip === "email" ? "New email campaign" : chip === "whatsapp" ? "New WhatsApp broadcast" : "New campaign"}</Button>
+        <Button className="h-10" onClick={startCampaign}><Plus />New campaign</Button>
       </PageHeader>
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(([value, label]) => <FilterChip key={value} active={chip === value} onClick={() => setChip(value)} count={rows.filter(match[value]).length}>{label}</FilterChip>)}
@@ -243,21 +262,21 @@ export function LinkedinCampaigns({ chip, setChip, startNew = false, clearNew }:
                 </tr>
               );
             })}
-            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{q ? "No campaigns match" : chip === "email" ? "No email campaigns yet" : chip === "whatsapp" ? "No WhatsApp broadcasts yet" : chip === "linkedin" ? "No LinkedIn campaigns yet" : chip === "drafts" ? "No drafts" : chip === "approval" ? "Nothing waiting for approval" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{q ? "Try another word or clear the search." : chip === "email" ? "Send one designed email — a newsletter, offer or announcement — to a whole list." : chip === "whatsapp" ? "Send an approved WhatsApp template to everyone in a list who opted in." : chip === "drafts" || chip === "approval" ? "Campaigns show up here when they need you." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!q && !["drafts", "approval"].includes(chip) && <Button className="mt-4" onClick={startCampaign}><Plus />{chip === "email" ? "New email campaign" : chip === "whatsapp" ? "New WhatsApp broadcast" : "New campaign"}</Button>}</td></tr>}
+            {!shown.length && <tr><td colSpan={7} className="py-16 text-center"><GitBranch className="mx-auto mb-3 size-8 text-muted-foreground/50" /><p className="font-semibold">{q ? "No campaigns match" : chip === "email" ? "No email campaigns yet" : chip === "whatsapp" ? "No WhatsApp broadcasts yet" : chip === "linkedin" ? "No LinkedIn campaigns yet" : chip === "drafts" ? "No drafts" : chip === "approval" ? "Nothing waiting for approval" : "No campaigns yet"}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">{q ? "Try another word or clear the search." : chip === "email" ? "Send one designed email — a newsletter, offer or announcement — to a whole list." : chip === "whatsapp" ? "Send an approved WhatsApp template to everyone in a list who opted in." : chip === "drafts" || chip === "approval" ? "Campaigns show up here when they need you." : "A campaign contacts a list of prospects step by step and stops when they reply. Its progress shows up here."}</p>{!q && !["drafts", "approval"].includes(chip) && <Button className="mt-4" onClick={startCampaign}><Plus />New campaign</Button>}</td></tr>}
           </tbody>
         </table>
       </div>
       <ListPagination {...pagination} />
       <p className="rounded-xl bg-accent px-5 py-4 text-sm text-secondary-foreground"><span className="mr-2 font-bold text-primary">Tip</span>LinkedIn rates are counted against prospects contacted, the same as on Home and Reports; email and WhatsApp rates against the people each campaign was sent to.</p>
-      <ChooseCampaignType open={choosing} onClose={() => setChoosing(false)} onChoose={begin} initial={chip === "email" ? "email" : chip === "whatsapp" ? "whatsapp" : "sequence"} />
+      <ChooseCampaignType open={choosing} onClose={() => setChoosing(false)} onChoose={begin} only={chooserOnly} />
       {newChannel && <ChannelCampaignWizard channel={newChannel} onClose={() => setNewChannel(null)} />}
-      {editing !== undefined && <CampaignWizard campaign={editing} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
+      {editing !== undefined && <CampaignWizard campaign={editing} preset={editing ? undefined : preset} lists={lists} enrollments={enrollments} onClose={() => { setEditing(undefined); refresh(); }} />}
       <AlertDialog open={!!deleting} onOpenChange={o => !o && setDeleting(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle><AlertDialogDescription>Its remaining steps are cancelled and its results are removed. This can’t be undone.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleting && remove(deleting)}>Delete campaign</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }
 
-export function CampaignWizard({ campaign, lists, enrollments, onClose }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void }) {
+export function CampaignWizard({ campaign, lists, enrollments, onClose, preset }: { campaign: any | null; lists: any[]; enrollments: any[]; onClose: () => void; preset?: SequencePreset | undefined }) {
   const { user } = useSession();
   const { data: workspace } = useWorkspace();
   const listU = useServerFn(outreachAccounts);
@@ -417,7 +436,7 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose }: { camp
           )}
           {tab === 1 && (
             <div className="space-y-8">
-              <div id="sequence-steps"><SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} channels={channels} /></div>
+              <div id="sequence-steps"><SequenceBuilder steps={steps} setSteps={setSteps} readOnly={!!launched} stopOnReply={stopReply} setStopOnReply={setStopReply} channels={channels} preset={preset} /></div>
               {steps.length > 0 && <div className="space-y-4 border-t pt-6">
                 <div><h3 className="text-lg font-semibold">Write the messages</h3><p className="text-sm text-muted-foreground">Pick a step on the left to write it. The preview shows it filled in for a real prospect.</p></div>
                 <CampaignWrite steps={steps} setSteps={setSteps} brief={brief} setBrief={setBrief} leads={previewLeads} senderName={senderName} testMailbox={chosenBoxes.find(m => m.status === "ok" && !m.paused)?.id} onAddStep={() => document.getElementById("sequence-steps")?.scrollIntoView({ behavior: "smooth" })} />
@@ -506,7 +525,7 @@ function SenderCard({ icon, title, line, ok, problem, to, search, action, note }
   );
 }
 
-function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnReply, channels }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean; stopOnReply: boolean; setStopOnReply: (value: boolean) => void; channels: CampaignChannels }) {
+function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnReply, channels, preset }: { steps: Step[]; setSteps: (s: Step[]) => void; readOnly: boolean; stopOnReply: boolean; setStopOnReply: (value: boolean) => void; channels: CampaignChannels; preset?: SequencePreset | undefined }) {
   const {user}=useSession();const qc=useQueryClient();
   const {data:saved=[]}=useQuery({queryKey:["outreach_templates"],queryFn:async()=>{const {data,error}=await supabase.from("outreach_templates").select("*");if(error)throw error;return data??[];}});
   const [picking, setPicking] = useState(steps.length === 0 && !readOnly);
@@ -521,7 +540,7 @@ function SequenceBuilder({ steps, setSteps, readOnly, stopOnReply, setStopOnRepl
         <Button variant="outline" onClick={() => { setSteps([]); setPicking(false); }}>Start from scratch</Button>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[...PLAYBOOKS,...TEMPLATES,...saved.map(t=>({name:t.name,tag:"Saved template",steps:parseSteps(t.steps)}))].map((t) => (
+        {[...PLAYBOOKS,...TEMPLATES,...saved.map(t=>({name:t.name,tag:"Saved template",steps:parseSteps(t.steps)}))].filter(t => fitsPreset(t.steps, preset)).map((t) => (
           <Button variant="outline" key={t.name} onClick={() => { setSteps(t.steps); setPicking(false); }} className="h-auto flex-col items-stretch whitespace-normal rounded-lg border p-4 text-left transition-colors hover:border-primary">
             <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">{t.tag}</span>
             <div className="mt-3 space-y-1.5 rounded-lg bg-muted/60 p-3">

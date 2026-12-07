@@ -17,7 +17,7 @@ export const CONNECTOR: Record<"GOOGLE" | "OUTLOOK", { id: string; env: string; 
 };
 
 export type MailboxRow = { provider: string; email: string; name: string; secret_ciphertext: string | null };
-type Secret = { kind: "oauth"; key: string } | ({ kind: "smtp" } & SmtpConfig);
+type Secret = { kind: "oauth"; key: string } | ({ kind: "smtp"; imap?: { host: string; port: number } } & SmtpConfig);
 
 export class ReconnectNeeded extends Error {}
 
@@ -73,7 +73,11 @@ export async function sendFromMailbox(mb: MailboxRow, to: { email: string; name:
 /** Fail closed when reply detection is unsupported or unavailable. */
 export async function contactReplied(mb: MailboxRow, email: string, since: string) {
   const s = await secretOf(mb);
-  if (s.kind === "smtp") throw new Error("Automatic reply checks are unavailable for SMTP. Review the inbox and mark replies, or disable automatic reply checking explicitly.");
+  if (s.kind === "smtp") {
+    if (!s.imap) throw new Error("This mailbox was connected without IMAP, so replies can't be checked. Reconnect it with IMAP (Gmail and Outlook fill this in for you).");
+    const { imapHasMessageFrom } = await import("./imap.server");
+    return imapHasMessageFrom({ host: s.imap.host, port: s.imap.port, username: s.username, password: s.password }, email, since);
+  }
   try {
     if (mb.provider === "GOOGLE") {
       const q = encodeURIComponent(`from:${email} after:${Math.floor(new Date(since).getTime() / 1000)}`);

@@ -63,6 +63,7 @@ function EmailAccounts() {
   const complete = useServerFn(completeMailboxConnect);
   const { data: available } = useQuery({ queryKey: ["mail-providers"], queryFn: () => avail() });
   const [smtpOpen, setSmtpOpen] = useState(false);
+  const [smtpPreset, setSmtpPreset] = useState("gmail");
 
   const connect = async (provider: "GOOGLE" | "OUTLOOK" | "MAIL") => {
     if (provider === "MAIL") { setAdding(false); setSmtpOpen(true); return; }
@@ -137,21 +138,21 @@ function EmailAccounts() {
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Connect a mailbox</DialogTitle><DialogDescription>Pick your email provider. You'll sign in securely — we never see your password.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Connect a mailbox</DialogTitle><DialogDescription>Pick your email provider. Google and Microsoft connect with an app password; we check sending and replies before saving.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((p) => (
-              <Button variant="outline" key={p.id} disabled={!!busy || (available && !available[p.id])} onClick={() => connect(p.id)} className="h-auto whitespace-normal flex-col gap-2 rounded-lg p-6 text-center">
+              <Button variant="outline" key={p.id} disabled={!!busy} onClick={() => { if (p.id !== "MAIL" && available && !available[p.id]) { setAdding(false); setSmtpPreset(p.id === "GOOGLE" ? "gmail" : "outlook"); setSmtpOpen(true); return; } if (p.id === "MAIL") setSmtpPreset("custom"); void connect(p.id); }} className="h-auto whitespace-normal flex-col gap-2 rounded-lg p-6 text-center">
                 <span className="grid size-12 place-items-center rounded-full bg-accent text-primary"><p.icon className="size-6" /></span>
                 <span className="font-semibold">{p.title}</span>
                 <span className="text-xs text-muted-foreground">{busy === p.id ? "Waiting for sign-in…" : p.sub}</span>
-                {available && !available[p.id] && <Badge variant="secondary" className="text-[10px]">Coming soon</Badge>}
+                {available && !available[p.id] && p.id !== "MAIL" && <Badge variant="secondary" className="text-[10px]">With app password</Badge>}
               </Button>
             ))}
           </div>
         </DialogContent>
       </Dialog>
       <MailboxSettings mb={editing} onClose={() => setEditing(null)} />
-      <SmtpDialog open={smtpOpen} onClose={() => setSmtpOpen(false)} />
+      <SmtpDialog open={smtpOpen} initial={smtpPreset} onClose={() => setSmtpOpen(false)} />
     </div>
   );
 }
@@ -188,30 +189,32 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
   );
 }
 
+// IMAP lets RevoLogic see replies so sequences stop for anyone who answers (like Instantly's app-password connect).
 const PRESETS = [
-  { id: "gmail", label: "Gmail (app password)", host: "smtp.gmail.com", port: 465, help: "Turn on 2-Step Verification, then create an app password at myaccount.google.com/apppasswords." },
-  { id: "outlook", label: "Outlook / Office 365", host: "smtp.office365.com", port: 587, help: "Use your Microsoft email and password (or an app password if 2-step sign-in is on). Your admin must allow SMTP sending." },
-  { id: "zoho", label: "Zoho Mail", host: "smtp.zoho.com", port: 465, help: "Create an app-specific password in Zoho Accounts → Security." },
-  { id: "yahoo", label: "Yahoo Mail", host: "smtp.mail.yahoo.com", port: 465, help: "Generate an app password in Yahoo Account Security." },
-  { id: "custom", label: "Other provider", host: "", port: 465, help: "Find the SMTP server and port in your email provider's help pages (usually port 465 or 587)." },
+  { id: "gmail", label: "Gmail / Google Workspace", host: "smtp.gmail.com", port: 465, imap: "imap.gmail.com", help: "1. Turn on 2-Step Verification in your Google account. 2. Create an app password at myaccount.google.com/apppasswords (name it RevoLogic). 3. Paste the 16-letter password below. Workspace admins: allow IMAP in Admin console → Gmail → End user access." },
+  { id: "outlook", label: "Outlook / Microsoft 365", host: "smtp.office365.com", port: 587, imap: "outlook.office365.com", help: "1. Turn on two-step verification in your Microsoft account. 2. Create an app password (Security → Advanced security options → App passwords). 3. Paste it below. Microsoft 365 admins must turn on 'Authenticated SMTP' and IMAP for this mailbox." },
+  { id: "zoho", label: "Zoho Mail", host: "smtp.zoho.com", port: 465, imap: "imap.zoho.com", help: "Create an app-specific password in Zoho Accounts → Security, and enable IMAP in Zoho Mail settings." },
+  { id: "custom", label: "Other provider", host: "", port: 465, imap: "", help: "Find the SMTP and IMAP servers in your email provider's help pages (SMTP is usually port 465 or 587, IMAP port 993)." },
 ];
 
-function SmtpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function SmtpDialog({ open, onClose, initial = "gmail" }: { open: boolean; onClose: () => void; initial?: string }) {
   const qc = useQueryClient();
   const save = useServerFn(connectSmtpMailbox);
-  const [preset, setPreset] = useState(PRESETS[0] ?? {id:'custom',label:'Other provider',host:'',port:465,help:''});
-  const [f, setF] = useState({ email: "", name: "", host: PRESETS[0]?.host ?? '', port: PRESETS[0]?.port ?? 465, username: "", password: "" });
+  const first = PRESETS.find(p => p.id === initial) ?? PRESETS[0]!;
+  const [preset, setPreset] = useState(first);
+  const [f, setF] = useState({ email: "", name: "", host: first.host, port: first.port, imapHost: first.imap, username: "", password: "" });
+  useEffect(() => { if (open) { const p = PRESETS.find(x => x.id === initial) ?? PRESETS[0]!; setPreset(p); setF(v => ({ ...v, host: p.host, port: p.port, imapHost: p.imap })); } }, [open, initial]);
   const [busy, setBusy] = useState(false);
-  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id); if(!p)return; setPreset(p); setF({ ...f, host: p.host, port: p.port }); };
+  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id); if(!p)return; setPreset(p); setF({ ...f, host: p.host, port: p.port, imapHost: p.imap }); };
   const submit = async () => {
     setBusy(true);
-    try { const r = await save({ data: { ...f, username: f.username || f.email } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); setF({ ...f, password: "" }); }
+    try { const { imapHost, ...rest } = f; const r = await save({ data: { ...rest, username: f.username || f.email, password: f.password.replace(/\s+/g, preset.id === "gmail" ? "" : " ").trim(), ...(imapHost ? { imapHost, imapPort: 993 } : {}) } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); setF({ ...f, password: "" }); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader><DialogTitle>Connect any email provider</DialogTitle><DialogDescription>We sign in to your mail server to check the details, then store them encrypted.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Connect {preset.id === "custom" ? "a mailbox" : preset.label}</DialogTitle><DialogDescription>We sign in to check sending and reply reading, then store the password encrypted. It only works with an app password, never your normal one.</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">{PRESETS.map((p) => <Button key={p.id} size="sm" variant={preset.id === p.id ? "default" : "outline"} onClick={() => pick(p.id)}>{p.label}</Button>)}</div>
           <p className="rounded-lg bg-accent p-3 text-xs leading-relaxed">{preset.help}</p>
@@ -220,10 +223,11 @@ function SmtpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
             <div><Label>Sender name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" /></div>
             <div><Label>SMTP server</Label><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value.trim() })} placeholder="smtp.example.com" /></div>
             <div><Label>Port</Label><Input type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></div>
+            <div className="sm:col-span-2"><Label>IMAP server (to see replies)</Label><Input value={f.imapHost} onChange={(e) => setF({ ...f, imapHost: e.target.value.trim() })} placeholder="imap.example.com" /></div>
             <div><Label>Username</Label><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder="Usually your email" /></div>
             <div><Label>App password</Label><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
           </div>
-          <p className="text-xs text-muted-foreground">Replies aren't detected automatically for these accounts yet — use "Mark replied" on a lead to stop their sequence.</p>
+          <p className="text-xs text-muted-foreground">{f.imapHost ? "Replies are checked over IMAP, so a lead's sequence stops as soon as they answer." : "Without an IMAP server, replies can't be detected and follow-ups pause for review."}</p>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={busy || !f.email || !f.host || !f.password} onClick={submit}>{busy ? "Checking…" : "Connect"}</Button></DialogFooter>
       </DialogContent>

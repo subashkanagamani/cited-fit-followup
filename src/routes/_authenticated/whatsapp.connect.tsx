@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Copy, ExternalLink, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FocusBar, Panel, useIntegrations } from "@/components/campaigns/CampaignUi";
 import { saveIntegration } from "@/lib/integrations.functions";
+import { completeWhatsappSignup, whatsappSignupConfig } from "@/lib/whatsapp-broadcast.functions";
 import { pageHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,11 @@ function ConnectWhatsapp() {
   const [step, setStep] = useState(0);
   const [f, setF] = useState({ phone_number_id: "", business_account_id: "", access_token: "", app_secret: "" });
   const [busy, setBusy] = useState(false);
+  const [manual, setManual] = useState(false);
+  const signupConfigFn = useServerFn(whatsappSignupConfig);
+  const finishSignup = useServerFn(completeWhatsappSignup);
+  const { data: signup } = useQuery({ queryKey: ["wa-signup-config"], queryFn: () => signupConfigFn(), staleTime: Infinity });
+  const [signingUp, setSigningUp] = useState(false);
   const current = wa ? 3 : step;
   const state = (i: number) => (i < current ? "done" : i === current ? "current" : "next") as "done" | "current" | "next";
   const connect = async () => {
@@ -46,13 +52,43 @@ function ConnectWhatsapp() {
     try { await save({ data: { provider: "whatsapp", ...f } }); toast.success("WhatsApp connected"); qc.invalidateQueries({ queryKey: ["integrations"] }); qc.invalidateQueries({ queryKey: ["wa-account"] }); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
+  // Meta Embedded Signup: the person logs in to Facebook, picks or creates their business, WhatsApp account
+  // and number in Meta's own window; we get a one-time code plus the chosen ids and finish on the server.
+  const oneClick = async () => {
+    if (!signup) return;
+    setSigningUp(true);
+    try {
+      const FB = await loadFacebookSdk(signup.appId);
+      let ids: { phone_number_id?: string; waba_id?: string } = {};
+      const onMessage = (ev: MessageEvent) => {
+        if (!/facebook\.com$/.test(new URL(ev.origin).hostname)) return;
+        try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; if (d?.type === "WA_EMBEDDED_SIGNUP" && d.event === "FINISH") ids = d.data ?? {}; } catch { /* other messages */ }
+      };
+      window.addEventListener("message", onMessage);
+      const code = await new Promise<string>((resolve, reject) => FB.login((r: { authResponse?: { code?: string } }) => r.authResponse?.code ? resolve(r.authResponse.code) : reject(new Error("The Facebook window was closed before finishing.")), { config_id: signup.configId, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "", sessionInfoVersion: "3" } }));
+      await new Promise(r => setTimeout(r, 800));
+      window.removeEventListener("message", onMessage);
+      if (!ids.phone_number_id || !ids.waba_id) throw new Error("Meta didn't share which number you picked. Finish all the steps in the Facebook window and try again.");
+      const r = await finishSignup({ data: { code, phoneNumberId: ids.phone_number_id, wabaId: ids.waba_id } });
+      toast.success(`WhatsApp connected: ${r.number}`);
+      qc.invalidateQueries({ queryKey: ["integrations"] }); qc.invalidateQueries({ queryKey: ["wa-account"] });
+      navigate({ to: "/campaigns", search: { type: "whatsapp" } });
+    } catch (e) { toast.error((e as Error).message); } finally { setSigningUp(false); }
+  };
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       <FocusBar back={{ to: "/settings", params: {} }} eyebrow="Settings / Channels" title="Connect WhatsApp Business"><Button variant="outline" asChild><Link to="/contact">Need help? Book a setup call</Link></Button></FocusBar>
       <div className="mx-auto grid w-full max-w-6xl flex-1 gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Panel className="overflow-hidden">
           <div className="flex items-start gap-3 border-b p-5"><span className="grid size-10 place-items-center rounded-xl bg-success-soft text-success"><MessageCircle className="size-5" /></span><div><p className="text-lg font-bold">Connect your WhatsApp Business number</p><p className="text-sm text-muted-foreground">Official WhatsApp Business API through Meta. About 10 minutes.</p></div></div>
-          <div className="divide-y">
+          {!wa && <div className="space-y-3 border-b bg-success-soft/40 p-5">
+            <p className="font-semibold">Connect in one click with Facebook</p>
+            <p className="text-sm text-muted-foreground">Log in to Facebook, pick or create your business and WhatsApp account, and verify your number by SMS — all in Meta's own window. No developer app, tokens or webhooks to copy.</p>
+            {signup ? <Button className="bg-[#1877F2] hover:bg-[#166FE5]" disabled={signingUp} onClick={oneClick}>{signingUp ? <Loader2 className="animate-spin" /> : <MessageCircle />}Continue with Facebook</Button>
+              : <p className="rounded-lg border border-dashed bg-card p-3 text-sm text-muted-foreground">One-click connect isn't switched on for RevoLogic yet. Use the manual steps below, or book a setup call.</p>}
+            {signup && <button type="button" className="text-sm font-medium text-primary hover:underline" onClick={() => setManual(v => !v)}>{manual ? "Hide manual setup" : "I already have a Meta developer app — connect manually"}</button>}
+          </div>}
+          <div className={cn("divide-y", !wa && signup && !manual && "hidden")}>
             <Step n={1} state={state(0)} title="Open your app in Meta for Developers" sub="Use a Meta (Facebook) Business account with the WhatsApp product added.">
               <Button variant="outline" asChild><a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer"><ExternalLink />Open Meta for Developers</a></Button>
               <div><Button onClick={() => setStep(1)}>I have my app open</Button></div>
@@ -69,7 +105,7 @@ function ConnectWhatsapp() {
               <div className="flex gap-2"><Button variant="outline" onClick={() => setStep(1)}>Back</Button><Button disabled={busy || f.access_token.length < 20 || f.app_secret.length < 8} onClick={connect}>{busy && <Loader2 className="animate-spin" />}Verify and connect</Button></div>
             </Step>
             <Step n={4} state={wa ? "current" : "next"} title="Turn on delivery and reply tracking" sub="In your Meta app: WhatsApp → Configuration. Paste these two values, then subscribe to the messages field.">
-              {wa && <><CopyLine label="Callback URL" value={status?.urls.whatsappWebhook ?? ""} /><CopyLine label="Verify token" value={wa["verify_token"] ?? ""} /><div className="flex gap-2"><Button onClick={() => navigate({ to: "/whatsapp", search: { tab: "templates" } })}>Done — go to WhatsApp</Button></div></>}
+              {wa?.["connected_via"] === "embedded_signup" && <p className="text-sm text-success">Connected through Facebook — delivery and reply tracking are already set up.</p>}{wa && wa["connected_via"] !== "embedded_signup" && <><CopyLine label="Callback URL" value={status?.urls.whatsappWebhook ?? ""} /><CopyLine label="Verify token" value={wa["verify_token"] ?? ""} /><div className="flex gap-2"><Button onClick={() => navigate({ to: "/whatsapp", search: { tab: "templates" } })}>Done — go to WhatsApp</Button></div></>}
             </Step>
           </div>
           {wa && <p className="border-t bg-success-soft px-5 py-3 text-sm text-success">Connected: {wa["display_phone"]} · {wa["verified_name"]}</p>}
@@ -81,4 +117,20 @@ function ConnectWhatsapp() {
       </div>
     </div>
   );
+}
+
+type FbSdk = { init(o: Record<string, unknown>): void; login(cb: (r: { authResponse?: { code?: string } }) => void, o: Record<string, unknown>): void };
+let fbLoading: Promise<FbSdk> | null = null;
+/** Loads Meta's JavaScript SDK once (needed for the Embedded Signup window). */
+function loadFacebookSdk(appId: string): Promise<FbSdk> {
+  const w = window as unknown as { FB?: FbSdk; fbAsyncInit?: () => void };
+  if (w.FB) return Promise.resolve(w.FB);
+  fbLoading ??= new Promise((resolve, reject) => {
+    w.fbAsyncInit = () => { w.FB!.init({ appId, autoLogAppEvents: true, xfbml: false, version: "v21.0" }); resolve(w.FB!); };
+    const script = document.createElement("script");
+    script.src = "https://connect.facebook.net/en_US/sdk.js"; script.async = true; script.defer = true; script.crossOrigin = "anonymous";
+    script.onerror = () => { fbLoading = null; reject(new Error("Couldn't load Facebook. Check that ad or tracker blockers allow facebook.net.")); };
+    document.body.appendChild(script);
+  });
+  return fbLoading;
 }

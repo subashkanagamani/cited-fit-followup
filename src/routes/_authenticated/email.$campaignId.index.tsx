@@ -50,7 +50,7 @@ function EmailSetup() {
     <div className="mx-auto max-w-[1200px] space-y-5">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3"><h1 className="break-words text-2xl font-extrabold tracking-tight">{camp?.name || "New email campaign"}</h1>{camp && <StatusPill tone={statusTone(camp.status)} dot={camp.status !== "draft"}>{STATUS_LABEL[camp.status] ?? camp.status}</StatusPill>}</div>
+          <div className="flex flex-wrap items-center gap-3"><h1 className="break-words text-2xl font-extrabold tracking-tight">{camp?.name || "New email newsletter"}</h1>{camp && <StatusPill tone={statusTone(camp.status)} dot={camp.status !== "draft"}>{STATUS_LABEL[camp.status] ?? camp.status}</StatusPill>}</div>
           <p className="mt-1 text-sm text-muted-foreground">{camp?.status === "scheduled" && camp.scheduled_at ? `Scheduled for ${format(new Date(camp.scheduled_at), "EEE d MMM, HH:mm")} · ` : ""}{done} of 4 steps done{ready ? " · ready to send" : " · saved automatically"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -116,7 +116,7 @@ function NewCampaignDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={o => { if (!o) { onClose(); navigate({ to: "/campaigns", search: { type: "email" } }); } }}>
       <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Create an email campaign</DialogTitle><DialogDescription>One designed email to a whole list — a newsletter, an offer or an announcement.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Create an email newsletter</DialogTitle><DialogDescription>One designed email to a whole list — a newsletter, an offer or an announcement.</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5"><Label htmlFor="cname">Campaign name (only you see this)</Label><Input id="cname" autoFocus value={name} onChange={e => setName(e.target.value)} placeholder="e.g. December newsletter" /></div>
           <AudienceFields audience={audience} setAudience={setAudience} listId={listId} setListId={setListId} lists={lists} />
