@@ -77,6 +77,12 @@ const PLAYBOOKS: { name: string; tag: string; steps: Step[] }[] = [
     { a: "send_email", d: 3, m: "Re: Quick question\nHi {{first_name}}, just bumping this to the top of your inbox.", condition: "always", yes: 3 },
     { a: "send_email", d: 4, m: "Re: Quick question\nHi {{first_name}}, I'll close the loop here. Reply any time if it becomes a priority.", condition: "always", yes: 4 },
   ] },
+  { name: "Bump the openers", tag: "Email sequence", steps: [
+    { a: "send_email", d: 0, m: "Idea for {{company}}\nHi {{first_name}},\n\n…", condition: "always", yes: 2 },
+    { a: "view_profile", d: 2, m: "", conditionOnly: true, condition: "no_reply", test: "opened", noDelay: 3, yes: 3, no: 4 },
+    { a: "send_email", d: 0, m: "Re: Idea for {{company}}\nHi {{first_name}}, noticed this caught your eye. Worth 15 minutes this week?", condition: "always", yes: 5 },
+    { a: "send_email", d: 0, m: "Different angle, {{first_name}}\nHi {{first_name}}, trying a different subject in case my first note got buried. …", condition: "always", yes: 5 },
+  ] },
   { name: "Email first, then LinkedIn", tag: "Multichannel", steps: [
     { a: "send_email", d: 0, m: "Quick question, {{first_name}}\nHi {{first_name}},\n\nI help teams like {{company}} with …. Worth a short chat?", condition: "always", yes: 2 },
     { a: "view_profile", d: 2, m: "", condition: "always", yes: 3 },
