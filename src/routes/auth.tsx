@@ -43,6 +43,15 @@ function AuthPage() {
 
   useEffect(()=>{const saved=sessionStorage.getItem('auth-destination');if(saved?.startsWith('/')&&!saved.startsWith('//')&&!saved.includes('\\'))setStoredTarget(saved);},[]);
   useEffect(() => { if (session) {sessionStorage.removeItem('auth-destination');navigate({ to: target, replace: true });} }, [session, target, navigate]);
+  // A failed Google sign-in comes back as #error=…&error_description=…; say what happened and offer email instead.
+  const [oauthError, setOauthError] = useState<string | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.hash.slice(1));
+    if (!p.get('error')) return;
+    const why = p.get('error_description') ?? '';
+    setOauthError(/consent|server_error/i.test(why) || p.get('error') === 'server_error' ? "Google sign-in is temporarily unavailable. Sign in with your email and password below — if you've only used Google before, use “Forgot password?” to set one." : `Google sign-in didn't finish: ${why || p.get('error')}. Try again or sign in with email.`);
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, []);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,6 +92,7 @@ function AuthPage() {
         <div className="w-full max-w-md">
           <div className="mb-8 text-center"><AppLogo className="mx-auto mb-5" /><h1 className="text-3xl font-semibold">{mode === "in" ? "Welcome back" : "Create your account"}</h1><p className="mt-3 text-sm text-muted-foreground">{mode === "in" ? "Sign in to your RevoLogic workspace." : "Your own workspace. Your next opportunity."}</p></div>
           <div className="rounded-lg border bg-card p-6 shadow-soft sm:p-8">
+            {oauthError && <p role="alert" className="mb-3 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-[#92400E]">{oauthError}</p>}
             <Button variant="outline" className="w-full" onClick={google}><span className="font-display text-base text-primary">G</span>Continue with Google</Button>
             <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or with email<span className="h-px flex-1 bg-border" /></div>
             <form onSubmit={submit} className="space-y-5">
