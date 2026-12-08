@@ -70,7 +70,11 @@ export async function waTemplates(token: string, wabaId: string) {
   return j.data.map((t) => ({
     id: t.id, name: t.name, language: t.language, status: t.status, category: t.category,
     body: t.components.find((c) => c.type === "BODY")?.text ?? "",
-    header: t.components.find((c) => c.type === "HEADER") ?? null,
+    header: (() => {
+      const header = t.components.find((c) => c.type === "HEADER");
+      if (!header) return null;
+      return { type: header.type, format: header.format ?? "", text: header.text ?? "", buttons: header.buttons ?? [] };
+    })(),
     footer: t.components.find((c) => c.type === "FOOTER")?.text ?? "",
     buttons: t.components.find((c) => c.type === "BUTTONS")?.buttons ?? [],
     rejectedReason: t.rejected_reason && t.rejected_reason !== "NONE" ? t.rejected_reason : "",
