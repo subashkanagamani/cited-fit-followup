@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery, useQueryClient, queryOptions } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, Check, ChevronRight, Globe, Linkedin, Loader2, Mail, MessageCircle, Rocket, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -111,6 +111,9 @@ function Wizard({ data }: { data: Awaited<ReturnType<typeof dataOptions.queryFn>
   const initialSources = z.array(researchSourceSchema).safeParse(data.settings?.offering_sources);
 
   const [step, setStep] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+  // Each step opens at its top, not where the last one was scrolled to.
+  useEffect(() => { top.current?.scrollIntoView({ block: 'start' }); }, [step]);
   const [channel, setChannel] = useState<Channel>('linkedin');
   const [listId, setListId] = useState('all');
   const [query, setQuery] = useState('');
@@ -177,7 +180,7 @@ function Wizard({ data }: { data: Awaited<ReturnType<typeof dataOptions.queryFn>
   };
 
   return (
-    <div className="space-y-6">
+    <div ref={top} className="scroll-mt-24 space-y-6">
       <Link to="/campaigns" search={{ kind: 'ai' }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />AI campaigns</Link>
       <PageHeader title="New AI campaign" subtitle="Upload leads and answer a few questions. AI researches each lead and writes their messages; you approve them before anything sends." tabs={<Stepper step={step} />} />
       {data.settings?.ai_paused_reason && <div role="alert" className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{data.settings.ai_paused_reason} <Link to="/settings" className="font-semibold underline">Settings</Link></div>}
