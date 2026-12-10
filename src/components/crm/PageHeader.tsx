@@ -6,7 +6,7 @@ import { isUnder, sectionFor } from "@/lib/navigation";
  * Every page starts the same way: title and one primary action on a line, then tabs, then content.
  * Tabs come from the menu definition unless a page passes its own.
  */
-export function PageHeader({ title, subtitle, description, children, tabs, counts }: { title: string; subtitle?: ReactNode; description?: string | undefined; children?: ReactNode; tabs?: ReactNode; counts?: Record<string, ReactNode> }) {
+export function PageHeader({ title, subtitle, description, children, tabs, counts }: { title: string; subtitle?: ReactNode; description?: string | undefined; children?: ReactNode; tabs?: ReactNode; counts?: Record<string, ReactNode> | undefined }) {
   const path = useRouterState({ select: s => s.location.pathname });
   const section = sectionFor(path);
   const navTabs = section && section.tabs.length > 1 && section.tabs.some(t => isUnder(path, t.to)) ? section.tabs : [];

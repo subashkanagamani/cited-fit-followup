@@ -146,11 +146,11 @@ export const saveWhatsappAutomation = createServerFn({ method: "POST" })
     if (data.away.enabled && data.away.start_hour >= data.away.end_hour) throw new Error("Working hours must end after they start.");
     const ws = await workspace(context);
     const db = await admin();
-    const { data: row, error } = await db.from("integrations").select("id,config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
+    const { data: row, error } = await db.from("integrations").select("config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
     if (error) throw error;
     if (!row) throw new Error("Connect WhatsApp Business first.");
     const config = { ...((row.config ?? {}) as Record<string, unknown>), automation: JSON.stringify(data) };
-    const { error: saveError } = await db.from("integrations").update({ config: config as never }).eq("id", row.id);
+    const { error: saveError } = await db.from("integrations").update({ config: config as never }).eq("provider", "whatsapp").eq("workspace_id", ws);
     if (saveError) throw saveError;
     return { ok: true };
   });

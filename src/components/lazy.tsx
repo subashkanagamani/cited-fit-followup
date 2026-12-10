@@ -10,7 +10,7 @@ import type { CustomReports as CustomReportsType } from "@/components/crm/Custom
 
 const Spinner = () => <div className="grid min-h-40 place-items-center"><Loader2 className="size-5 animate-spin text-primary" /></div>;
 
-function deferred<C extends ComponentType<never>>(load: () => Promise<C>) {
+function deferred<C extends ComponentType<any>>(load: () => Promise<C>) {
   const Lazy = lazy(async () => ({ default: await load() })) as unknown as ComponentType<Record<string, unknown>>;
   return function Deferred(props: ComponentProps<C>) {
     return <Suspense fallback={<Spinner />}><Lazy {...(props as Record<string, unknown>)} /></Suspense>;
