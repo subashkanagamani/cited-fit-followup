@@ -6,7 +6,7 @@ type Ctx = { supabase: { rpc: (fn: string, args: Record<string, unknown>) => Pro
 export type DnsRecord = { record: string; name: string; type: string; value: string; ttl?: string | undefined; priority?: number | undefined; status?: string | undefined };
 export type SenderDomain = { domain: string; domain_id: string; status: string; records: DnsRecord[]; from_email?: string; from_name?: string; checked_at?: string };
 
-const API = "https://api.resend.com";
+const GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
 
 function platformKey() {
   const key = process.env["RESEND_API_KEY"];
@@ -15,7 +15,17 @@ function platformKey() {
 }
 
 async function resend<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${platformKey()}`, "content-type": "application/json", ...(init.headers ?? {}) } });
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  if (!lovableKey) throw new Error("LOVABLE_API_KEY is not configured");
+  const res = await fetch(`${GATEWAY_URL}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${lovableKey}`,
+      "X-Connection-Api-Key": platformKey(),
+      "content-type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
   const text = await res.text();
   if (!res.ok) {
     let msg = text;

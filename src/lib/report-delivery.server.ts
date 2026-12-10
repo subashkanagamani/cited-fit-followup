@@ -10,7 +10,7 @@ export async function runWorkspaceReports() {
     const claim=await db.rpc('claim_workspace_report',{_id:row.id});if(claim.error)throw new Error(claim.error.message);if(!claim.data)continue;
     let started=false;
     try {
-      const {loadIntegration}=await import('./providers.server');
+      const {loadIntegration,resendFetch}=await import('./providers.server');
       const integration=await loadIntegration<{api_key?:string}>('resend',row.workspace_id);
       if(!integration?.config['from_email'])throw new Error('Verify an Email sender domain before report delivery');
       const fromEmail=integration.config['from_email'];
@@ -26,7 +26,7 @@ export async function runWorkspaceReports() {
       const {data:owner,error:ownerError}=await db.from('saas_workspace_members').select('role').eq('workspace_id',row.workspace_id).eq('user_id',settings.configured_by).maybeSingle();
       if(ownerError||owner?.role!=='owner')throw new Error('Report configuration owner no longer has access');
       started=true;
-      const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${key}`,'content-type':'application/json','Idempotency-Key':`workspace-report-${row.id}`},body:JSON.stringify({from:fromEmail,to:[row.recipient],subject:`RevoLogic workspace report · ${row.period_key}`,html:deliveryHtml(row.snapshot)})});
+      const response=await resendFetch(key,'/emails',{method:'POST',headers:{'content-type':'application/json','Idempotency-Key':`workspace-report-${row.id}`},body:JSON.stringify({from:fromEmail,to:[row.recipient],subject:`RevoLogic workspace report · ${row.period_key}`,html:deliveryHtml(row.snapshot)})});
       if(!response.ok)throw new Error('Email provider did not confirm report delivery');
       const result=await response.json() as {id?:string};if(!result.id)throw new Error('Email provider receipt missing');
       const saved=await db.from('workspace_report_deliveries').update({status:'sent',provider_id:result.id,error:null,updated_at:new Date().toISOString()}).eq('id',row.id).eq('status','reserved');if(saved.error)throw saved.error;

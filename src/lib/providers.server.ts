@@ -28,8 +28,25 @@ async function readError(res: Response) {
 }
 
 // ---------- Resend ----------
+const RESEND_GATEWAY_URL = "https://connector-gateway.lovable.dev/resend";
+
+/** Routes Lovable connector keys through the gateway and direct workspace keys to Resend. */
+export async function resendFetch(apiKey: string, path: string, init: RequestInit = {}) {
+  const useGateway = apiKey.startsWith("lovc_") || (Boolean(process.env["RESEND_API_KEY"]) && apiKey === process.env["RESEND_API_KEY"]);
+  const headers = new Headers(init.headers);
+  if (useGateway) {
+    const lovableKey = process.env["LOVABLE_API_KEY"];
+    if (!lovableKey) throw new Error("LOVABLE_API_KEY is not configured");
+    headers.set("Authorization", `Bearer ${lovableKey}`);
+    headers.set("X-Connection-Api-Key", apiKey);
+    return fetch(`${RESEND_GATEWAY_URL}${path}`, { ...init, headers });
+  }
+  headers.set("Authorization", `Bearer ${apiKey}`);
+  return fetch(`https://api.resend.com${path}`, { ...init, headers });
+}
+
 export async function resendCheck(apiKey: string) {
-  const res = await fetch("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${apiKey}` } });
+  const res = await resendFetch(apiKey, "/domains");
   if (res.ok) {
     const j = (await res.json()) as { data?: { name: string; status: string }[] };
     return { domains: (j.data ?? []).filter((d) => d.status === "verified").map((d) => d.name) };
@@ -41,9 +58,9 @@ export async function resendCheck(apiKey: string) {
 }
 
 export async function resendSend(apiKey: string, from: string, to: string, subject: string, html: string, headers?: Record<string, string>) {
-  const res = await fetch("https://api.resend.com/emails", {
+  const res = await resendFetch(apiKey, "/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ from, to: [to], subject, html, headers, text: html.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "") }),
   });
   if (!res.ok) throw new Error(`Resend [${res.status}]: ${await readError(res)}`);
