@@ -237,16 +237,14 @@ export function LinkedinCampaigns({ chip, setChip, kind = 'manual', setKind, sta
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`}>
+      <PageHeader title="Campaigns" subtitle={`${active} active · ${enrollments.length} prospects enrolled · ${replies} ${replies === 1 ? "reply" : "replies"}`} tabs={
+        <nav aria-label="Campaign kind" className="page-tabs">
+          {([["manual", "Manual campaigns", rows.filter(r => !r.ai).length], ["ai", "AI campaigns", rows.filter(r => r.ai).length + aiDrafts.length]] as const).map(([k, label, n]) => (
+            <Link key={k} to="/campaigns" search={k === "ai" ? { kind: "ai" } : {}} aria-current={kind === k ? "page" : undefined} onClick={e => { if (setKind) { e.preventDefault(); setKind(k); } }}>{label}<span className="page-tab-count">{n}</span></Link>
+          ))}
+        </nav>}>
         <Button className="h-10" onClick={startCampaign}>{kind === "ai" ? <><Sparkles />New AI campaign</> : <><Plus />New campaign</>}</Button>
       </PageHeader>
-      <div role="tablist" aria-label="Campaign kind" className="inline-flex rounded-lg border bg-card p-1">
-        {([["manual", "Manual campaigns", rows.filter(r => !r.ai).length], ["ai", "AI campaigns", rows.filter(r => r.ai).length + aiDrafts.length]] as const).map(([k, label, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind?.(k)} className={cn("flex items-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition", kind === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
-            {k === "ai" && <Sparkles className="size-4" />}{label}<span className={cn("rounded-full px-1.5 text-xs tabular-nums", kind === k ? "bg-primary-foreground/20" : "bg-muted")}>{n}</span>
-          </button>
-        ))}
-      </div>
       {kind === "ai" && <p className="text-sm text-muted-foreground">AI researches each lead and writes their messages. You approve them before anything sends; launched AI campaigns send like any other.</p>}
       <div className="flex flex-wrap items-center gap-2">
         {chips.map(([value, label]) => <FilterChip key={value} active={chip === value} onClick={() => setChip(value)} count={ofKind.filter(match[value]).length}>{label}</FilterChip>)}
