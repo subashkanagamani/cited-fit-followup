@@ -12,7 +12,7 @@ import { WorkspaceHeader } from "@/components/crm/WorkspaceHeader";
 import { SettingsNav, settingsLabel } from "@/components/crm/SettingsNav";
 import { useSession } from "@/hooks/useAuth";
 import { listUnipileAccounts } from "@/lib/integrations.functions";
-import { useUnreadReplies } from "@/lib/inbox-queries";
+import { useInboxSync, useUnreadReplies } from "@/lib/inbox-queries";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -57,6 +57,7 @@ function SidebarNav({ onNavigate, ready }: { onNavigate?: () => void; ready: boo
   const current = sectionFor(path)?.key;
   const { user } = useSession();
   const { data: workspace } = useWorkspace();
+  useInboxSync(ready);
   const waiting = useUnreadReplies(ready).data.length;
   const name = String(user?.user_metadata?.['full_name'] || user?.email?.split('@')[0] || 'You');
   return (

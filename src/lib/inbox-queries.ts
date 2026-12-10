@@ -1,4 +1,5 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listUnifiedInbox } from './unified-inbox.functions';
 import { needsReply } from './unified-inbox';
 import { isUnread, useInboxSeen } from './inbox-seen';
@@ -18,4 +19,14 @@ export function useUnreadReplies(enabled = true) {
   const { data: seen } = useInboxSeen();
   const q = useQuery({ ...cachedInbox, enabled });
   return { ...q, data: (q.data ?? []).filter(r => isUnread(r, seen)) };
+}
+
+/**
+ * Checks LinkedIn for new messages on every page (not only the Inbox), and hands the result to the badge and Home.
+ * So a reply you send straight from LinkedIn takes the conversation off "Needs reply" within a few minutes.
+ */
+export function useInboxSync(enabled = true) {
+  const qc = useQueryClient();
+  const { data } = useQuery({ ...freshInbox, enabled, refetchInterval: 180000 });
+  useEffect(() => { if (data) qc.setQueryData(cachedInbox.queryKey, data); }, [data, qc]);
 }
