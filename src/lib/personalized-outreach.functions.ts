@@ -61,7 +61,7 @@ export const generateLeadOutreach = createServerFn({ method: 'POST' })
 /** Create content only. Enrollment/launch stays with the existing reviewed campaign flow. */
 export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(100), brief: outreachBriefSchema, drafts: z.array(outreachDraftSchema).min(1).max(2000), projectId: z.string().uuid().optional() }).parse(v))
+  .inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(100), brief: outreachBriefSchema, drafts: z.array(outreachDraftSchema).min(1).max(2000), projectId: z.string().uuid().optional(), jobId: z.string().uuid().optional() }).parse(v))
   .handler(async ({ data, context }) => {
     const { data: workspace, error: wsError } = await context.supabase.rpc('current_workspace_id');
     if (wsError) throw wsError;
@@ -76,6 +76,7 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
     for (const draft of data.drafts.filter(d => d.researchItemId)) {
       const { data: item, error: itemError } = await context.supabase.from('lead_research_items').select('*').eq('id', draft.researchItemId ?? '').eq('workspace_id', workspace).single();
       if (itemError || !item || item.contact_id !== draft.contactId || !item.approved || item.state !== 'review') throw new Error('Research approval is missing or belongs to another lead');
+      if (data.jobId && item.job_id !== data.jobId) throw new Error('These drafts belong to another AI campaign');
       const { qualificationSchema, researchSourceSchema, researchCopySchema, researchCanPitch } = await import('./lead-research');
       const q = qualificationSchema.parse(item.qualification), sources = z.array(researchSourceSchema).parse(item.sources);
       if (!researchCanPitch(q, sources)) throw new Error('Research is stale or no longer qualified');
@@ -92,7 +93,7 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
     if (data.brief.channel === 'email') {
       const { data: campaign, error: saveError } = await context.supabase.from('email_sequences').insert({
         workspace_id: workspace, project_id: data.projectId ?? null, owner_id: context.userId, name: data.name, status: 'paused', steps: emailSteps as unknown as NonNullable<Json>,
-        settings: { start_hour: 9, end_hour: 18, days: [1,2,3,4,5], tz: 'Asia/Kolkata', stop_on_reply: true, suggested_contact_ids: ids },
+        settings: { start_hour: 9, end_hour: 18, days: [1,2,3,4,5], tz: 'Asia/Kolkata', stop_on_reply: true, suggested_contact_ids: ids, ...(data.jobId ? { research_job_id: data.jobId } : {}) },
       }).select('id').single();
       if (saveError) throw saveError;
       return { id: campaign.id, channel: 'email' as const };
@@ -105,7 +106,7 @@ export const createPersonalizedCampaign = createServerFn({ method: 'POST' })
       { a: 'view_profile', d: 0, m: '', conditionOnly: true, condition: 'connected', noDelay: 14, yes: 4, no: emailSteps.length + 4 },
       ...emailSteps.map((s, i) => ({ a: 'send_message', d: i === 0 ? 0 : data.brief.delayDays, m: 'Hi {{first_name}},', personalized: s.personalized, condition: 'connected' })),
     ];
-    const { data: campaign, error: saveError } = await context.supabase.from('linkedin_campaigns').insert({ workspace_id: workspace, project_id: data.projectId ?? null, name: data.name, list_id: list.id, status: 'draft', automated: true, stop_on_reply: true, skip_duplicates: true, timezone: 'Asia/Kolkata', work_days: [1,2,3,4,5], start_hour: 9, end_hour: 18, steps: steps.map(s => JSON.stringify(s)) }).select('id').single();
+    const { data: campaign, error: saveError } = await context.supabase.from('linkedin_campaigns').insert({ workspace_id: workspace, project_id: data.projectId ?? null, name: data.name, list_id: list.id, status: 'draft', automated: true, stop_on_reply: true, ...(data.jobId ? { ai_brief: { research_job_id: data.jobId } } : {}), skip_duplicates: true, timezone: 'Asia/Kolkata', work_days: [1,2,3,4,5], start_hour: 9, end_hour: 18, steps: steps.map(s => JSON.stringify(s)) }).select('id').single();
     if (saveError) { await context.supabase.from('contact_lists').delete().eq('id', list.id); throw saveError; }
     return { id: campaign.id, channel: 'linkedin' as const };
   });
