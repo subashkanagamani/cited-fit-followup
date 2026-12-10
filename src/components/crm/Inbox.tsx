@@ -14,6 +14,7 @@ import { linkedinMessages, replyLinkedinMessage } from '@/lib/linkedin.functions
 import { assistOutreachReply, markConversationOutcome, outreachAccounts } from '@/lib/outreach.functions';
 import { cachedInbox, freshInbox } from '@/lib/inbox-queries';
 import { needsReply, type InboxItem } from '@/lib/unified-inbox';
+import { isUnread, useInboxSeen, useMarkSeen } from '@/lib/inbox-seen';
 import { useOutreachBoard } from '@/lib/outreach-board';
 import { OUTCOMES, type OutcomeKey, type Stage } from '@/lib/prospect-stage';
 import { useRows, useSave } from '@/lib/crm-data';
@@ -27,7 +28,7 @@ import { WhatsappInbox } from './WhatsappInbox';
 import { ReplyTemplates } from './ReplyTemplates';
 import { ChannelProspectDetails } from './ChannelProspectDetails';
 
-type Filter = 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
+type Filter = 'unread' | 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
 const CHANNEL = { linkedin: { icon: Linkedin, label: 'LinkedIn' }, email: { icon: Mail, label: 'Email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' } } as const;
 const STATUS_OPTIONS: [string, string][] = [['any', 'Any status'], ['unlabelled', 'Not labelled yet'], ['interested', 'Interested'], ['meeting', 'Meeting booked'], ['won', 'Won'], ['later', 'Later'], ['referral', 'Referral'], ['out_of_office', 'Out of office'], ['not_interested', 'Not interested']];
 const dayLabel = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -42,7 +43,9 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
   const accountsFn = useServerFn(outreachAccounts);
   const { data: accounts = [] } = useQuery({ queryKey: ['outreach-accounts'], queryFn: () => accountsFn() });
   const { data: board } = useOutreachBoard();
-  const [filter, setFilter] = useState<Filter>('needs');
+  const [filter, setFilter] = useState<Filter>('unread');
+  const { data: seen } = useInboxSeen();
+  const markSeen = useMarkSeen();
   const [account, setAccount] = useState('all');
   // Unibox-style: filter by lead status (from the pipeline stage and the reply label) and by campaign.
   const [status, setStatus] = useState('any');
@@ -55,9 +58,11 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
   const campaignOf = (r: InboxItem) => (r.contactId && board?.byContact.get(r.contactId)?.campaignId) || null;
   const inAccount = rows.filter(r => (account === 'all' || r.accountId === account) && (status === 'any' || statusOf(r) === status) && (campaign === 'all' || campaignOf(r) === campaign));
   const campaignsInInbox = [...new Set(rows.map(campaignOf).filter((c): c is string => !!c))].map(id => ({ id, name: board?.campaignName.get(id) ?? 'Campaign' }));
-  const counts = { needs: inAccount.filter(needsReply).length, all: inAccount.length };
-  const shown = useMemo(() => inAccount.filter(r => (filter === 'needs' ? needsReply(r) : filter === 'all' ? true : filter === 'hot' ? r.hot : r.channel === filter) && `${r.name} ${r.preview}`.toLowerCase().includes(search.toLowerCase())), [inAccount, filter, search]);
+  const counts = { unread: inAccount.filter(r => isUnread(r, seen)).length, needs: inAccount.filter(needsReply).length, all: inAccount.length };
+  const shown = useMemo(() => inAccount.filter(r => (filter === 'unread' ? isUnread(r, seen) || r.key === selectedKey : filter === 'needs' ? needsReply(r) : filter === 'all' ? true : filter === 'hot' ? r.hot : r.channel === filter) && `${r.name} ${r.preview}`.toLowerCase().includes(search.toLowerCase())), [inAccount, filter, search]);
   const selected = rows.find(r => r.key === selectedKey);
+  // Opening from a link (Home, Pipeline) counts as opening too, and a new reply in the open thread is seen at once.
+  useEffect(() => { markSeen(selected); }, [selected?.key, selected?.at, markSeen]);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['unified-inbox'] }); };
   const empty = filter === 'needs' && !search
     ? { title: 'You’re all caught up', text: 'When a prospect replies and nobody has answered, the conversation appears here.' }
@@ -80,6 +85,7 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
             <Select value={campaign} onValueChange={setCampaign}><SelectTrigger aria-label="Campaign" className="h-9 flex-1 bg-card text-sm"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All campaigns</SelectItem>{campaignsInInbox.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
           </div>
           <div className="flex flex-wrap gap-2">
+            <FilterChip active={filter === 'unread'} onClick={() => setFilter('unread')} count={counts.unread}>Unread</FilterChip>
             <FilterChip active={filter === 'needs'} onClick={() => setFilter('needs')} count={counts.needs}>Needs reply</FilterChip>
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} count={counts.all}>All</FilterChip>
             <FilterChip active={filter === 'hot'} onClick={() => setFilter('hot')}>Hot</FilterChip>
@@ -89,11 +95,11 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t">
           {(fresh.error || cached.error) && !rows.length && <p role="alert" className="p-5 text-sm text-destructive">{(fresh.error ?? cached.error)?.message}</p>}
           {cached.isPending && !rows.length && <p className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading conversations…</p>}
-          {shown.map(r => { const C = CHANNEL[r.channel]; const waiting = needsReply(r); return (
-            <button key={r.key} type="button" onClick={() => onSelect(r.key)} aria-current={r.key === selectedKey ? 'true' : undefined} className={cn('flex w-full items-start gap-3 border-b border-l-[3px] border-l-transparent px-5 py-4 text-left transition-colors hover:bg-accent/50', r.key === selectedKey && 'border-l-primary bg-accent/60')}>
+          {shown.map(r => { const C = CHANNEL[r.channel]; const waiting = needsReply(r); const unread = isUnread(r, seen); return (
+            <button key={r.key} type="button" onClick={() => { markSeen(r); onSelect(r.key); }} aria-current={r.key === selectedKey ? 'true' : undefined} className={cn('flex w-full items-start gap-3 border-b border-l-[3px] border-l-transparent px-5 py-4 text-left transition-colors hover:bg-accent/50', r.key === selectedKey && 'border-l-primary bg-accent/60')}>
               <ConversationAvatar name={r.name} picture={r.picture} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2"><span className={cn('min-w-0 flex-1 truncate text-[15px]', waiting ? 'font-semibold' : 'font-medium')}>{r.name}</span><time className={cn('shrink-0 text-xs', waiting ? 'font-semibold text-primary' : 'text-muted-foreground')}>{shortWhen(r.at)}</time></span>
+                <span className="flex items-baseline gap-2">{unread && <span className="size-2 shrink-0 self-center rounded-full bg-primary" aria-label="Unread" />}<span className={cn('min-w-0 flex-1 truncate text-[15px]', unread ? 'font-bold' : waiting ? 'font-semibold' : 'font-medium')}>{r.name}</span><time className={cn('shrink-0 text-xs', waiting ? 'font-semibold text-primary' : 'text-muted-foreground')}>{shortWhen(r.at)}</time></span>
                 <span className={cn('mt-0.5 block truncate text-sm', waiting ? 'text-foreground' : 'text-muted-foreground')}>{r.preview}</span>
                 <span className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground"><C.icon className="size-3.5 shrink-0 text-primary" aria-label={C.label} /><span className="min-w-0 flex-1 truncate">{r.channel === 'linkedin' ? `via ${accountName(r.accountId)}` : C.label}</span><StageBadge stage={stageFor(r)} small /></span>
               </span>

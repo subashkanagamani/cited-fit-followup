@@ -12,7 +12,7 @@ import { WorkspaceHeader } from "@/components/crm/WorkspaceHeader";
 import { SettingsNav, settingsLabel } from "@/components/crm/SettingsNav";
 import { useSession } from "@/hooks/useAuth";
 import { listUnipileAccounts } from "@/lib/integrations.functions";
-import { useNeedsReply } from "@/lib/inbox-queries";
+import { useUnreadReplies } from "@/lib/inbox-queries";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -57,14 +57,14 @@ function SidebarNav({ onNavigate, ready }: { onNavigate?: () => void; ready: boo
   const current = sectionFor(path)?.key;
   const { user } = useSession();
   const { data: workspace } = useWorkspace();
-  const waiting = useNeedsReply(ready).data?.length ?? 0;
+  const waiting = useUnreadReplies(ready).data.length;
   const name = String(user?.user_metadata?.['full_name'] || user?.email?.split('@')[0] || 'You');
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <Link to="/home" aria-label="RevoLogic home" className="flex h-16 shrink-0 items-center px-5"><AppLogo className="h-8" /></Link>
       <nav aria-label="Main navigation" className="sidebar-scroll flex-1 space-y-1 overflow-y-auto px-3 pb-4 pt-2">
         {SECTIONS.filter(s => s.key !== 'settings').map(s => { const Icon = ICONS[s.key]; return (
-          <Link key={s.key} to={s.to} preload="intent" onClick={onNavigate} aria-current={current === s.key ? 'page' : undefined} className="nav-item"><Icon className="size-[18px] shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{s.key === 'inbox' && waiting > 0 && <span className="nav-badge" aria-label={`${waiting} need a reply`}>{waiting}</span>}</Link>
+          <Link key={s.key} to={s.to} preload="intent" onClick={onNavigate} aria-current={current === s.key ? 'page' : undefined} className="nav-item"><Icon className="size-[18px] shrink-0" /><span className="min-w-0 flex-1 truncate">{s.label}</span>{s.key === 'inbox' && waiting > 0 && <span className="nav-badge" aria-label={`${waiting} unread ${waiting === 1 ? "reply" : "replies"}`}>{waiting}</span>}</Link>
         ); })}
       </nav>
       <SendingStatus enabled={ready} />

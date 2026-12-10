@@ -16,7 +16,7 @@ import { listWorkspaceNotifications } from '@/lib/agency-rollout.functions';
 import { weeklyRecommendations } from '@/lib/agency-recommendations.functions';
 import { outreachRates, periodLabel, rate, useOutreachTotals } from '@/lib/outreach-metrics';
 import { useOutreachBoard } from '@/lib/outreach-board';
-import { useNeedsReply } from '@/lib/inbox-queries';
+import { useUnreadReplies } from '@/lib/inbox-queries';
 import { activityText, groupAlerts } from '@/lib/ux-rules';
 import { ago, shortWhen } from '@/lib/dates';
 import { all } from '@/lib/outreach-board';
@@ -51,7 +51,7 @@ function HomePage() {
   const { data: activities = [] } = useRows("activities");
   const { data: totals, isPending: totalsPending } = useOutreachTotals(days);
   const { data: board } = useOutreachBoard();
-  const { data: waiting = [] } = useNeedsReply();
+  const { data: waiting } = useUnreadReplies();
   const due = useDueCounts();
   const { data, error } = useQuery({
     queryKey: ["home-today"],
@@ -84,7 +84,7 @@ function HomePage() {
   const oldest = waiting.length ? waiting.reduce((a, b) => (a.at < b.at ? a : b)) : null;
   const m = weekly?.metrics;
   const attention: Attention[] = [
-    ...(waiting.length ? [{ key: 'replies', icon: Inbox, tone: 'violet' as const, text: `${plural(waiting.length, 'prospect', 'prospects')} replied and ${waiting.length === 1 ? 'is' : 'are'} waiting for you`, hint: oldest ? `Oldest unanswered: ${oldest.name}, ${ago(oldest.at)}` : '', action: 'Open inbox', link: <Link to="/inbox" className={go}>Open inbox<ArrowRight className="size-4" /></Link> }] : []),
+    ...(waiting.length ? [{ key: 'replies', icon: Inbox, tone: 'violet' as const, text: `${plural(waiting.length, 'new reply', 'new replies')} you haven't opened`, hint: oldest ? `Oldest: ${oldest.name}, ${ago(oldest.at)}` : '', action: 'Open inbox', link: <Link to="/inbox" className={go}>Open inbox<ArrowRight className="size-4" /></Link> }] : []),
     ...(due.own ? [{ key: 'tasks', icon: ListChecks, tone: 'violet' as const, text: `${plural(due.own, 'task is', 'tasks are')} due today or overdue`, hint: 'Calls, follow-ups and manual steps', action: 'Open tasks', link: <Link to="/tasks" className={go}>Open tasks<ArrowRight className="size-4" /></Link> }] : []),
     ...(m?.readyImports ? [{ key: 'imports', icon: Upload, tone: 'blue' as const, text: `${plural(m.readyImports, 'upload is', 'uploads are')} waiting for approval`, hint: 'Check the rows before they join your prospects', action: 'Review', link: <Link to="/imports" className={go}>Review<ArrowRight className="size-4" /></Link> }] : []),
     ...(m?.pendingReviews ? [{ key: 'reviews', icon: Send, tone: 'blue' as const, text: `${plural(m.pendingReviews, 'campaign is', 'campaigns are')} waiting for approval`, hint: 'Nothing is sent until you approve the messages', action: 'Review', link: <Link to="/campaign-review" className={go}>Review<ArrowRight className="size-4" /></Link> }] : []),
@@ -109,7 +109,7 @@ function HomePage() {
   return (
     <div className="space-y-6">
       <header className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0"><h1 className="text-[1.75rem] font-semibold leading-tight">{greeting()}{first ? `, ${first}` : ''}</h1><p className="mt-1 text-sm text-muted-foreground">{format(new Date(), 'EEEE, d MMM')} · {waiting.length ? `${plural(waiting.length, 'reply needs', 'replies need')} you today` : 'no replies waiting'}</p></div>
+        <div className="min-w-0"><h1 className="text-[1.75rem] font-semibold leading-tight">{greeting()}{first ? `, ${first}` : ''}</h1><p className="mt-1 text-sm text-muted-foreground">{format(new Date(), 'EEEE, d MMM')} · {waiting.length ? `${plural(waiting.length, 'new reply', 'new replies')} to read` : 'no replies waiting'}</p></div>
         <div className="flex items-center gap-2">
           <Select value={String(days)} onValueChange={v => setDays(Number(v))}><SelectTrigger className="h-10 w-36 bg-card" aria-label="Period"><SelectValue /></SelectTrigger><SelectContent>{[7, 30, 90].map(d => <SelectItem key={d} value={String(d)}>{periodLabel(d)}</SelectItem>)}</SelectContent></Select>
           <Button className="h-10" asChild><Link to="/campaigns" search={{ new: true }}><Plus />New campaign</Link></Button>
