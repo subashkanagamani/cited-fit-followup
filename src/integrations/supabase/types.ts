@@ -3546,6 +3546,37 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_settings: {
+        Row: {
+          announcement: string
+          default_plan_key: string
+          default_trial_days: number
+          id: number
+          signups_open: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          announcement?: string
+          default_plan_key?: string
+          default_trial_days?: number
+          id?: number
+          signups_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          announcement?: string
+          default_plan_key?: string
+          default_trial_days?: number
+          id?: number
+          signups_open?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       platform_workspace_notes: {
         Row: {
           author_id: string
@@ -3778,6 +3809,64 @@ export type Database = {
           },
         ]
       }
+      saas_plan_catalog: {
+        Row: {
+          badge: string | null
+          features: string[]
+          is_active: boolean
+          is_public: boolean
+          key: string
+          limits: NonNullable<Json>
+          min_seats: number
+          monthly_minor: number | null
+          name: string
+          per_seat: boolean
+          sort_order: number
+          tagline: string
+          trial_days: number
+          updated_at: string
+          updated_by: string | null
+          yearly_discount_pct: number
+        }
+        ComputedFields: never
+        Insert: {
+          badge?: string | null
+          features?: string[]
+          is_active?: boolean
+          is_public?: boolean
+          key: string
+          limits?: NonNullable<Json>
+          min_seats?: number
+          monthly_minor?: number | null
+          name: string
+          per_seat?: boolean
+          sort_order?: number
+          tagline?: string
+          trial_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          yearly_discount_pct?: number
+        }
+        Update: {
+          badge?: string | null
+          features?: string[]
+          is_active?: boolean
+          is_public?: boolean
+          key?: string
+          limits?: NonNullable<Json>
+          min_seats?: number
+          monthly_minor?: number | null
+          name?: string
+          per_seat?: boolean
+          sort_order?: number
+          tagline?: string
+          trial_days?: number
+          updated_at?: string
+          updated_by?: string | null
+          yearly_discount_pct?: number
+        }
+        Relationships: []
+      }
       saas_subscriptions: {
         Row: {
           billing_interval: string
@@ -3949,6 +4038,7 @@ export type Database = {
       saas_workspaces: {
         Row: {
           access_mode: string
+          admin_note: string | null
           agency_id: string | null
           agency_paused: boolean
           archived_at: string | null
@@ -3956,13 +4046,16 @@ export type Database = {
           company_domain: string | null
           created_at: string
           id: string
+          limit_overrides: NonNullable<Json>
           name: string
           plan_override: string | null
           status: string
+          trial_ends_at: string | null
         }
         ComputedFields: never
         Insert: {
           access_mode?: string
+          admin_note?: string | null
           agency_id?: string | null
           agency_paused?: boolean
           archived_at?: string | null
@@ -3970,12 +4063,15 @@ export type Database = {
           company_domain?: string | null
           created_at?: string
           id?: string
+          limit_overrides?: NonNullable<Json>
           name?: string
           plan_override?: string | null
           status?: string
+          trial_ends_at?: string | null
         }
         Update: {
           access_mode?: string
+          admin_note?: string | null
           agency_id?: string | null
           agency_paused?: boolean
           archived_at?: string | null
@@ -3983,9 +4079,11 @@ export type Database = {
           company_domain?: string | null
           created_at?: string
           id?: string
+          limit_overrides?: NonNullable<Json>
           name?: string
           plan_override?: string | null
           status?: string
+          trial_ends_at?: string | null
         }
         Relationships: [
           {

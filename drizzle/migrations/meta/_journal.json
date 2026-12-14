@@ -64,6 +64,13 @@
       "when": 1796443302024,
       "tag": "0008_persist_whatsapp_outcomes",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797274998661,
+      "tag": "0009_editable_plan_catalog",
+      "breakpoints": true
     }
   ]
 }
