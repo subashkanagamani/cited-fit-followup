@@ -17,7 +17,8 @@ import { pageHead } from '@/lib/page-head';
 const TABS = ['overview', 'campaigns', 'activity', 'experiments', 'custom'] as const;
 const RANGES = ['7', '30', '90', 'all'] as const;
 export const Route = createFileRoute('/_authenticated/reports')({
-  validateSearch: z.object({ tab: z.enum(TABS).optional(), range: z.enum(RANGES).optional(), template: z.string().max(40).optional() }),
+  // Addresses turn "90" into a number when read back, and old or hand-edited links can carry anything: read loosely, never crash.
+  validateSearch: z.object({ tab: z.enum(TABS).optional().catch(undefined), range: z.preprocess(v => (typeof v === 'number' ? String(v) : v), z.enum(RANGES)).optional().catch(undefined), template: z.string().max(40).optional().catch(undefined) }),
   head: () => pageHead('Reports', 'Outreach results over time and by campaign.'),
   component: ReportsPage,
 });

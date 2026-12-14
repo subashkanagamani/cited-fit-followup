@@ -147,7 +147,7 @@ function build(key: TemplateKey, b: Board, p: People, periodDays: number | null)
       const rows = (Object.keys(cur) as (keyof typeof cur)[]).map(k => { const d = cur[k] - prev[k]; return { metric: label[k], current: cur[k], previous: prev[k], change: prev[k] ? `${d >= 0 ? '+' : ''}${Math.round((100 * d) / prev[k])}%` : d ? `+${d}` : '0' }; });
       return { kpis: [
         { label: 'Contacted this week', value: String(cur.contacted), note: `${prev.contacted} the week before` },
-        { label: 'Acceptance this week', value: pct(cur.accepted, cur.invites), note: `${cur.accepted} of ${cur.invites} requests` },
+        { label: 'Accepted this week', value: String(cur.accepted), note: `${prev.accepted} the week before · ${cur.invites} requests sent` },
         { label: 'Replies this week', value: String(cur.replied), note: `${prev.replied} the week before` },
         { label: 'Meetings this week', value: String(cur.meetings), note: `${prev.meetings} the week before` },
       ], sections: [{ title: 'Last 7 days against the 7 days before', columns: [{ key: 'metric', label: 'Metric' }, { key: 'current', label: 'Last 7 days', num: true }, { key: 'previous', label: 'Previous 7 days', num: true }, { key: 'change', label: 'Change', num: true }], rows }] };
