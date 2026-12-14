@@ -15,7 +15,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, detectMailProvider, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
 import { MailboxSetup, mailboxSetupOptions } from '@/components/crm/MailboxSetup';
 import { EmailSenderDomain } from "@/components/crm/EmailSenderDomain";
-import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { sendingOf } from "@/lib/sequence-extras";
 
@@ -39,6 +38,7 @@ type Mb = Awaited<ReturnType<typeof listMailboxes>>[number];
 
 function EmailAccounts() {
   const { tab } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const qc = useQueryClient();
   const start = useServerFn(connectMailboxStart);
   const remove = useServerFn(disconnectMailbox);
@@ -101,8 +101,8 @@ function EmailAccounts() {
   };
 
   const tabs = <nav className="page-tabs" aria-label="Email sending">
-    <Link to="/email-accounts" search={{}} aria-current={tab !== "domains" ? "page" : undefined}>Mailboxes · sequences</Link>
-    <Link to="/email-accounts" search={{ tab: "domains" }} aria-current={tab === "domains" ? "page" : undefined}>Domains & senders · newsletters</Link>
+    <button type="button" aria-pressed={tab !== "domains"} onClick={() => void navigate({ search: {} })}>Mailboxes · sequences</button>
+    <button type="button" aria-pressed={tab === "domains"} onClick={() => void navigate({ search: { tab: "domains" } })}>Domains & senders · newsletters</button>
   </nav>;
   if (tab === "domains") return (
     <div className="space-y-6">
