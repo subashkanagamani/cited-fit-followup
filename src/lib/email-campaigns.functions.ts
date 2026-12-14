@@ -105,8 +105,10 @@ export const sendEmailTest = createServerFn({ method: "POST" })
 
     const p = await import("./providers.server");
     const integ = await p.loadIntegration("resend", camp.workspace_id);
-    if (!integ?.config["from_email"]) throw new Error("Verify your sender domain and choose a From email first.");
-    if (integ.config["mode"] === "managed" && integ.config["status"] !== "verified") throw new Error("Your sender domain isn't verified yet.");
+    const { chooseSender } = await import("./sender-choice");
+    const chosen = chooseSender(integ?.config, ((camp as { design?: unknown }).design as { settings?: Record<string, string> } | null)?.settings?.["from_email"]);
+    if (!integ || !chosen) throw new Error("Add a verified sending domain and a sender first (Settings → Channels → Email → Domains & senders).");
+    if (!chosen.verified) throw new Error(`The domain of ${chosen.email} isn't verified yet.`);
     const key = integ.secret["api_key"] || process.env["RESEND_API_KEY"];
     if (!key) throw new Error("Email sending isn't enabled on this platform yet.");
 
@@ -119,8 +121,8 @@ export const sendEmailTest = createServerFn({ method: "POST" })
     const isHtml = /^\s*<(!doctype|html)/i.test(camp.body);
     const safe = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, escHtml(v)]));
     const html = (isHtml ? fill(camp.body, safe) : escHtml(fill(camp.body, fields)).replace(/\n/g, "<br>")).replace(/\{\{\s*unsubscribe_url\s*\}\}/g, "#");
-    const fromName = String(camp.from_name || integ.config["from_name"] || "").replace(/[<>"]/g, "");
-    const from = fromName ? `${fromName} <${integ.config["from_email"]}>` : integ.config["from_email"]!;
+    const fromName = String(camp.from_name || chosen.name || "").replace(/[<>"]/g, "");
+    const from = fromName ? `${fromName} <${chosen.email}>` : chosen.email;
 
     const { reserveCost } = await import("./cost-controls.server");
     const sent: string[] = [];

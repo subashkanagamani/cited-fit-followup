@@ -25,7 +25,7 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 function PreviewTest() {
   const { campaignId } = Route.useParams();
   const { data: camp, isLoading } = useEmailCampaign(campaignId);
-  const sender = useSender();
+  const sender = useSender(camp?.design?.settings?.["from_email"]);
   const sendTest = useServerFn(sendEmailTest);
   const [device, setDevice] = useState<"desktop" | "mobile">("mobile");
   const { data: team = [] } = useQuery({ queryKey: ["test-recipients"], queryFn: () => listTestRecipients() });

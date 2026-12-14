@@ -14,6 +14,8 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, detectMailProvider, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
 import { MailboxSetup, mailboxSetupOptions } from '@/components/crm/MailboxSetup';
+import { EmailSenderDomain } from "@/components/crm/EmailSenderDomain";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { sendingOf } from "@/lib/sequence-extras";
 
@@ -21,6 +23,7 @@ const mailboxOptions = queryOptions({queryKey:['mailboxes'],queryFn:()=>listMail
 
 export const Route = createFileRoute("/_authenticated/email-accounts")({
   head: () => ({ meta: [{ title: "Email accounts — RevoLogic" }, { name: "description", content: "Connect Gmail, Outlook or any IMAP/SMTP mailbox to send sales sequences from your own inbox." }, { property: "og:title", content: "Email accounts — RevoLogic" }, { property: "og:description", content: "Connect your own mailboxes for 1:1 sales sequences." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  validateSearch: (s: Record<string, unknown>): { tab?: "domains" } => (s["tab"] === "domains" ? { tab: "domains" } : {}),
   component: EmailAccounts,
   loader:({context})=>Promise.all([context.queryClient.ensureQueryData(mailboxOptions),context.queryClient.ensureQueryData(mailboxSetupOptions)]),
 });
@@ -35,6 +38,7 @@ const LABEL: Record<string, string> = { GOOGLE: "Google", OUTLOOK: "Microsoft", 
 type Mb = Awaited<ReturnType<typeof listMailboxes>>[number];
 
 function EmailAccounts() {
+  const { tab } = Route.useSearch();
   const qc = useQueryClient();
   const start = useServerFn(connectMailboxStart);
   const remove = useServerFn(disconnectMailbox);
@@ -96,9 +100,20 @@ function EmailAccounts() {
     finally { setBusy(null); }
   };
 
+  const tabs = <nav className="page-tabs" aria-label="Email sending">
+    <Link to="/email-accounts" search={{}} aria-current={tab !== "domains" ? "page" : undefined}>Mailboxes · sequences</Link>
+    <Link to="/email-accounts" search={{ tab: "domains" }} aria-current={tab === "domains" ? "page" : undefined}>Domains & senders · newsletters</Link>
+  </nav>;
+  if (tab === "domains") return (
+    <div className="space-y-6">
+      <PageHeader title="Email sending" subtitle="Sequences send 1:1 from your connected mailboxes. Newsletters and bulk emails send from a verified domain, like Brevo or Mailchimp." tabs={tabs} />
+      <EmailSenderDomain />
+    </div>
+  );
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Mailboxes" subtitle="Inboxes your outreach sequences send 1:1 emails from. Campaigns spread emails across the mailboxes you pick in their Sending step."><Button onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button></PageHeader>
+      <PageHeader title="Email sending" subtitle="Inboxes your outreach sequences send 1:1 emails from. Campaigns spread emails across the mailboxes you pick in their Sending step." tabs={tabs}><Button onClick={() => setAdding(true)}><Plus className="size-4" />Connect mailbox</Button></PageHeader>
       {!!data.length && <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{stats.map(([label, value]) => <div key={label} className="rounded-xl border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-1 text-2xl font-semibold tabular-nums ${label === "Need attention" && value ? "text-destructive" : ""}`}>{value.toLocaleString("en-IN")}</p></div>)}</div>}
       {data.length > 3 && <Input className="max-w-sm" placeholder="Search mailboxes" aria-label="Search mailboxes" value={q} onChange={e => setQ(e.target.value)} />}
       {!!data.length && <MailboxSetup accounts={data} />}

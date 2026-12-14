@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { chooseSender, sendersOf } from "@/lib/sender-choice";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check } from "lucide-react";
@@ -65,9 +66,11 @@ export function useIntegrations() {
   return useQuery({ queryKey: ["integrations"], queryFn: () => getIntegrationStatus(), staleTime: 60_000 });
 }
 
-export function useSender() {
+/** The newsletter sender: the campaign's chosen one when given and still valid, otherwise the workspace default. */
+export function useSender(wanted?: string) {
   const { data, isLoading } = useIntegrations();
-  const cfg = data?.resend?.config ?? {};
-  const email = cfg["from_email"];
-  return { isLoading, email, name: cfg["from_name"] ?? "", verified: !!email && (cfg["mode"] !== "managed" || cfg["status"] === "verified") };
+  const cfg = (data?.resend?.config ?? null) as Record<string, unknown> | null;
+  const all = sendersOf(cfg);
+  const pick = chooseSender(cfg, wanted);
+  return { isLoading, email: pick?.email, name: pick?.name ?? "", verified: !!pick?.verified, all };
 }

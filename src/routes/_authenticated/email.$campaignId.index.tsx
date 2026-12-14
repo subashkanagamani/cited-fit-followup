@@ -33,7 +33,7 @@ function EmailSetup() {
   const { campaignId } = Route.useParams();
   const isNew = campaignId === "new";
   const { data: camp, isLoading } = useEmailCampaign(campaignId);
-  const sender = useSender();
+  const sender = useSender(camp ? settingOf(camp, "from_email") : undefined);
   const [edit, setEdit] = useState<Edit>(null);
   const { steps, done, ready } = setupSteps(camp ?? null, sender);
   const { data: audience } = useAudienceCount(camp);
@@ -61,7 +61,7 @@ function EmailSetup() {
       </div>
 
       <StepRow done={steps.sender} title="Sender" line={sender.email ? `${camp?.from_name || sender.name || "Your company"} · ${sender.email}${sender.verified ? "" : " · domain not verified yet"}` : "Choose the address this email comes from"}
-        action={<Button variant="outline" asChild><Link to="/email/templates" search={{ tab: "sender" }}>Manage sender</Link></Button>} />
+        action={<div className="flex flex-wrap justify-end gap-2">{camp && !locked && sender.all.filter(x => x.verified).length > 1 && <SenderPicker campaign={camp} current={sender.email ?? ""} options={sender.all.filter(x => x.verified)} />}<Button variant="outline" asChild><Link to="/email-accounts" search={{ tab: "domains" }}>{sender.all.length ? "Manage senders" : "Add a sender"}</Link></Button></div>} />
       <StepRow done={steps.recipients} title="Recipients" line={camp ? audienceLine : "Who should get this email"}
         action={<Button variant="outline" disabled={!camp || locked} onClick={() => setEdit("recipients")}>Edit recipients</Button>} />
       <StepRow done={steps.subject} title="Subject" line={camp?.subject ? `${camp.subject}${preheaderOf(camp) ? ` · Preview text: ${preheaderOf(camp)}` : ""}` : "What's the subject of this email?"}
@@ -189,6 +189,21 @@ function SubjectDialog({ campaign, onClose }: { campaign: EmailCampaign; onClose
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!subject.trim()} onClick={save}>Save</Button></DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SenderPicker({ campaign, current, options }: { campaign: EmailCampaign; current: string; options: { email: string; name: string }[] }) {
+  const qc = useQueryClient();
+  const choose = async (email: string) => {
+    const design: Design = { version: 1, blocks: [], ...(campaign.design ?? {}), settings: { ...(campaign.design?.settings ?? {}), from_email: email } };
+    const { error } = await supabase.from("email_campaigns").update({ design } as never).eq("id", campaign.id);
+    if (error) { toast.error(error.message); return; }
+    refresh(qc, campaign.id); toast.success(`Sends from ${email}`);
+  };
+  return (
+    <select aria-label="Sender" value={current} onChange={e => void choose(e.target.value)} className="h-9 max-w-[16rem] rounded-md border border-input bg-background px-2 text-sm">
+      {options.map(o => <option key={o.email} value={o.email}>{o.name ? `${o.name} · ${o.email}` : o.email}</option>)}
+    </select>
   );
 }
 

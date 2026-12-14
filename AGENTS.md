@@ -50,3 +50,4 @@
 - Enrollment `outcome` starts as `unqualified` (no outcome yet); only `lost` or a not-interested conversation is a lost prospect.
 - `src/lib/sending-limits.ts` mirrors the database limiter (UTC day, weekend/warm-up cuts) and `src/lib/task-due.ts` the Tasks rule; screens use them so counts match what is enforced.
 - Browser reads that can pass 1,000 rows page through `all()` in `src/lib/outreach-board.ts`; dispatch markers and error-free pauses raise no notification.
+- Newsletters send through the platform email service from workspace-verified domains; several domains and senders live in the resend integration config, whose top-level from_* fields mirror the default sender, and `src/lib/sender-choice.ts` picks a campaign's sender (design.settings.from_email) only when its domain is verified. Sequences keep sending 1:1 from connected mailboxes.

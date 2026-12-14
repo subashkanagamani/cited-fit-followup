@@ -53,8 +53,10 @@ export async function runCampaignBatch({ reader, channel, campaignId, userId }: 
     const db = await admin();
     const integ = await p.loadIntegration(channel === "email" ? "resend" : "whatsapp", camp.workspace_id);
     if (!integ) throw new Error(channel === "email" ? "Set up Email in Settings → Connections first." : "Connect WhatsApp Business in Settings → Connections first.");
-    if (channel === "email" && !integ.config["from_email"]) throw new Error("Verify your sender domain and choose a From email on the Email → Sender domain tab first.");
-    if (channel === "email" && integ.config["mode"] === "managed" && integ.config["status"] !== "verified") throw new Error("Your sender domain isn't verified yet.");
+    const { chooseSender } = await import("./sender-choice");
+    const chosen = channel === "email" ? chooseSender(integ.config, ((camp as { design?: unknown }).design as { settings?: Record<string, string> } | null)?.settings?.["from_email"]) : null;
+    if (channel === "email" && !chosen) throw new Error("Add a verified sending domain and a sender first (Settings → Channels → Email → Domains & senders).");
+    if (channel === "email" && chosen && !chosen.verified) throw new Error(`The domain of ${chosen.email} isn't verified yet.`);
     if (channel === "email" && !integ.secret["api_key"]) { const k = process.env["RESEND_API_KEY"]; if (!k) throw new Error("Email sending isn't enabled on this platform yet."); integ.secret["api_key"] = k; }
     if (channel === "whatsapp" && !(camp as { template_name: string }).template_name) throw new Error("Choose an approved WhatsApp template for this campaign first.");
 
@@ -89,11 +91,11 @@ export async function runCampaignBatch({ reader, channel, campaignId, userId }: 
     const wa = channel === "whatsapp" ? whatsappPlan(camp.message) : null;
 
     const from = channel === "email"
-      ? (camp.from_name || integ.config["from_name"] ? `${String(camp.from_name || integ.config["from_name"]).replace(/[<>"]/g, "")} <${integ.config["from_email"]}>` : integ.config["from_email"]!)
+      ? (camp.from_name || chosen!.name ? `${String(camp.from_name || chosen!.name).replace(/[<>"]/g, "")} <${chosen!.email}>` : chosen!.email)
       : "";
 
     const settings = (camp.design as { settings?: Record<string, string> } | null)?.settings ?? {};
-    const replyTo = channel === "email" && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(settings["reply_to"] ?? "") ? settings["reply_to"] : "";
+    const replyTo = channel === "email" ? (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(settings["reply_to"] ?? "") ? settings["reply_to"] : chosen?.replyTo ?? "") : "";
 
     for (const r of batch ?? []) {
       const contact=r.contact_id?byId.get(r.contact_id):null;const {data:allowed,error:allowError}=await db.rpc("outreach_contact_allowed",{_contact:r.contact_id??"00000000-0000-0000-0000-000000000000"});if(allowError)throw allowError;

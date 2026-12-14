@@ -14,7 +14,6 @@ import { WorkspaceForm } from '@/components/crm/WorkspaceForm';
 import { PageHeader } from '@/components/crm/PageHeader';
 import { EntityPage } from '@/components/crm/EntityPage';
 import { OutreachSettings } from '@/components/crm/OutreachOperations';
-import { EmailSenderDomain } from '@/components/crm/EmailSenderDomain';
 import { getIntegrationStatus, listUnipileAccounts, unipileConnectStart } from '@/lib/integrations.functions';
 import { listMailboxes } from '@/lib/mailboxes.functions';
 import { useMyRole, useSession } from '@/hooks/useAuth';
@@ -54,7 +53,6 @@ function Channels() {
   const { data: mailboxes = [] } = useQuery({ queryKey: ['mailboxes'], queryFn: () => mailboxesFn() });
   const { data: board } = useOutreachBoard();
   const [busy, setBusy] = useState(false);
-  const [domainOpen, setDomainOpen] = useState(false);
   const whatsappOk = !!data?.whatsapp;
   const now = new Date().toISOString();
   const pill = (ok: boolean, okText: string, badText: string) => ok ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[13px] font-semibold text-success"><span className="size-1.5 rounded-full bg-success" />{okText}</span> : <span className="inline-flex shrink-0 rounded-full bg-muted px-2.5 py-1 text-[13px] font-semibold">{badText}</span>;
@@ -82,11 +80,10 @@ function Channels() {
         {head(Mail, 'bg-coral-soft text-destructive', 'Email', 'Send email steps and newsletters from your own mailbox and domain', pill(mailboxes.length > 0, `${mailboxes.length} connected`, 'Not connected'))}
         {mailboxes.map(m => <div key={m.id} className="flex items-center justify-between gap-3 border-t px-6 py-3 text-sm"><span className="truncate font-medium">{m.email}</span><span className="shrink-0 text-muted-foreground">{m.paused ? 'Paused' : m.status === 'ok' ? 'Active' : 'Needs reconnecting'}</span></div>)}
         <div className="grid items-center gap-4 border-t p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <Link to="/email-accounts" className="flex items-center gap-3 rounded-xl border border-primary/30 bg-accent/50 p-4 transition-colors hover:border-primary"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span><span className="min-w-0"><span className="block font-semibold">Connect a mailbox</span><span className="block truncate text-sm text-muted-foreground">Gmail, Outlook or any SMTP mailbox</span></span></Link>
-          <button type="button" onClick={() => setDomainOpen(o => !o)} aria-expanded={domainOpen} className="flex items-center gap-3 rounded-xl border bg-muted/40 p-4 text-left transition-colors hover:border-primary/40"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold">2</span><span className="min-w-0"><span className="block font-semibold">Verify your sending domain</span><span className="block truncate text-sm text-muted-foreground">Add DNS records so emails stay out of spam</span></span></button>
+          <Link to="/email-accounts" className="flex items-center gap-3 rounded-xl border border-primary/30 bg-accent/50 p-4 transition-colors hover:border-primary"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">1</span><span className="min-w-0"><span className="block font-semibold">Mailboxes for sequences</span><span className="block truncate text-sm text-muted-foreground">Gmail, Outlook or any SMTP mailbox</span></span></Link>
+          <Link to="/email-accounts" search={{ tab: 'domains' }} className="flex items-center gap-3 rounded-xl border bg-muted/40 p-4 text-left transition-colors hover:border-primary/40"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-xs font-bold">2</span><span className="min-w-0"><span className="block font-semibold">Domains & senders for newsletters</span><span className="block truncate text-sm text-muted-foreground">Verify a domain and add From addresses</span></span></Link>
           <Button className="h-10" asChild><Link to="/email-accounts">{mailboxes.length ? 'Manage mailboxes' : 'Connect mailbox'}</Link></Button>
         </div>
-        {domainOpen && <div className="border-t p-6"><EmailSenderDomain /></div>}
       </article>
 
       <article className="surface">
