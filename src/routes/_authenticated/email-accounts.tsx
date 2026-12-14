@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
+import { completeMailboxConnect, connectMailboxStart, connectSmtpMailbox, detectMailProvider, disconnectMailbox, listMailboxes, mailProvidersAvailable, sendTestFromMailbox, updateMailbox } from "@/lib/mailboxes.functions";
 import { MailboxSetup, mailboxSetupOptions } from '@/components/crm/MailboxSetup';
 import { supabase } from "@/integrations/supabase/client";
 import { sendingOf } from "@/lib/sequence-extras";
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/_authenticated/email-accounts")({
 const PROVIDERS = [
   { id: "GOOGLE" as const, title: "Google", sub: "Gmail / Google Workspace", icon: Mail },
   { id: "OUTLOOK" as const, title: "Microsoft", sub: "Office 365 / Outlook", icon: Mail },
-  { id: "MAIL" as const, title: "Any provider", sub: "IMAP / SMTP", icon: Server },
+  { id: "MAIL" as const, title: "Other provider", sub: "GoDaddy, Zoho, Titan, Hostinger, any IMAP/SMTP", icon: Server },
 ];
 const LABEL: Record<string, string> = { GOOGLE: "Google", OUTLOOK: "Microsoft", MAIL: "IMAP/SMTP" };
 
@@ -63,7 +63,7 @@ function EmailAccounts() {
   const complete = useServerFn(completeMailboxConnect);
   const { data: available } = useQuery({ queryKey: ["mail-providers"], queryFn: () => avail() });
   const [smtpOpen, setSmtpOpen] = useState(false);
-  const [smtpPreset, setSmtpPreset] = useState("gmail");
+  const [smtpPreset, setSmtpPreset] = useState("custom");
 
   const connect = async (provider: "GOOGLE" | "OUTLOOK" | "MAIL") => {
     if (provider === "MAIL") { setAdding(false); setSmtpOpen(true); return; }
@@ -138,14 +138,14 @@ function EmailAccounts() {
 
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader><DialogTitle>Connect a mailbox</DialogTitle><DialogDescription>Pick your email provider. Google and Microsoft connect with an app password; we check sending and replies before saving.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Connect a mailbox</DialogTitle><DialogDescription>Pick where your email is hosted. Custom-domain email (GoDaddy, Zoho, Titan, Hostinger and others) connects with your normal mailbox password under Other provider.</DialogDescription></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-3">
             {PROVIDERS.map((p) => (
               <Button variant="outline" key={p.id} disabled={!!busy} onClick={() => { if (p.id !== "MAIL" && available && !available[p.id]) { setAdding(false); setSmtpPreset(p.id === "GOOGLE" ? "gmail" : "outlook"); setSmtpOpen(true); return; } if (p.id === "MAIL") setSmtpPreset("custom"); void connect(p.id); }} className="h-auto whitespace-normal flex-col gap-2 rounded-lg p-6 text-center">
                 <span className="grid size-12 place-items-center rounded-full bg-accent text-primary"><p.icon className="size-6" /></span>
                 <span className="font-semibold">{p.title}</span>
                 <span className="text-xs text-muted-foreground">{busy === p.id ? "Waiting for sign-in…" : p.sub}</span>
-                {available && !available[p.id] && p.id !== "MAIL" && <Badge variant="secondary" className="text-[10px]">With app password</Badge>}
+                {available && !available[p.id] && p.id !== "MAIL" && <Badge variant="secondary" className="text-[10px]">{p.id === "GOOGLE" ? "With app password" : "With password"}</Badge>}
               </Button>
             ))}
           </div>
@@ -190,43 +190,76 @@ function MailboxSettings({ mb, onClose }: { mb: Mb | null; onClose: () => void }
 }
 
 // IMAP lets RevoLogic see replies so sequences stop for anyone who answers (like Instantly's app-password connect).
-const PRESETS = [
-  { id: "gmail", label: "Gmail / Google Workspace", host: "smtp.gmail.com", port: 465, imap: "imap.gmail.com", help: "1. Turn on 2-Step Verification in your Google account. 2. Create an app password at myaccount.google.com/apppasswords (name it RevoLogic). 3. Paste the 16-letter password below. Workspace admins: allow IMAP in Admin console → Gmail → End user access." },
-  { id: "outlook", label: "Outlook / Microsoft 365", host: "smtp.office365.com", port: 587, imap: "outlook.office365.com", help: "1. Turn on two-step verification in your Microsoft account. 2. Create an app password (Security → Advanced security options → App passwords). 3. Paste it below. Microsoft 365 admins must turn on 'Authenticated SMTP' and IMAP for this mailbox." },
-  { id: "zoho", label: "Zoho Mail", host: "smtp.zoho.com", port: 465, imap: "imap.zoho.com", help: "Create an app-specific password in Zoho Accounts → Security, and enable IMAP in Zoho Mail settings." },
-  { id: "custom", label: "Other provider", host: "", port: 465, imap: "", help: "Find the SMTP and IMAP servers in your email provider's help pages (SMTP is usually port 465 or 587, IMAP port 993)." },
+// Hosts per provider, like Instantly's "most popular IMAP and SMTP hostnames". `pw` says which password the provider accepts:
+// "normal" = the usual mailbox password, "app" = only an app password works, "either" = normal unless 2-step verification is on.
+type Preset = { id: string; label: string; host: string; port: number; imap: string; pw: "normal" | "app" | "either"; help: string };
+const PRESETS: Preset[] = [
+  { id: "godaddy", label: "GoDaddy email", host: "smtpout.secureserver.net", port: 465, imap: "imap.secureserver.net", pw: "normal", help: "Use the same email and password you sign in to GoDaddy webmail with. No app password is needed." },
+  { id: "outlook", label: "Microsoft 365 / Outlook", host: "smtp.office365.com", port: 587, imap: "outlook.office365.com", pw: "either", help: "Use your Microsoft password. If two-step verification is on, create an app password instead. Your admin must allow Authenticated SMTP for this mailbox (Microsoft 365 admin center → Users → Mail → Manage email apps). Microsoft 365 bought from GoDaddy: Email & Office Dashboard → Manage → Advanced settings → turn on SMTP Authentication." },
+  { id: "gmail", label: "Gmail / Google Workspace", host: "smtp.gmail.com", port: 465, imap: "imap.gmail.com", pw: "app", help: "Google doesn't accept your normal password from other apps. Turn on 2-Step Verification, then create an app password at myaccount.google.com/apppasswords and paste the 16 letters here." },
+  { id: "zoho", label: "Zoho Mail", host: "smtp.zoho.com", port: 465, imap: "imap.zoho.com", pw: "either", help: "Use your Zoho password. If two-factor sign-in is on, create an app-specific password in Zoho Accounts → Security. Make sure IMAP access is on in Zoho Mail settings." },
+  { id: "zoho_in", label: "Zoho Mail (India)", host: "smtp.zoho.in", port: 465, imap: "imap.zoho.in", pw: "either", help: "For accounts on zoho.in. Use your Zoho password, or an app-specific password if two-factor sign-in is on. Make sure IMAP access is on in Zoho Mail settings." },
+  { id: "titan", label: "Titan", host: "smtp.titan.email", port: 465, imap: "imap.titan.email", pw: "normal", help: "Use your Titan mailbox password (the one you use for Titan webmail)." },
+  { id: "hostinger", label: "Hostinger", host: "smtp.hostinger.com", port: 465, imap: "imap.hostinger.com", pw: "normal", help: "Use your Hostinger mailbox password (the one you use for Hostinger webmail)." },
+  { id: "yahoo", label: "Yahoo Mail", host: "smtp.mail.yahoo.com", port: 465, imap: "imap.mail.yahoo.com", pw: "app", help: "Yahoo needs an app password: Account info → Account security → Generate app password." },
+  { id: "custom", label: "Other provider", host: "", port: 465, imap: "", pw: "either", help: "Use your normal mailbox password. Find the SMTP and IMAP servers in your provider's help pages or your webmail settings (SMTP is usually port 465 or 587, IMAP port 993)." },
 ];
+const PW_LABEL = { normal: "Password", app: "App password", either: "Password" } as const;
 
-function SmtpDialog({ open, onClose, initial = "gmail" }: { open: boolean; onClose: () => void; initial?: string }) {
+function SmtpDialog({ open, onClose, initial = "custom" }: { open: boolean; onClose: () => void; initial?: string }) {
   const qc = useQueryClient();
   const save = useServerFn(connectSmtpMailbox);
-  const first = PRESETS.find(p => p.id === initial) ?? PRESETS[0]!;
-  const [preset, setPreset] = useState(first);
-  const [f, setF] = useState({ email: "", name: "", host: first.host, port: first.port, imapHost: first.imap, username: "", password: "" });
-  useEffect(() => { if (open) { const p = PRESETS.find(x => x.id === initial) ?? PRESETS[0]!; setPreset(p); setF(v => ({ ...v, host: p.host, port: p.port, imapHost: p.imap })); } }, [open, initial]);
+  const detect = useServerFn(detectMailProvider);
+  const presetOf = (id: string) => PRESETS.find(p => p.id === id) ?? PRESETS[PRESETS.length - 1]!;
+  const [preset, setPreset] = useState<Preset>(presetOf(initial));
+  const [f, setF] = useState({ email: "", name: "", host: preset.host, port: preset.port, imapHost: preset.imap, username: "", password: "" });
+  const [detected, setDetected] = useState<string | null>(null);
+  const [showServers, setShowServers] = useState(false);
+  const [chosen, setChosen] = useState(false);
+  useEffect(() => { if (open) { const p = presetOf(initial); setPreset(p); setDetected(null); setChosen(initial !== "custom"); setShowServers(false); setF(v => ({ ...v, host: p.host, port: p.port, imapHost: p.imap })); } }, [open, initial]);
   const [busy, setBusy] = useState(false);
-  const pick = (id: string) => { const p = PRESETS.find((x) => x.id === id); if(!p)return; setPreset(p); setF({ ...f, host: p.host, port: p.port, imapHost: p.imap }); };
+  const pick = (id: string, fromDetect = false) => { const p = presetOf(id); setPreset(p); if (!fromDetect) { setChosen(true); setDetected(null); } setF(v => ({ ...v, host: p.host, port: p.port, imapHost: p.imap })); if (p.id === "custom") setShowServers(true); };
+  const autoDetect = async () => {
+    if (chosen || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email)) return;
+    try { const r = await detect({ data: { email: f.email } }); if (r.provider !== "custom") { pick(r.provider, true); setDetected(presetOf(r.provider).label); } else { setDetected(null); setShowServers(true); } } catch { /* keep manual entry */ }
+  };
   const submit = async () => {
     setBusy(true);
-    try { const { imapHost, ...rest } = f; const r = await save({ data: { ...rest, username: f.username || f.email, password: f.password.replace(/\s+/g, preset.id === "gmail" ? "" : " ").trim(), ...(imapHost ? { imapHost, imapPort: 993 } : {}) } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); setF({ ...f, password: "" }); }
-    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    try { const { imapHost, ...rest } = f; const r = await save({ data: { ...rest, username: f.username || f.email, password: f.password.replace(/\s+/g, preset.pw === "app" ? "" : " ").trim(), ...(imapHost ? { imapHost } : {}) } }); toast.success(`Connected ${r.email}`); qc.invalidateQueries({ queryKey: ["mailboxes"] }); onClose(); }
+    catch (e) { toast.error((e as Error).message, { duration: 15000 }); } finally { setBusy(false); }
   };
+  const servers = showServers || !f.host;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
-        <DialogHeader><DialogTitle>Connect {preset.id === "custom" ? "a mailbox" : preset.label}</DialogTitle><DialogDescription>We sign in to check sending and reply reading, then store the password encrypted. It only works with an app password, never your normal one.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Connect {preset.id === "custom" ? "a mailbox" : preset.label}</DialogTitle><DialogDescription>We sign in once to check sending and reply reading, then store the password encrypted. Most providers take your normal mailbox password; we tell you when an app password is needed.</DialogDescription></DialogHeader>
         <div className="space-y-4">
-          <div className="flex flex-wrap gap-2">{PRESETS.map((p) => <Button key={p.id} size="sm" variant={preset.id === p.id ? "default" : "outline"} onClick={() => pick(p.id)}>{p.label}</Button>)}</div>
-          <p className="rounded-lg bg-accent p-3 text-xs leading-relaxed">{preset.help}</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><Label>Email address</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@company.com" /></div>
-            <div><Label>Sender name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" /></div>
-            <div><Label>SMTP server</Label><Input value={f.host} onChange={(e) => setF({ ...f, host: e.target.value.trim() })} placeholder="smtp.example.com" /></div>
-            <div><Label>Port</Label><Input type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></div>
-            <div className="sm:col-span-2"><Label>IMAP server (to see replies)</Label><Input value={f.imapHost} onChange={(e) => setF({ ...f, imapHost: e.target.value.trim() })} placeholder="imap.example.com" /></div>
-            <div><Label>Username</Label><Input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder="Usually your email" /></div>
-            <div><Label>App password</Label><Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+            <div><Label htmlFor="mb-email">Email address</Label><Input id="mb-email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value.trim() })} onBlur={() => void autoDetect()} placeholder="you@company.com" /></div>
+            <div><Label htmlFor="mb-name">Sender name</Label><Input id="mb-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" /></div>
           </div>
+          <div>
+            <Label htmlFor="mb-provider">Email provider</Label>
+            <select id="mb-provider" value={preset.id} onChange={(e) => pick(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
+              {PRESETS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+            </select>
+            {detected && <p className="mt-1 text-xs text-muted-foreground">Detected from your domain: {detected}. Change it if that's wrong.</p>}
+          </div>
+          <div className="rounded-lg bg-accent p-3 text-xs leading-relaxed">
+            <p className="font-medium">{preset.pw === "app" ? "This provider needs an app password" : preset.pw === "normal" ? "Use your normal mailbox password" : "Use your normal mailbox password"}</p>
+            <p className="mt-1">{preset.help}</p>
+          </div>
+          <div><Label htmlFor="mb-pass">{PW_LABEL[preset.pw]}</Label><Input id="mb-pass" type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} placeholder={preset.pw === "app" ? "16-letter app password" : "Your mailbox password"} /></div>
+          {servers ? (
+            <div className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+              <div><Label htmlFor="mb-smtp">SMTP server</Label><Input id="mb-smtp" value={f.host} onChange={(e) => setF({ ...f, host: e.target.value.trim() })} placeholder="smtp.example.com" /></div>
+              <div><Label htmlFor="mb-port">Port</Label><Input id="mb-port" type="number" value={f.port} onChange={(e) => setF({ ...f, port: Number(e.target.value) })} /></div>
+              <div className="sm:col-span-2"><Label htmlFor="mb-imap">IMAP server (to see replies)</Label><Input id="mb-imap" value={f.imapHost} onChange={(e) => setF({ ...f, imapHost: e.target.value.trim() })} placeholder="imap.example.com" /></div>
+              <div className="sm:col-span-2"><Label htmlFor="mb-user">Username</Label><Input id="mb-user" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} placeholder="Usually your email address" /></div>
+            </div>
+          ) : (
+            <button type="button" className="text-xs text-primary underline-offset-2 hover:underline" onClick={() => setShowServers(true)}>Server settings: {f.host}:{f.port}{f.imapHost ? ` · ${f.imapHost}` : ""} (edit)</button>
+          )}
           <p className="text-xs text-muted-foreground">{f.imapHost ? "Replies are checked over IMAP, so a lead's sequence stops as soon as they answer." : "Without an IMAP server, replies can't be detected and follow-ups pause for review."}</p>
         </div>
         <DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={busy || !f.email || !f.host || !f.password} onClick={submit}>{busy ? "Checking…" : "Connect"}</Button></DialogFooter>

@@ -117,11 +117,11 @@ async function smtpSession(cfg: SmtpConfig, body: (c: Conn) => Promise<void>) {
       ehlo = await cmd(c, "EHLO revologic.app", [250]);
     }
     if (/AUTH[^\r\n]*PLAIN/i.test(ehlo.text)) {
-      await cmd(c, `AUTH PLAIN ${b64(`\0${cfg.username}\0${cfg.password}`)}`, [235]).catch((e) => { throw new Error(`Login failed — check the email and app password. ${(e as Error).message}`); });
+      await cmd(c, `AUTH PLAIN ${b64(`\0${cfg.username}\0${cfg.password}`)}`, [235]).catch((e) => { throw new Error(`Login failed. ${(e as Error).message}`); });
     } else {
       await cmd(c, "AUTH LOGIN", [334]);
       await cmd(c, b64(cfg.username), [334]);
-      await cmd(c, b64(cfg.password), [235]).catch((e) => { throw new Error(`Login failed — check the email and app password. ${(e as Error).message}`); });
+      await cmd(c, b64(cfg.password), [235]).catch((e) => { throw new Error(`Login failed. ${(e as Error).message}`); });
     }
     await body(c);
     await c.write("QUIT\r\n").catch(() => {});

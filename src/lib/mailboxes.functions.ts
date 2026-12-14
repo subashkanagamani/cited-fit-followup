@@ -18,6 +18,36 @@ async function isMgr(ctx: Ctx) {
 }
 type Prov = "GOOGLE" | "OUTLOOK";
 
+/** Provider-specific advice for a failed sign-in, so the person knows which password or setting to fix. */
+function signInHint(host: string, message: string) {
+  const h = host.toLowerCase();
+  if (/smtpclientauthentication|5\.7\.139|smtp auth/i.test(message)) return 'SMTP sign-in is turned off for this mailbox. Microsoft 365: admin center → Users → Mail → Manage email apps → turn on Authenticated SMTP. Microsoft 365 from GoDaddy: Email & Office Dashboard → Manage → Advanced settings → turn on SMTP Authentication.';
+  if (/secureserver\.net/.test(h)) return 'Use the email and password you sign in to GoDaddy webmail with; GoDaddy email needs no app password. If your GoDaddy email is Microsoft 365, choose "Microsoft 365" instead.';
+  if (/office365|outlook/.test(h)) return 'Use your Microsoft password, or an app password if two-step verification is on, and check that Authenticated SMTP is turned on for this mailbox.';
+  if (/gmail|google/.test(h)) return 'Gmail needs an app password: turn on 2-Step Verification, then create one at myaccount.google.com/apppasswords.';
+  if (/zoho/.test(h)) return 'If two-factor sign-in is on, create an app-specific password in Zoho Accounts → Security, and check IMAP access is on in Zoho Mail settings.';
+  if (/yahoo/.test(h)) return 'Yahoo needs an app password: Account security → Generate app password.';
+  return 'Check the email and password. If your provider uses two-step verification, it may need an app password.';
+}
+
+/** Works out the email provider from the address (its MX records), so the form can fill in the right servers. */
+export const detectMailProvider = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ email: z.string().email().max(254) }).parse(d))
+  .handler(async ({ data }) => {
+    const domain = (data.email.split('@')[1] ?? '').toLowerCase();
+    const known: Record<string, string> = { 'gmail.com': 'gmail', 'googlemail.com': 'gmail', 'outlook.com': 'outlook', 'hotmail.com': 'outlook', 'live.com': 'outlook', 'yahoo.com': 'yahoo', 'yahoo.co.in': 'yahoo', 'zohomail.in': 'zoho_in', 'zohomail.com': 'zoho' };
+    const direct = known[domain];
+    if (direct) return { provider: direct };
+    try {
+      const res = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`, { signal: AbortSignal.timeout(4000) });
+      const body = await res.json() as { Answer?: { data?: string }[] };
+      const mx = (body.Answer ?? []).map(a => String(a.data ?? '').toLowerCase()).join(' ');
+      const rules: [RegExp, string][] = [[/google\.com|googlemail/, 'gmail'], [/outlook\.com|office365/, 'outlook'], [/secureserver\.net/, 'godaddy'], [/titan\.email/, 'titan'], [/hostinger/, 'hostinger'], [/zoho\.in/, 'zoho_in'], [/zoho\./, 'zoho'], [/yahoodns/, 'yahoo']];
+      return { provider: rules.find(([r]) => r.test(mx))?.[1] ?? 'custom' };
+    } catch { return { provider: 'custom' }; }
+  });
+
 export const mailProvidersAvailable = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async () => ({ GOOGLE: !!process.env["GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY"], OUTLOOK: !!process.env["MICROSOFT_OUTLOOK_APP_USER_CONNECTOR_CLIENT_API_KEY"], MAIL: true }));
@@ -57,7 +87,7 @@ export const connectMailboxStart = createServerFn({ method: "POST" })
     const m = await import("./mail-senders.server");
     const c = m.CONNECTOR[data.provider];
     const clientKey = process.env[c.env];
-    if (!clientKey) throw new Error(`${data.provider === "GOOGLE" ? "Google" : "Microsoft"} sign-in isn't set up yet. Use "Any provider" with an app password for now.`);
+    if (!clientKey) throw new Error(`${data.provider === "GOOGLE" ? "Google" : "Microsoft"} sign-in isn't switched on yet. Use "Other provider" and connect with a password for now.`);
     const { getRequest } = await import("@tanstack/react-start/server");
     const request = getRequest();
     const url = new URL(request.url);
@@ -116,7 +146,7 @@ export const connectSmtpMailbox = createServerFn({ method: "POST" })
     const w = await ws(ctx);
     const { smtpVerify } = await import("./smtp.server");
     const cfg = { host: data.host.toLowerCase(), port: data.port, secure: data.port === 465, username: data.username, password: data.password };
-    try { await smtpVerify(cfg); } catch (e) { throw new Error(`Couldn't sign in to ${cfg.host}: ${(e as Error).message}. For Gmail and Outlook use an app password, not your normal password.`); }
+    try { await smtpVerify(cfg); } catch (e) { const msg = (e as Error).message; throw new Error(`Couldn't sign in to ${cfg.host}: ${msg} ${signInHint(cfg.host, msg)}`); }
     // IMAP lets the app see replies, so sequences stop for anyone who answers.
     const imap = data.imapHost ? { host: data.imapHost.toLowerCase(), port: data.imapPort ?? 993 } : undefined;
     if (imap) { const { imapVerify } = await import("./imap.server"); try { await imapVerify({ ...imap, username: data.username, password: data.password }); } catch (e) { throw new Error(`Sending works, but reading replies from ${imap.host} failed: ${(e as Error).message}. Turn on IMAP in your mailbox settings.`); } }
