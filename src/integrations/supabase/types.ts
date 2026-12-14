@@ -4939,6 +4939,15 @@ export type Database = {
           status: string
         }[]
       }
+      get_public_platform_settings: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          announcement: string
+          default_plan_key: string
+          default_trial_days: number
+          signups_open: boolean
+        }[]
+      }
       get_workspace_invite: {
         Args: { _token: string }
         Returns: {
@@ -5185,6 +5194,14 @@ export type Database = {
       update_linkedin_sequence: {
         Args: { _campaign: string; _steps: string[] }
         Returns: undefined
+      }
+      workspace_limit_usage: {
+        Args: { _ws: string }
+        Returns: {
+          kind: string
+          max_allowed: number
+          used: number
+        }[]
       }
       workspace_of_user: { Args: { _user: string }; Returns: string }
       workspace_plan_limit: {

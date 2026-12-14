@@ -78,6 +78,13 @@
       "when": 1797275299955,
       "tag": "0010_platform_settings_hide_updated_by",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797276043964,
+      "tag": "0011_public_settings_fn_trial_default_limit_usage",
+      "breakpoints": true
     }
   ]
 }
