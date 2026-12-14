@@ -18,7 +18,12 @@ export const Route = createFileRoute('/api/public/jobs/email-sequences')({
         let channelSteps: unknown = null;
         try { const { runDueChannelSteps } = await import('@/lib/channel-steps.server'); channelSteps = await runDueChannelSteps(10); }
         catch (e) { channelSteps = { error: (e as Error).message.slice(0, 300) }; }
-        return Response.json({ ...sequences, scheduled, channelSteps });
+        // AI campaign research: one lead per minute here (about 60 an hour) on top of the hourly research job, so a
+        // campaign's drafts are ready in minutes. The database work lock keeps overlapping runs from doubling up.
+        let research: unknown = null;
+        try { const { runLeadResearch } = await import('@/lib/lead-research.server'); research = await runLeadResearch(undefined, 1); }
+        catch (e) { research = { error: (e as Error).message.slice(0, 300) }; }
+        return Response.json({ ...sequences, scheduled, channelSteps, research });
       },
     },
   },

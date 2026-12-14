@@ -41,7 +41,8 @@ export function SettingsNav() {
   const current = settingsLabel(path, tab);
   const { data: agency } = useQuery({ queryKey: ['agency-data'], queryFn: () => listAgencyData(), staleTime: 300000 });
   const { data: platformAdmin } = useQuery({ queryKey: ['platform-admin-access'], queryFn: async () => { const { data, error } = await supabase.rpc('is_platform_admin'); if (error) throw error; return data; } });
-  const groups = agency?.agencies.length ? [...GROUPS, { label: 'Agency', items: AGENCY }] : GROUPS;
+  // "Agency clients" is always listed so an agency can get started; client projects appear once an agency exists.
+  const groups = [...GROUPS, { label: 'Agency', items: agency?.agencies.length ? AGENCY : AGENCY.slice(0, 1) }];
   const link = (i: Item) => {
     const props = { 'aria-current': current === i.label ? 'page' as const : undefined, className: 'settings-link' };
     const body = <><i.icon className="size-[18px] shrink-0" />{i.label}</>;

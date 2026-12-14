@@ -352,7 +352,7 @@ function AiCampaignPage({ jobId }: { jobId: string }) {
 
       <ol className="grid gap-3 sm:grid-cols-3" aria-label="Progress">
         {[
-          { title: 'Research', text: `${done} of ${all.length} leads researched`, state: done === all.length && all.length > 0 ? 'done' : 'now' },
+          { title: 'Research', text: `${done} of ${all.length} leads researched${done < all.length && stage === 'researching' ? ` · about ${Math.max(1, all.length - done)} min left, carries on if you leave` : ''}`, state: done === all.length && all.length > 0 ? 'done' : 'now' },
           { title: 'Review', text: `${approved} approved · ${all.filter(i => i.state === 'review' && !i.approved).length} waiting · ${all.filter(i => i.state === 'blocked').length} set aside`, state: approved > 0 && done === all.length ? 'done' : done > 0 ? 'now' : 'next' },
           { title: 'Launch', text: launched.data ? 'Created as a campaign' : 'Turns approved messages into a campaign', state: launched.data ? 'done' : 'next' },
         ].map((s, i) => (

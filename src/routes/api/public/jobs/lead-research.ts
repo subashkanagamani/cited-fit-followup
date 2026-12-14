@@ -17,6 +17,12 @@ export const Route=createFileRoute('/api/public/jobs/lead-research')({server:{ha
     if(job.error||!job.data)return Response.json({error:'Research job not available'},{status:403});
   }
   const {runLeadResearch}=await import('@/lib/lead-research.server');
+  // Scheduled runs (no jobId) must finish their work before answering: the scheduler hands them to a background task
+  // that ends when the response does, and a stream ends at once. Only a browser request for one job streams progress.
+  if(!body.data.jobId){
+    try{const result=await runLeadResearch(undefined,body.data.steps);return Response.json({status:'complete',...result});}
+    catch(e){console.error('Lead research worker failed',e);return Response.json({status:'error',message:e instanceof Error?e.message:'Research failed'},{status:500});}
+  }
   const encoder=new TextEncoder();
   const stream=new ReadableStream({async start(controller){
     let connected=true;
