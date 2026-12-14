@@ -1,4 +1,5 @@
 import { AppLogo } from "@/components/crm/AppLogo";
+import { usePlatformSettings } from "@/lib/plan-catalog";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -34,6 +35,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const { session } = useSession();
   const [mode, setMode] = useState<"in" | "up">("in");
+  const { data: platform } = usePlatformSettings();
+  const signupsClosed = platform?.signups_open === false && !/^\/invite\//.test(target);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -65,6 +68,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) toast.error(error.message);
     } else {
+      if (signupsClosed) { toast.error("New sign-ups are paused right now. Please try again later or contact us."); setBusy(false); return; }
       const inviteToken = target.match(/^\/invite\/([a-f0-9]+)$/)?.[1];
       const { data, error } = await supabase.auth.signUp({ /* new owners land on onboarding */
         email, password, options: { data: { full_name: name, ...(inviteToken ? { invite_token: inviteToken } : {}) }, emailRedirectTo: window.location.origin },
@@ -104,7 +108,7 @@ function AuthPage() {
               {mode === 'in' && <Button type="button" variant="link" onClick={() => { setForgot(!forgot); setResetSent(false); }}>{forgot ? 'Back to password sign in' : 'Forgot password?'}</Button>}
             </form>
           </div>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span><Button variant="link" className="h-auto px-1 py-0" onClick={() => {setMode(mode === "in" ? "up" : "in");setForgot(false);}}>{mode === "in" ? "Create an account" : "Sign in"}</Button></div>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-1 text-sm text-muted-foreground"><span>{mode === "in" ? "New to RevoLogic?" : "Already have an account?"}</span>{mode === "in" && signupsClosed ? <span className="px-1">Sign-ups are paused right now.</span> : <Button variant="link" className="h-auto px-1 py-0" onClick={() => {setMode(mode === "in" ? "up" : "in");setForgot(false);}}>{mode === "in" ? "Create an account" : "Sign in"}</Button>}</div>
         </div>
       </main>
       <footer className="px-6 pb-6 text-center text-xs text-muted-foreground">RevoLogic · Your sales workspace</footer>

@@ -1,4 +1,5 @@
 import { AppLogo } from "@/components/crm/AppLogo";
+import { usePlatformSettings } from '@/lib/plan-catalog';
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useWorkspace, useWorkspaceRole } from "@/lib/workspace";
@@ -113,6 +114,7 @@ function AppLayout() {
           <Button size="icon" variant="ghost" className="md:hidden" onClick={() => setOpen(true)} aria-label="Open menu" title="Open menu"><Menu className="size-5 text-muted-foreground" /></Button>
           <WorkspaceHeader title={title} />
         </div>
+        {!onboarding && <AnnouncementBar />}
         {pending && <div role="status" aria-label="Opening page" className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm shadow-soft"><Loader2 className="size-4 animate-spin text-primary" />Opening page…</div>}
         {loading ? <div className="grid min-h-[60vh] place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div>
           : flush ? <div className="product-content flush"><Outlet /></div>
@@ -121,4 +123,12 @@ function AppLayout() {
       </main>
     </div>
   );
+}
+
+/** Platform-wide notice set by admins in Platform administration → Settings. */
+function AnnouncementBar() {
+  const { data } = usePlatformSettings();
+  const text = data?.announcement?.trim();
+  if (!text) return null;
+  return <div role="status" className="border-b bg-accent px-4 py-2 text-center text-sm md:px-7">{text}</div>;
 }
