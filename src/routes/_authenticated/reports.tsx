@@ -57,7 +57,7 @@ function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Reports" subtitle="All numbers use the same rules as Home and Campaigns" tabs={<nav aria-label="Report views" className="page-tabs">
-        {TABS.map(v => <Link key={v} to="/reports" search={p => ({ ...p, tab: v, template: undefined })} aria-current={tab === v ? 'page' : undefined}>{LABEL[v]}{v === 'campaigns' && <span className="page-tab-count">{rows.length}</span>}</Link>)}
+        {TABS.map(v => <Link key={v} from={Route.fullPath} to="/reports" search={p => ({ ...p, tab: v, template: undefined })} aria-current={tab === v ? 'page' : undefined}>{LABEL[v]}{v === 'campaigns' && <span className="page-tab-count">{rows.length}</span>}</Link>)}
         {!!agency?.agencies.length && <Link to="/agency-reports">Clients</Link>}
       </nav>}>
         {(tab === 'custom' ? !!chosen?.usesPeriod : tab !== 'activity') && <Select value={range} onValueChange={v => navigate({ search: p => ({ ...p, range: v as (typeof RANGES)[number] }) })}><SelectTrigger className="h-10 w-40 bg-card" aria-label="Period"><SelectValue /></SelectTrigger><SelectContent align="end">{RANGES.map(r => <SelectItem key={r} value={r}>{periodLabel(r === 'all' ? null : Number(r))}</SelectItem>)}</SelectContent></Select>}
@@ -84,13 +84,13 @@ function ReportsPage() {
             {card('Pending invitations', String(board?.pendingInvites ?? 0), 'Sent but not yet accepted, right now')}
           </div>
         </div>
-        <section className="surface overflow-x-auto"><div className="flex items-center justify-between gap-3 px-6 py-5"><h2 className="text-lg font-semibold">By campaign</h2><Link to="/reports" search={p => ({ ...p, tab: 'campaigns' as const })} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">View all in Campaigns tab<ArrowRight className="size-4" /></Link></div>{table(rows.slice(0, 5))}</section>
+        <section className="surface overflow-x-auto"><div className="flex items-center justify-between gap-3 px-6 py-5"><h2 className="text-lg font-semibold">By campaign</h2><Link from={Route.fullPath} to="/reports" search={p => ({ ...p, tab: 'campaigns' as const })} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">View all in Campaigns tab<ArrowRight className="size-4" /></Link></div>{table(rows.slice(0, 5))}</section>
       </>}
       {tab === 'campaigns' && <section className="surface overflow-x-auto">{table(rows)}</section>}
       {tab === 'activity' && <AccountStatistics />}
       {tab === 'experiments' && <section className="surface p-6"><h2 className="text-lg font-semibold">Message experiments</h2><p className="mt-1 text-sm text-muted-foreground">When a campaign tests two versions of a message, each prospect gets version A or B. Compare how many replied.</p><div className="mt-5 grid gap-4 sm:grid-cols-2">{variants.map(x => <div key={x.v} className="rounded-xl border p-5"><Badge variant="secondary">Version {x.v}</Badge><p className="mt-3 text-2xl font-bold tabular-nums">{rate(x.replied, x.n)}</p><p className="mt-1 text-sm text-muted-foreground">{x.replied} of {x.n} prospects replied</p></div>)}</div></section>}
       {tab === 'custom' && (template === 'custom'
-        ? <div className="space-y-4"><Link to="/reports" search={p => ({ ...p, template: undefined })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All report templates</Link><h2 className="text-2xl font-semibold">Build your own</h2><CustomReports /></div>
+        ? <div className="space-y-4"><Link from={Route.fullPath} to="/reports" search={p => ({ ...p, template: undefined })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All report templates</Link><h2 className="text-2xl font-semibold">Build your own</h2><CustomReports /></div>
         : chosen ? <ReportTemplate template={chosen} periodDays={days} /> : <TemplateGallery />)}
     </div>
   );
