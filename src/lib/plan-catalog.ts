@@ -26,7 +26,7 @@ export const FALLBACK_PLANS: CatalogPlan[] = [
 ];
 
 // The tables are newer than the generated client types in some builds, so read them loosely.
-const db = supabase as unknown as { from: (t: string) => { select: (c: string) => { order: (c: string) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>; maybeSingle: () => PromiseLike<{ data: unknown; error: { message: string } | null }> } } };
+const db = supabase as unknown as { from: (t: string) => { select: (c: string) => { order: (c: string) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> } } };
 
 export const planCatalogOptions = queryOptions({
   queryKey: ['plan-catalog'],
@@ -42,8 +42,11 @@ export const usePlanCatalog = () => useQuery(planCatalogOptions);
 export const platformSettingsOptions = queryOptions({
   queryKey: ['platform-settings'],
   queryFn: async (): Promise<PlatformSettings> => {
-    const { data } = await db.from('platform_settings').select('signups_open,default_trial_days,default_plan_key,announcement').maybeSingle();
-    return (data as PlatformSettings | null) ?? { signups_open: true, default_trial_days: 14, default_plan_key: 'starter', announcement: '' };
+    // Public fields only, through a function: the settings table itself is not readable by visitors.
+    const rpc = supabase.rpc as unknown as (f: string) => PromiseLike<{ data: PlatformSettings[] | PlatformSettings | null }>;
+    const { data } = await rpc('get_public_platform_settings');
+    const row = Array.isArray(data) ? data[0] : data;
+    return row ?? { signups_open: true, default_trial_days: 14, default_plan_key: 'starter', announcement: '' };
   },
   staleTime: 5 * 60_000,
 });

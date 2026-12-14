@@ -231,6 +231,14 @@ export const unipileConnectStart = createServerFn({ method: "POST" })
     if (!up) throw new Error("LinkedIn connections are temporarily unavailable. Please try again shortly.");
     const state = randomToken(24);
     const db = await admin();
+    // A teammate reconnecting their own account replaces it, so only brand-new accounts count against the plan.
+    const wsId = await currentWorkspace(context as Ctx);
+    const { data: mine } = await db.from("unipile_accounts").select("id").eq("workspace_id", wsId).eq("user_id", (context as Ctx).userId).limit(1);
+    if (!mine?.length) {
+      const { count } = await db.from("unipile_accounts").select("id", { count: "exact", head: true }).eq("workspace_id", wsId);
+      const { assertPlanCapacity } = await import("./plan-limits.server");
+      await assertPlanCapacity(wsId, "linkedin_seats", count ?? 0);
+    }
     await db.from("oauth_states").insert({ state, user_id: (context as Ctx).userId, return_to: "unipile" });
     const back = await origin();
     const res = await up.call("/hosted/accounts/link", {

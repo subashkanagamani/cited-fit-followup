@@ -84,6 +84,7 @@ export const connectMailboxStart = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ provider: z.enum(["GOOGLE", "OUTLOOK"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
+    await mailboxCapacity(await ws(ctx));
     const m = await import("./mail-senders.server");
     const c = m.CONNECTOR[data.provider];
     const clientKey = process.env[c.env];
@@ -117,12 +118,21 @@ export const completeMailboxConnect = createServerFn({ method: "POST" })
     return saveMailbox(ctx, w, provider, prof.email, prof.name, { kind: "oauth", key: connectionAPIKey });
   });
 
+/** New mailboxes must fit the workspace plan's mailbox allowance. */
+async function mailboxCapacity(w: string) {
+  const db = await admin();
+  const { count } = await db.from("mailboxes").select("id", { count: "exact", head: true }).eq("workspace_id", w);
+  const { assertPlanCapacity } = await import("./plan-limits.server");
+  await assertPlanCapacity(w, "email_seats", count ?? 0);
+}
+
 async function saveMailbox(ctx: Ctx, w: string, provider: string, email: string, name: string, secret: unknown, settings: Record<string, unknown> = {}) {
   const { seal } = await import("./secure-box.server");
   const db = await admin();
   const cipher = await seal(secret);
   const { data: existing } = await db.from("mailboxes").select("id, user_id").eq("workspace_id", w).ilike("email", email).maybeSingle();
   if (existing && existing.user_id !== ctx.userId) throw new Error("This email account is already connected by a teammate");
+  if (!existing) await mailboxCapacity(w);
   if (existing) {
     const {error}=await db.from("mailboxes").update({ provider, secret_ciphertext: cipher, status: "ok", last_error: null, settings: settings as never, updated_at: new Date().toISOString() }).eq("id", existing.id);
     if(error) throw new Error(error.message);
@@ -144,6 +154,7 @@ export const connectSmtpMailbox = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as Ctx;
     const w = await ws(ctx);
+    { const db = await admin(); const { data: had } = await db.from("mailboxes").select("id").eq("workspace_id", w).ilike("email", data.email).maybeSingle(); if (!had) await mailboxCapacity(w); }
     const { smtpVerify } = await import("./smtp.server");
     const cfg = { host: data.host.toLowerCase(), port: data.port, secure: data.port === 465, username: data.username, password: data.password };
     try { await smtpVerify(cfg); } catch (e) { const msg = (e as Error).message; throw new Error(`Couldn't sign in to ${cfg.host}: ${msg} ${signInHint(cfg.host, msg)}`); }

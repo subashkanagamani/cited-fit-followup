@@ -112,6 +112,7 @@ export const addSenderDomain = createServerFn({ method: "POST" })
     const cfg = (await load(db, ws)) ?? { mode: "managed" as const, domains: [], senders: [] };
     if (cfg.domains.some(d => d.domain === data.domain)) throw new Error("This domain is already added.");
     if (cfg.domains.length >= 10) throw new Error("You can add up to 10 sending domains.");
+    { const { assertPlanCapacity } = await import("./plan-limits.server"); await assertPlanCapacity(ws, "sending_domains", cfg.domains.length); }
     const { data: others } = await db.from("integrations").select("workspace_id, config").eq("provider", "resend").neq("workspace_id", ws);
     const taken = (others ?? []).some(r => { const c = r.config as { domain?: string; domains?: { domain: string }[] } | null; return c?.domain === data.domain || !!c?.domains?.some(x => x.domain === data.domain); });
     if (taken) throw new Error("This domain is already in use by another workspace.");

@@ -7,7 +7,7 @@ export const getSaasBilling = createServerFn({ method: 'POST' }).middleware([req
   if (!workspaceId) throw new Error('Active workspace membership required');
   const start = new Date(); start.setUTCDate(1); start.setUTCHours(0, 0, 0, 0);
   const [workspace, subscription, usage, documents] = await Promise.all([
-    context.supabase.from('saas_workspaces').select('id,name,status').eq('id', workspaceId).single(),
+    context.supabase.from('saas_workspaces').select('id,name,status,trial_ends_at').eq('id', workspaceId).single(),
     context.supabase.from('saas_subscriptions').select('plan_key,status,seats,billing_interval,current_period_end,trial_ends_at').eq('workspace_id', workspaceId).maybeSingle(),
     context.supabase.from('saas_usage_events').select('meter,quantity').eq('workspace_id', workspaceId).gte('created_at', start.toISOString()),
     context.supabase.from('saas_billing_documents').select('id,kind,status,currency,amount_minor,occurred_at').eq('workspace_id', workspaceId).order('occurred_at', { ascending: false }).limit(100),

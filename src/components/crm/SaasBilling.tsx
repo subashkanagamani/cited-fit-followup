@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getSaasBilling } from '@/lib/saas-billing.functions';
 import { FALLBACK_PLANS, usePlanCatalog } from '@/lib/plan-catalog';
 import { IntervalToggle, PlanCards } from '@/components/public/PlanCards';
+import { PlanUsage } from '@/components/crm/PlanUsage';
 
 export function SaasBilling() {
   const getBilling = useServerFn(getSaasBilling);
@@ -25,6 +26,7 @@ export function SaasBilling() {
         <div><p className="text-xs text-muted-foreground">{data?.workspace?.name || 'Workspace'} · Current plan</p><div className="mt-2 flex items-center gap-2"><h2 className="text-base font-semibold">{currentPlan?.name || 'No subscription'}</h2><span className="rounded bg-muted px-2 py-1 text-xs text-muted-foreground">{subscription?.status.replaceAll('_', ' ') || 'Not activated'}</span></div><p className="mt-2 text-xs text-muted-foreground">Payments are not enabled. No trial or paid plan has been activated.</p></div>
         <CreditCard className="size-6 text-muted-foreground" />
       </section>
+      {data?.workspace?.id && <PlanUsage workspaceId={data.workspace.id} trialEndsAt={data.workspace.trial_ends_at ?? subscription?.trial_ends_at ?? null} />}
       <div className="flex flex-wrap items-center justify-between gap-3"><IntervalToggle value={interval} onChange={setInterval} discount={Math.max(0, ...plans.map(p => p.yearly_discount_pct))} /><span className="rounded border bg-card px-3 py-1.5 text-xs font-medium">INR · before GST</span></div>
       <PlanCards plans={plans} interval={interval} current={subscription?.plan_key ?? null} action={p => <Button className="w-full" variant={p.badge ? 'default' : 'outline'} asChild><a href={`/contact?plan=${p.key}`}>{subscription?.plan_key === p.key ? 'Talk to us about your plan' : p.monthly_minor === null ? 'Talk to sales' : `Switch to ${p.name}`}</a></Button>} />
       <p className="text-xs leading-relaxed text-muted-foreground">Online payment isn't switched on yet, so plan changes are set up by our team: choose a plan and we'll switch it for you. Prices are in rupees before GST.</p>
