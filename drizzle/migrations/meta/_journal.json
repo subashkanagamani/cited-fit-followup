@@ -85,6 +85,13 @@
       "when": 1797276043964,
       "tag": "0011_public_settings_fn_trial_default_limit_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797276208566,
+      "tag": "0012_invite_respects_team_member_limit",
+      "breakpoints": true
     }
   ]
 }
