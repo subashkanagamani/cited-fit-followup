@@ -3,7 +3,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { LIMIT_KEYS, type CatalogPlan } from './plan-catalog';
+import { LIMIT_KEYS, type CatalogPlan, type PlatformSettings } from './plan-catalog';
 
 type Ctx = { supabase: { rpc: (n: 'is_platform_admin') => PromiseLike<{ data: unknown; error: unknown }> }; userId: string };
 type Res<T = Record<string, unknown>> = PromiseLike<{ data: T[] | null; error: { message: string } | null; count?: number | null }>;
@@ -191,7 +191,7 @@ export const listConsolePlans = createServerFn({ method: 'GET' }).middleware([re
   const db = await adminDb(context);
   const [{ data: plans }, { data: settings }] = await Promise.all([
     db.from('saas_plan_catalog').select('*').order('sort_order') as Promise<{ data: CatalogPlan[] | null }>,
-    db.from('platform_settings').select('*').maybeSingle() as Promise<{ data: Record<string, unknown> | null }>,
+    db.from('platform_settings').select('*').maybeSingle() as Promise<{ data: Partial<PlatformSettings> | null }>,
   ]);
   return { plans: plans ?? [], settings: settings ?? null };
 });

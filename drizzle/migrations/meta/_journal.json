@@ -71,6 +71,13 @@
       "when": 1797274998661,
       "tag": "0009_editable_plan_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797275299955,
+      "tag": "0010_platform_settings_hide_updated_by",
+      "breakpoints": true
     }
   ]
 }
