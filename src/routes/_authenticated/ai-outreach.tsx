@@ -63,7 +63,8 @@ function AiCampaign() {
 }
 
 type Channel = 'linkedin' | 'email';
-type Contact = Awaited<ReturnType<typeof dataOptions.queryFn>>['contacts'][number];
+type CampaignSetup = Awaited<ReturnType<NonNullable<typeof dataOptions.queryFn>>>;
+type Contact = CampaignSetup['contacts'][number];
 const STEPS = ['Who to reach', 'Your offer', 'Review and start'] as const;
 const GOALS = ['A reply to start a conversation', 'A short introductory call', 'A product demo'];
 
@@ -101,7 +102,7 @@ function NewAiCampaign() {
   return <Wizard data={data} />;
 }
 
-function Wizard({ data }: { data: Awaited<ReturnType<typeof dataOptions.queryFn>> }) {
+function Wizard({ data }: { data: CampaignSetup }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const learn = useServerFn(learnResearchOffering);
