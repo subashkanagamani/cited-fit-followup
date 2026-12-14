@@ -41,6 +41,7 @@ type Sub = { workspace_id: string; plan_key: string; status: string; seats: numb
 type Ws = { id: string; name: string; status: string; created_at: string; access_mode: string; plan_override: string | null; limit_overrides?: Record<string, number | null> | null; trial_ends_at?: string | null; admin_note?: string | null; agency_id: string | null; archived_at: string | null };
 
 const PAYING = new Set(['active', 'past_due']);
+const SUB_STATUSES = new Set(['active', 'trialing', 'past_due', 'canceled']);
 /** Monthly recurring revenue of one subscription, in minor units. Yearly plans count as their monthly equivalent. */
 function mrrOf(sub: Sub | undefined, plan: Plan | undefined) {
   if (!sub || !plan || plan.monthly_minor === null || !PAYING.has(sub.status)) return 0;
@@ -60,8 +61,11 @@ async function loadCore(db: Loose) {
   const planList = plans.data ?? [];
   const defaultPlan = settings.data?.default_plan_key ?? 'starter';
   const subBy = new Map(subs.map(s => [s.workspace_id, s]));
-  const planKeyOf = (w: Ws) => w.plan_override ?? subBy.get(w.id)?.plan_key ?? defaultPlan;
-  return { planList, defaultPlan, ws, subs, subBy, members, planKeyOf, planBy: (k: string) => planList.find(p => p.key === k) };
+  const known = (k?: string | null) => !!k && planList.some(p => p.key === k);
+  // Placeholder rows (plan 'unassigned', status 'not_configured') are not real subscriptions.
+  const realSub = (id: string) => { const sub = subBy.get(id); return sub && known(sub.plan_key) && SUB_STATUSES.has(sub.status) ? sub : undefined; };
+  const planKeyOf = (w: Ws) => (known(w.plan_override) ? w.plan_override! : realSub(w.id)?.plan_key ?? defaultPlan);
+  return { planList, defaultPlan, ws, subs, subBy, realSub, members, planKeyOf, planBy: (k: string) => planList.find(p => p.key === k) };
 }
 
 export const getConsoleOverview = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
@@ -69,13 +73,13 @@ export const getConsoleOverview = createServerFn({ method: 'GET' }).middleware([
   const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
   const core = await loadCore(db);
-  const [profiles, usage, actions, recipients, users] = await Promise.all([
-    all<{ id: string; created_at: string }>((a, b) => db.from('profiles').select('id,created_at').range(a, b)),
+  const [authUsers, usage, actions, recipients] = await Promise.all([
+    (async () => { const out: { id: string; created_at: string; last_sign_in_at?: string | null }[] = []; for (let page = 1; page <= 20; page++) { const { data } = await db.auth.admin.listUsers({ page, perPage: 1000 }) as { data: { users: { id: string; created_at: string; last_sign_in_at?: string | null }[] } }; out.push(...(data?.users ?? [])); if ((data?.users ?? []).length < 1000) break; } return out; })(),
     all<{ workspace_id: string; meter: string; quantity: number; created_at: string }>((a, b) => db.from('saas_usage_events').select('workspace_id,meter,quantity,created_at').gte('created_at', since30).range(a, b)),
     all<{ workspace_id: string; kind: string; status: string; created_at: string }>((a, b) => db.from('outreach_action_events').select('workspace_id,kind,status,created_at').gte('created_at', since30).in('status', ['sent', 'failed']).range(a, b)),
     all<{ workspace_id: string; channel: string; status: string; sent_at: string | null; updated_at: string }>((a, b) => db.from('campaign_recipients').select('workspace_id,channel,status,sent_at,updated_at').gte('updated_at', since30).in('status', ['sent', 'failed', 'delivered', 'opened', 'clicked']).range(a, b)),
-    db.auth.admin.listUsers({ page: 1, perPage: 1000 }) as Promise<{ data: { users: { last_sign_in_at?: string | null }[] } }>,
   ]);
+  const profiles = authUsers;
 
   const days = lastDays(30);
   const series = (rows: { at: string; n?: number }[]) => { const m: Record<string, number> = Object.fromEntries(days.map(d => [d, 0])); for (const r of rows) { const k = day(r.at); if (k in m) m[k] = (m[k] ?? 0) + (r.n ?? 1); } return days.map(d => ({ day: d, count: m[d] ?? 0 })); };
@@ -84,14 +88,14 @@ export const getConsoleOverview = createServerFn({ method: 'GET' }).middleware([
   let paying = 0, trialing = 0;
   for (const w of core.ws) {
     if (w.archived_at) continue;
-    const key = core.planKeyOf(w); const sub = core.subBy.get(w.id);
+    const key = core.planKeyOf(w); const sub = core.realSub(w.id);
     const m = mrrOf(sub, core.planBy(key)); mrr += m;
     const row = planMix[key] ??= { workspaces: 0, paying: 0, mrr: 0 };
     row.workspaces++; row.mrr += m;
     if (m > 0) { paying++; row.paying++; }
     if (sub?.status === 'trialing' || (w.trial_ends_at && new Date(w.trial_ends_at) > new Date())) trialing++;
   }
-  const signIns = users.data?.users ?? [];
+  const signIns = authUsers;
   const activeIn = (ms: number) => signIns.filter(u => u.last_sign_in_at && Date.now() - new Date(u.last_sign_in_at).getTime() < ms).length;
   const meters: Record<string, number> = {};
   for (const u of usage) meters[u.meter] = (meters[u.meter] ?? 0) + u.quantity;
@@ -136,7 +140,7 @@ export const listConsoleWorkspaces = createServerFn({ method: 'GET' }).middlewar
   return {
     plans: core.planList.map(p => ({ key: p.key, name: p.name })),
     workspaces: core.ws.map(w => {
-      const key = core.planKeyOf(w); const sub = core.subBy.get(w.id);
+      const key = core.planKeyOf(w); const sub = core.realSub(w.id);
       return {
         id: w.id, name: w.name, status: w.status, archived: !!w.archived_at, agency: !!w.agency_id, created_at: w.created_at,
         plan_key: key, plan_name: core.planBy(key)?.name ?? key, plan_override: w.plan_override, access_mode: w.access_mode,
