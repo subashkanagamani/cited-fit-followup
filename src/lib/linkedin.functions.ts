@@ -48,7 +48,7 @@ export const replyLinkedinMessage = createServerFn({ method: "POST" })
     const {data:meta}=await db.from("outreach_conversations").select("contact_id").eq("account_id",account.id).eq("chat_id",data.chatId).maybeSingle();
     const { reserveCost } = await import('./cost-controls.server');
     await reserveCost({ workspace: account.workspace_id, category: 'linkedin', key: `linkedin-reply:${crypto.randomUUID()}` });
-    const {data:event,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:account.id,_kind:"message",...(meta?.contact_id?{_contact:meta.contact_id}:{})});if(reserveError)throw reserveError;
+    const {recordManualAction}=await import('./outreach.server');const event=await recordManualAction(db,account,'message',meta?.contact_id??null);
     const fd = new FormData(); fd.append("text", data.text);
     try{await up.call(`/chats/${encodeURIComponent(data.chatId)}/messages`, { method: "POST", body: fd });await db.from("outreach_action_events").update({status:"sent"}).eq("id",event);}
     catch(e){await db.from("outreach_action_events").update({status:"uncertain",error:(e as Error).message}).eq("id",event);throw e;}
