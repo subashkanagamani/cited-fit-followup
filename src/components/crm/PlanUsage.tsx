@@ -11,7 +11,7 @@ export function PlanUsage({ workspaceId, trialEndsAt }: { workspaceId: string; t
   const { data, isPending } = useQuery({
     queryKey: ['plan-usage', workspaceId],
     queryFn: async () => {
-      const rpc = supabase.rpc as unknown as (f: string, a: Record<string, unknown>) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
+      const rpc = supabase.rpc.bind(supabase) as unknown as (f: string, a: Record<string, unknown>) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>;
       const { data, error } = await rpc('workspace_limit_usage', { _ws: workspaceId });
       if (error) throw new Error(error.message);
       return (data ?? []).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));

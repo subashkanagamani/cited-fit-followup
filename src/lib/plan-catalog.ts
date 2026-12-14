@@ -43,7 +43,7 @@ export const platformSettingsOptions = queryOptions({
   queryKey: ['platform-settings'],
   queryFn: async (): Promise<PlatformSettings> => {
     // Public fields only, through a function: the settings table itself is not readable by visitors.
-    const rpc = supabase.rpc as unknown as (f: string) => PromiseLike<{ data: PlatformSettings[] | PlatformSettings | null }>;
+    const rpc = supabase.rpc.bind(supabase) as unknown as (f: string) => PromiseLike<{ data: PlatformSettings[] | PlatformSettings | null }>;
     const { data } = await rpc('get_public_platform_settings');
     const row = Array.isArray(data) ? data[0] : data;
     return row ?? { signups_open: true, default_trial_days: 14, default_plan_key: 'starter', announcement: '' };

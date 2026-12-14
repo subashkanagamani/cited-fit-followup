@@ -8,8 +8,8 @@ const LABEL: Record<string, [string, string]> = {
 /** Throws a clear upgrade message when adding one more `kind` would pass the workspace's plan limit. */
 export async function assertPlanCapacity(workspaceId: string, kind: keyof typeof LABEL, used: number) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const { data, error } = await (supabaseAdmin.rpc as unknown as (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>)('workspace_plan_limit', { _ws: workspaceId, _kind: kind });
-  if (error) { console.error('workspace_plan_limit failed', error.message); return; }
+  const { data, error } = await (supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>)('workspace_plan_limit', { _ws: workspaceId, _kind: kind });
+  if (error) { console.error('workspace_plan_limit failed', error.message); throw new Error('Could not check your plan limits right now. Please try again.'); }
   const limit = typeof data === 'number' ? data : null;
   if (limit === null || limit >= 1_000_000_000) return;
   if (used >= limit) {
