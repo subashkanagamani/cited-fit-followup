@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ArrowRight, Info } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Info } from 'lucide-react';
+import { ReportTemplate, TemplateGallery, templateOf } from '@/components/reports/ReportTemplates';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,15 +17,16 @@ import { pageHead } from '@/lib/page-head';
 const TABS = ['overview', 'campaigns', 'activity', 'experiments', 'custom'] as const;
 const RANGES = ['7', '30', '90', 'all'] as const;
 export const Route = createFileRoute('/_authenticated/reports')({
-  validateSearch: z.object({ tab: z.enum(TABS).optional(), range: z.enum(RANGES).optional() }),
+  validateSearch: z.object({ tab: z.enum(TABS).optional(), range: z.enum(RANGES).optional(), template: z.string().max(40).optional() }),
   head: () => pageHead('Reports', 'Outreach results over time and by campaign.'),
   component: ReportsPage,
 });
 
-const LABEL: Record<(typeof TABS)[number], string> = { overview: 'Overview', campaigns: 'Campaigns', activity: 'Activity by day', experiments: 'Experiments', custom: 'Custom' };
+const LABEL: Record<(typeof TABS)[number], string> = { overview: 'Overview', campaigns: 'Campaigns', activity: 'Activity by day', experiments: 'Experiments', custom: 'Templates' };
 
 function ReportsPage() {
-  const { tab = 'overview', range = '30' } = Route.useSearch();
+  const { tab = 'overview', range = '30', template } = Route.useSearch();
+  const chosen = templateOf(template);
   const navigate = Route.useNavigate();
   const days = range === 'all' ? null : Number(range);
   const { data: totals, isPending } = useOutreachTotals(days);
@@ -55,10 +57,10 @@ function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Reports" subtitle="All numbers use the same rules as Home and Campaigns" tabs={<nav aria-label="Report views" className="page-tabs">
-        {TABS.map(v => <Link key={v} to="/reports" search={p => ({ ...p, tab: v })} aria-current={tab === v ? 'page' : undefined}>{LABEL[v]}{v === 'campaigns' && <span className="page-tab-count">{rows.length}</span>}</Link>)}
+        {TABS.map(v => <Link key={v} to="/reports" search={p => ({ ...p, tab: v, template: undefined })} aria-current={tab === v ? 'page' : undefined}>{LABEL[v]}{v === 'campaigns' && <span className="page-tab-count">{rows.length}</span>}</Link>)}
         {!!agency?.agencies.length && <Link to="/agency-reports">Clients</Link>}
       </nav>}>
-        {tab !== 'activity' && tab !== 'custom' && <Select value={range} onValueChange={v => navigate({ search: p => ({ ...p, range: v as (typeof RANGES)[number] }) })}><SelectTrigger className="h-10 w-40 bg-card" aria-label="Period"><SelectValue /></SelectTrigger><SelectContent align="end">{RANGES.map(r => <SelectItem key={r} value={r}>{periodLabel(r === 'all' ? null : Number(r))}</SelectItem>)}</SelectContent></Select>}
+        {(tab === 'custom' ? !!chosen?.usesPeriod : tab !== 'activity') && <Select value={range} onValueChange={v => navigate({ search: p => ({ ...p, range: v as (typeof RANGES)[number] }) })}><SelectTrigger className="h-10 w-40 bg-card" aria-label="Period"><SelectValue /></SelectTrigger><SelectContent align="end">{RANGES.map(r => <SelectItem key={r} value={r}>{periodLabel(r === 'all' ? null : Number(r))}</SelectItem>)}</SelectContent></Select>}
         {(tab === 'overview' || tab === 'campaigns') && <Button variant="outline" className="h-10" onClick={() => download('campaign-results.csv', toCsv(rows, ['name', 'contacted', 'accepted', 'replied', 'meetings']))}>Export</Button>}
       </PageHeader>
 
@@ -87,7 +89,9 @@ function ReportsPage() {
       {tab === 'campaigns' && <section className="surface overflow-x-auto">{table(rows)}</section>}
       {tab === 'activity' && <AccountStatistics />}
       {tab === 'experiments' && <section className="surface p-6"><h2 className="text-lg font-semibold">Message experiments</h2><p className="mt-1 text-sm text-muted-foreground">When a campaign tests two versions of a message, each prospect gets version A or B. Compare how many replied.</p><div className="mt-5 grid gap-4 sm:grid-cols-2">{variants.map(x => <div key={x.v} className="rounded-xl border p-5"><Badge variant="secondary">Version {x.v}</Badge><p className="mt-3 text-2xl font-bold tabular-nums">{rate(x.replied, x.n)}</p><p className="mt-1 text-sm text-muted-foreground">{x.replied} of {x.n} prospects replied</p></div>)}</div></section>}
-      {tab === 'custom' && <CustomReports />}
+      {tab === 'custom' && (template === 'custom'
+        ? <div className="space-y-4"><Link to="/reports" search={p => ({ ...p, template: undefined })} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />All report templates</Link><h2 className="text-2xl font-semibold">Build your own</h2><CustomReports /></div>
+        : chosen ? <ReportTemplate template={chosen} periodDays={days} /> : <TemplateGallery />)}
     </div>
   );
 }
