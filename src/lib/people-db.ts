@@ -124,7 +124,7 @@ export function toPerson(headers: string[], row: string[], mapping: StoredMappin
 }
 
 /** RFC 4180 CSV parser (quoted fields, embedded commas, quotes and newlines). */
-export function parseCsv(text: string): string[][] {
+export function parseCsv(text: string, keepBlank = false): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], field = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -138,7 +138,11 @@ export function parseCsv(text: string): string[][] {
     else field += c;
   }
   if (field || row.length) { row.push(field); rows.push(row); }
-  return rows.filter(r => r.some(v => v.trim()));
+  if (!keepBlank) return rows.filter(r => r.some(v => v.trim()));
+  // Keep blank rows inside the range (so row counting stays exact) but drop trailing ones.
+  let end = rows.length;
+  while (end > 0 && !rows[end - 1]!.some(v => v.trim())) end--;
+  return rows.slice(0, end);
 }
 
 /** Reads the spreadsheet id and tab (gid) from any Google Sheets link. */

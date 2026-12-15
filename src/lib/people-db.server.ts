@@ -24,7 +24,7 @@ export async function fetchSheetRows(sheetId: string, gid: string, from: number,
   const type = res.headers.get('content-type') ?? '';
   if (res.status === 404) throw new Error('Sheet not found. Check the link.');
   if (!res.ok || /text\/html/.test(type)) throw new Error("Couldn't read the sheet. In Google Sheets, click Share → General access → \"Anyone with the link\" (Viewer), then try again.");
-  return parseCsv(await res.text());
+  return parseCsv(await res.text(), true); // blank rows kept so 5,000-row steps stay aligned with the sheet
 }
 
 const unescapeJs = (s: string) => s.replace(/\\x([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\u([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
@@ -122,13 +122,15 @@ async function syncChunk(src: Source): Promise<boolean> {
   const tab = tabs[tabIdx]!;
   const multi = tabs.length > 1 || !!m._allTabs;
   // Each tab has its own header row; columns are matched by name, so tabs can order their columns differently.
-  const headers = (multi || !m._headers ? (await fetchSheetRows(src.sheet_id!, tab.gid, 1, 1))[0] : m._headers) ?? [];
+  // At the start of a tab, the header row and the first rows come in one request.
+  const first = src.cursor_row === 0 && (multi || !m._headers) ? await fetchSheetRows(src.sheet_id!, tab.gid, 1, CHUNK + 1) : null;
+  const headers = (first ? first[0] : multi || !m._headers ? (await fetchSheetRows(src.sheet_id!, tab.gid, 1, 1))[0] : m._headers) ?? [];
   const runId = src.run_id ?? crypto.randomUUID();
   let rows: string[][] = [];
   let saved = 0;
   if (headers.some(h => h.trim())) {
     const from = src.cursor_row + 2; // row 1 is the header
-    rows = await fetchSheetRows(src.sheet_id!, tab.gid, from, from + CHUNK - 1);
+    rows = first ? first.slice(1) : await fetchSheetRows(src.sheet_id!, tab.gid, from, from + CHUNK - 1);
     const people = rows.map(r => toPerson(headers, r, m)).filter((p): p is PersonRecord => !!p);
     saved = await upsertPeople(people, src.id, runId);
   } else if (!multi) throw new Error('The sheet has no header row.');
