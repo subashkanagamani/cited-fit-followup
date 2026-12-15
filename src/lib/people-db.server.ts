@@ -43,17 +43,66 @@ export async function listSheetTabs(sheetId: string): Promise<SheetTab[] | null>
   } catch { return null; }
 }
 
-/** Upserts people in batches; duplicate keys inside one batch keep the last row. */
+const isTimeout = (m: string) => /statement timeout|canceling statement|timed out|timeout/i.test(m);
+
+/** Short content fingerprint of a person, so unchanged rows are not rewritten (and their search indexes not touched). */
+async function rowHash(p: PersonRecord): Promise<string> {
+  const { dedupe_key: _k, ...rest } = p;
+  const keys = Object.keys(rest).sort();
+  const text = JSON.stringify(keys.map(k => [k, (rest as Record<string, unknown>)[k] ?? null]));
+  const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf).slice(0, 12), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Writes one batch; if the database is slow (8 s limit per statement), the batch is split and retried in halves. */
+async function writeBatch(d: Db, rows: Record<string, unknown>[]): Promise<void> {
+  const { error } = await d.from('people_db').upsert(rows, { onConflict: 'dedupe_key' });
+  if (!error) return;
+  if (isTimeout(error.message) && rows.length > 10) {
+    const mid = Math.ceil(rows.length / 2);
+    await writeBatch(d, rows.slice(0, mid));
+    await writeBatch(d, rows.slice(mid));
+    return;
+  }
+  throw new Error(error.message);
+}
+
+/**
+ * Upserts people in batches of 100; duplicate keys inside one call keep the last row. People whose data and source are
+ * unchanged only get their run marker updated, which is cheap, so daily re-syncs of big sheets stay fast.
+ */
 export async function upsertPeople(people: PersonRecord[], sourceId: string, runId: string) {
   const d = await db();
   const unique = [...new Map(people.map(p => [p.dedupe_key, p])).values()];
   const now = new Date().toISOString();
-  for (let i = 0; i < unique.length; i += 500) {
-    const rows = unique.slice(i, i + 500).map(p => ({ ...p, source_id: sourceId, last_run: runId, updated_at: now }));
-    const { error } = await d.from('people_db').upsert(rows, { onConflict: 'dedupe_key' });
-    if (error) throw new Error(error.message);
+  for (let i = 0; i < unique.length; i += 100) {
+    const batch = unique.slice(i, i + 100);
+    const hashes = await Promise.all(batch.map(rowHash));
+    const { data: existing, error: readErr } = await d.from('people_db').select('id,dedupe_key,row_hash,source_id').in('dedupe_key', batch.map(p => p.dedupe_key));
+    if (readErr) throw new Error(readErr.message);
+    const have = new Map(((existing ?? []) as { id: string; dedupe_key: string; row_hash: string | null; source_id: string | null }[]).map(r => [r.dedupe_key, r]));
+    const same: string[] = [];
+    const write: Record<string, unknown>[] = [];
+    batch.forEach((p, j) => {
+      const old = have.get(p.dedupe_key);
+      if (old && old.row_hash === hashes[j] && old.source_id === sourceId) same.push(old.id);
+      else write.push({ ...p, row_hash: hashes[j], source_id: sourceId, last_run: runId, updated_at: now });
+    });
+    if (same.length) { const { error } = await d.from('people_db').update({ last_run: runId }).in('id', same); if (error) throw new Error(error.message); }
+    if (write.length) await writeBatch(d, write);
   }
   return unique.length;
+}
+
+/** Removes a source's people not seen in the latest full pass, in small batches. */
+async function removeStale(d: Db, sourceId: string, runId: string) {
+  for (let i = 0; i < 1000; i++) {
+    const { data: ids, error } = await d.from('people_db').select('id').eq('source_id', sourceId).neq('last_run', runId).limit(500);
+    if (error) throw new Error(error.message);
+    if (!ids?.length) return;
+    const { error: delErr } = await d.from('people_db').delete().in('id', (ids as { id: string }[]).map(r => r.id));
+    if (delErr) throw new Error(delErr.message);
+  }
 }
 
 /**
@@ -87,11 +136,12 @@ async function syncChunk(src: Source): Promise<boolean> {
   const done = tabDone && tabIdx >= tabs.length - 1;
   m._rows = (m._rows ?? 0) + rows.length;
   if (tabDone && !done) m._tab = tabIdx + 1;
+  delete m._fails;
   const patch: Record<string, unknown> = { cursor_row: tabDone ? 0 : src.cursor_row + rows.length, imported_rows: (fresh ? 0 : src.imported_rows) + saved, run_id: runId, status: done ? 'done' : 'syncing', last_error: null, mapping: m, updated_at: new Date().toISOString() };
   if (done) {
     // People removed from the sheet since the last full sync are removed here too.
-    await d.from('people_db').delete().eq('source_id', src.id).neq('last_run', runId);
-    m._tab = 0;
+    await removeStale(d, src.id, runId);
+    m._tab = 0; delete m._fails;
     Object.assign(patch, { total_rows: m._rows, last_synced_at: new Date().toISOString(), cursor_row: 0, run_id: null });
   }
   const { error } = await d.from('people_db_sources').update(patch).eq('id', src.id);
@@ -100,7 +150,11 @@ async function syncChunk(src: Source): Promise<boolean> {
   return done;
 }
 
-/** Scheduled job: queues daily re-syncs, then works through queued sheets for up to ~20 seconds. */
+/**
+ * Scheduled job: queues daily re-syncs, then works through queued sheets for up to ~20 seconds. Each source is leased
+ * while it runs, so the minute job and "Sync now" never import the same sheet at once. A slow database or Google
+ * response is retried on the next run; only five failures in a row mark the source as failed.
+ */
 export async function runPeopleSync() {
   const d = await db();
   const dayAgo = new Date(Date.now() - 86400000).toISOString();
@@ -108,13 +162,24 @@ export async function runPeopleSync() {
   const { data } = await d.from('people_db_sources').select('*').eq('kind', 'google_sheet').in('status', ['queued', 'syncing']).order('updated_at');
   const started = Date.now();
   let chunks = 0;
-  for (const src of (data ?? []) as Source[]) {
+  for (const src of (data ?? []) as (Source & { lease_until?: string | null })[]) {
+    if (Date.now() - started >= 20000) break;
+    const nowIso = new Date().toISOString();
+    const { data: claimed } = await d.from('people_db_sources').update({ lease_until: new Date(Date.now() + 90000).toISOString() })
+      .eq('id', src.id).or(`lease_until.is.null,lease_until.lt.${nowIso}`).select('id');
+    if (!claimed?.length) continue;
     try {
       while (Date.now() - started < 20000) { chunks++; if (await syncChunk(src)) break; }
     } catch (e) {
-      await d.from('people_db_sources').update({ status: 'error', last_error: (e as Error).message.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', src.id);
+      const msg = (e as Error).message;
+      const fails = ((src.mapping as StoredMapping & { _fails?: number })._fails ?? 0) + 1;
+      const transient = fails < 5 && (isTimeout(msg) || /fetch failed|network|ECONNRESET|5\d\d|Couldn't read the sheet/i.test(msg));
+      await d.from('people_db_sources').update(transient
+        ? { mapping: { ...src.mapping, _fails: fails }, last_error: `Retrying (attempt ${fails + 1} of 5): ${msg.slice(0, 300)}`, updated_at: new Date().toISOString() }
+        : { status: 'error', last_error: msg.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', src.id);
+    } finally {
+      await d.from('people_db_sources').update({ lease_until: null }).eq('id', src.id);
     }
-    if (Date.now() - started >= 20000) break;
   }
   return { chunks };
 }

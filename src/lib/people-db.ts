@@ -14,7 +14,7 @@ export type SheetTab = { gid: string; name: string };
  * Saved with a source. Sheet sources can read several tabs: `_tabs` lists them, `_allTabs` re-reads the tab list on
  * every sync so new tabs are picked up, and `_tab` / `_rows` track progress through the tabs during a sync.
  */
-export type StoredMapping = Mapping & { _headers?: string[]; _custom?: CustomMap; _tabs?: SheetTab[]; _allTabs?: boolean; _tab?: number; _rows?: number };
+export type StoredMapping = Mapping & { _headers?: string[]; _custom?: CustomMap; _tabs?: SheetTab[]; _allTabs?: boolean; _tab?: number; _rows?: number; _fails?: number };
 
 /** Merges the header rows of several tabs/sheets: every column name once, in first-seen order. */
 export function unionHeaders(lists: string[][]): string[] {
