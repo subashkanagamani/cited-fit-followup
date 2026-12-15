@@ -133,14 +133,27 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
       ? await db.from("outreach_action_events").select("account_id,campaign_id,kind,created_at").in("account_id", accountIds).in("status", ["reserved", "sent", "uncertain"]).order("created_at", { ascending: false }).limit(5000)
       : { data: [], error: null };
     if (historyError) throw historyError;
-    const ready = orderLinkedinQueue(unblocked.filter(c => c.action !== "__resolved"), history ?? []).slice(0, Math.min(100, Math.max(20, max * 8)));
-    const { data: rows, error: rowsError } = ready.length ? await db.from("linkedin_tasks").select("*").in("id", ready.map((r) => r.id)) : { data: [], error: null };
-    if (rowsError) throw new Error(rowsError.message);
-    const order = new Map(ready.map((r, i) => [r.id, i]));
-    const tasks = (rows ?? []).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    // Spacing and limits belong to each LinkedIn account, not the workspace: every account gets its own
+    // short queue and its own turn in every run, so ten accounts act in parallel, each at its own pace.
+    const ordered = orderLinkedinQueue(unblocked.filter(c => c.action !== "__resolved"), history ?? []);
+    const perAccount = new Map<string, string[]>();
+    for (const c of ordered) { const k = c.sender_account_id ?? ""; const list = perAccount.get(k) ?? []; if (list.length < 15) { list.push(c.id); perAccount.set(k, list); } }
+    const ready = [...perAccount.values()].flat().slice(0, 600);
+    const rows: Database["public"]["Tables"]["linkedin_tasks"]["Row"][] = [];
+    for (let i = 0; i < ready.length; i += 100) {
+      const { data, error: rowsError } = await db.from("linkedin_tasks").select("*").in("id", ready.slice(i, i + 100));
+      if (rowsError) throw new Error(rowsError.message);
+      rows.push(...(data ?? []));
+    }
+    const order = new Map(ready.map((id, i) => [id, i]));
+    const queues = new Map<string, typeof rows>();
+    for (const r of rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))) { const k = r.sender_account_id ?? ""; queues.set(k, [...(queues.get(k) ?? []), r]); }
     const startOfDay = new Date(); startOfDay.setUTCHours(0, 0, 0, 0);
-    for (const t of tasks ?? []) {
-      if (processed >= max) break;
+    // One action per account per run; the account's own spacing (min_interval_minutes / next_action_at) decides when it is next due.
+    const runAccount = async (tasks: typeof rows) => {
+    let acted = 0;
+    for (const t of tasks) {
+      if (acted >= 1 || processed >= max) break;
       const now = new Date();
       const update = async (values: Database["public"]["Tables"]["linkedin_tasks"]["Update"]) => {
         const { error } = await db.from("linkedin_tasks").update(values).eq("id", t.id);
@@ -223,7 +236,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           const matched=conditionMatches(t.condition,!!enr.connected_at,!!enr.replied_at);const target=branchTarget(matched,t.step_order,camp.steps.length,t.branch_true,t.branch_false);
           if(target>t.step_order+1)await db.from('linkedin_tasks').update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq('campaign_id',camp.id).eq('contact_id',contact.id).gt('step_order',t.step_order).lt('step_order',target).in('status',['pending','paused']);
           if(!matched){await update({status:'done',done_at:now.toISOString(),error:'Moved to the No path'});continue;}
-          const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;processed++;
+          const {data:reservation,error:reserveError}=await db.rpc('outreach_reserve_action',{_account:acct.id,_kind:'message',_contact:contact.id,_campaign:camp.id,_task:t.id});if(reserveError)throw reserveError;eventId=reservation;actionStarted=true;(processed++, acted++);
           const {sendOutreachChannel}=await import('./outreach-channels.server');const providerId=await sendOutreachChannel(t.action,t.variant==='B'&&t.alternate_message?t.alternate_message:t.message,contact,camp.workspace_id,camp.id,t.id);
           await db.from('outreach_action_events').update({status:'sent',provider_id:providerId}).eq('id',reservation);await update({status:'done',done_at:now.toISOString(),provider_result_id:providerId,error:null});
           await db.from('activities').insert({entity_type:'contact',entity_id:contact.id,kind:t.action,summary:`Sequence: ${t.action.replaceAll('_',' ')}`,owner_id:t.owner_id,workspace_id:camp.workspace_id});
@@ -275,14 +288,14 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           // One reservation covers opening the visited profile and clicking Connect, like a person returning to it.
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"invite",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
-          processed++;
+          (processed++, acted++);
           await bill('invite-profile');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
         } else {
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
-          processed++;
+          (processed++, acted++);
           await bill('view');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           const completedViewEvent = eventId;
@@ -318,7 +331,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         const applyBranch=async()=>{if(target>t.step_order+1)await db.from("linkedin_tasks").update({status: "not_taken", done_at: now.toISOString(), error: "Not on this lead's path"}).eq("campaign_id",camp.id).eq("contact_id",contact.id).gt("step_order",t.step_order).lt("step_order",target).in("status",["pending","paused"]);};
         if (!matched) { await releaseReservation("Moved to the No path"); await update({ status: "done", done_at: now.toISOString(), error: "Moved to the No path" });await applyBranch(); continue; }
         const text = individual?.body ?? personalizeMessage(t.variant === "B" && t.alternate_message ? t.alternate_message : t.message || "", contact);
-        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;await bill(kind);actionStarted=true;processed++;};
+        const reserveSend=async(kind:string)=>{const {data:id,error}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:kind,_contact:contact.id,_campaign:camp.id,_task:t.id});if(error)throw error;eventId=id;await bill(kind);actionStarted=true;(processed++, acted++);};
         if (t.action === "view_profile" && stepDefinition.do === "like_post") {
           // Like the lead's most recent post during the visit (a light touch before a request or message).
           if (!providerId) throw new Error("LinkedIn did not return a profile identifier");
@@ -416,6 +429,18 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
         }
       }
     }
+    };
+    // A few accounts at a time keeps each run inside the runtime's connection and time limits.
+    // Skip accounts that are resting, paused or still inside their own spacing window before reading their tasks.
+    const { data: acctRows } = await db.from("unipile_accounts").select("id,paused,status,next_action_at,min_interval_minutes").in("id", [...queues.keys()].filter(Boolean));
+    const lastAt = new Map<string, number>();
+    for (const e of history ?? []) if (e.account_id) lastAt.set(e.account_id, Math.max(lastAt.get(e.account_id) ?? 0, new Date(e.created_at).getTime()));
+    const nowMs = Date.now();
+    const due = (id: string) => { const a = acctRows?.find(r => r.id === id); if (!a) return true; if (a.paused || a.status !== "ok") return false; if (a.next_action_at && new Date(a.next_action_at).getTime() > nowMs) return false; return (lastAt.get(id) ?? 0) + (a.min_interval_minutes ?? 2) * 60000 <= nowMs; };
+    // Accounts that acted least recently go first, so no account waits behind the others.
+    const accounts = [...queues.entries()].filter(([id]) => due(id)).sort(([a], [b]) => (lastAt.get(a) ?? 0) - (lastAt.get(b) ?? 0)).map(([, list]) => list);
+    const runStarted = Date.now();
+    for (let i = 0; i < accounts.length && processed < max && Date.now() - runStarted < 20000; i += 4) await Promise.all(accounts.slice(i, i + 4).map(runAccount));
     return { processed };
   } finally { await db.from("linkedin_runner_leases").delete().eq("name", "runner").eq("token", token); }
 }

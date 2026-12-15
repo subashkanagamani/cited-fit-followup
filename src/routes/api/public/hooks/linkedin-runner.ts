@@ -13,9 +13,9 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const expected = (data?.config as Record<string, string> | undefined)?.["token"];
         if (cronFailure && (!expected || expected !== token)) return new Response("Unauthorized", { status: 401 });
         const u = await import("@/lib/unipile.server");
-        // Keep this invocation focused on one LinkedIn action. Acceptance sync and email sequences
-        // have independent schedules, so a slow provider call cannot starve either workflow.
-        const result = await u.runDueLinkedinTasks(1);
+        // Every LinkedIn account that is due gets one action per run (each account keeps its own spacing),
+        // up to 25 accounts per minute. Acceptance sync and email sequences run on their own schedules.
+        const result = await u.runDueLinkedinTasks(25);
         return Response.json(result);
       },
     },
