@@ -18,6 +18,8 @@ import { sameContact } from '@/lib/contact-identity';
 import { initials, shortWhen } from '@/lib/dates';
 import { usePagination } from '@/hooks/usePagination';
 import { PageHeader } from './PageHeader';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { useProspectCounts } from '@/lib/prospect-counts';
 import { StageBadge } from './StageBadge';
 import { ListPagination } from './ListPagination';
@@ -34,6 +36,8 @@ const LINKEDIN: Record<string, [string, string]> = { connected: ['Connected', 'b
 
 /** People: one Add menu, three filters, and columns that say where each prospect stands. */
 export function ProspectsTable() {
+  // The internal people database (Find people) is for platform admins only.
+  const { data: platformAdmin } = useQuery({ queryKey: ['platform-admin-access'], queryFn: async () => { const { data, error } = await supabase.rpc('is_platform_admin'); if (error) throw error; return !!data; } });
   const navigate = useNavigate();
   const cfg = ENTITIES.contacts;
   const extra = useCustomFieldDefs();
@@ -79,6 +83,7 @@ export function ProspectsTable() {
   return (
     <div className="space-y-5">
       <PageHeader title="Prospects" subtitle={`${contacts.length} people · ${companies.length} companies · ${lists.length} ${lists.length === 1 ? 'list' : 'lists'}`} counts={{ ...tabCounts, '/prospects': contacts.length, '/companies': companies.length, '/lists': lists.length }}>
+        {platformAdmin && <Button variant="outline" className="h-10" asChild><Link to="/find-people"><Search className="size-4" />Find people</Link></Button>}
         <Button variant="outline" className="h-10" onClick={() => download('prospects.csv', toCsv(rows, cfg.fields.map(f => f.key)))}>Export</Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button className="h-10"><Plus />Add prospects<ChevronDown className="ml-1 border-l border-primary-foreground/30 pl-2" /></Button></DropdownMenuTrigger>

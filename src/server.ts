@@ -61,6 +61,7 @@ export default {
         "/api/public/jobs/email-sequences",
         "/api/public/jobs/workspace-reports",
         "/api/public/jobs/lead-research",
+        "/api/public/jobs/people-sync",
       ];
       if (waitUntil && request.method === "POST" && scheduled.includes(path)) {
         const raw = await request.arrayBuffer();

@@ -5,6 +5,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
 import { ConsoleOverview, ConsolePlans, ConsoleSettings, ConsoleWorkspaces } from '@/components/admin/ConsoleViews';
 import { setConsoleAdmin } from '@/lib/platform-console.functions';
+import { PeopleData } from '@/components/admin/PeopleData';
 import { getPlatformStats, getPlatformWorkspace, addPlatformWorkspaceNote, setPlatformWorkspaceStatusAudited, listPlatformUsers, setPlatformUserAccess, getPlatformHealth, setInquiryStatus } from '@/lib/platform-admin.functions';
 import { pageHead } from '@/lib/page-head';
 import { PageHeader } from '@/components/crm/PageHeader';
@@ -16,7 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { usePagination } from '@/hooks/usePagination';
 import { ListPagination } from '@/components/crm/ListPagination';
 
-const TABS = [['overview', 'Overview'], ['workspaces', 'Workspaces & billing'], ['users', 'Users'], ['plans', 'Plans & pricing'], ['settings', 'Settings'], ['health', 'Health'], ['enquiries', 'Enquiries'], ['audit', 'Audit log']] as const;
+const TABS = [['overview', 'Overview'], ['workspaces', 'Workspaces & billing'], ['users', 'Users'], ['plans', 'Plans & pricing'], ['people', 'People data'], ['settings', 'Settings'], ['health', 'Health'], ['enquiries', 'Enquiries'], ['audit', 'Audit log']] as const;
 type Tab = typeof TABS[number][0];
 export const Route = createFileRoute('/_authenticated/platform-admin')({ validateSearch: (s: Record<string, unknown>): { tab?: Tab } => (TABS.some(([k]) => k === s['tab']) ? { tab: s['tab'] as Tab } : {}), head: () => pageHead('Platform administration', 'Restricted platform metrics, workspaces, users, audit and health.'), component: Admin });
 
@@ -38,6 +39,7 @@ function Admin() {
         <TabsContent value="workspaces"><ConsoleWorkspaces detail={(id) => <WorkspaceDetail id={id} />} /></TabsContent>
         <TabsContent value="users"><Users /></TabsContent>
         <TabsContent value="plans"><ConsolePlans /></TabsContent>
+        <TabsContent value="people"><PeopleData /></TabsContent>
         <TabsContent value="settings"><ConsoleSettings /></TabsContent>
         <TabsContent value="health"><Health part="health" /></TabsContent>
         <TabsContent value="enquiries"><Health part="enquiries" /></TabsContent>

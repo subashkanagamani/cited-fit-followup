@@ -7,7 +7,7 @@ export const SECTIONS = [
   { key: 'home', label: 'Home', to: '/home', extra: ['/dashboard', '/recommendations'], tabs: [] },
   { key: 'inbox', label: 'Inbox', to: '/inbox', extra: [], tabs: [] },
   { key: 'campaigns', label: 'Campaigns', to: '/campaigns', extra: ['/campaign-details', '/sequences', '/email', '/whatsapp', '/ai-outreach', '/campaign-review'], tabs: [] },
-  { key: 'prospects', label: 'Prospects', to: '/prospects', extra: ['/contacts', '/segments', '/lead-finder'], tabs: [
+  { key: 'prospects', label: 'Prospects', to: '/prospects', extra: ['/contacts', '/segments', '/lead-finder', '/find-people'], tabs: [
     { to: '/prospects', label: 'People' },
     { to: '/companies', label: 'Companies' },
     { to: '/lists', label: 'Lists' },
