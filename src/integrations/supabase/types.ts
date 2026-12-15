@@ -3465,6 +3465,160 @@ export type Database = {
           },
         ]
       }
+      people_db: {
+        Row: {
+          city: string | null
+          company_domain: string | null
+          company_linkedin: string | null
+          company_name: string | null
+          country: string | null
+          dedupe_key: string
+          department: string | null
+          email: string | null
+          email_status: string | null
+          employees: number | null
+          extra: NonNullable<Json>
+          first_name: string | null
+          full_name: string | null
+          id: string
+          industry: string | null
+          keywords: string | null
+          last_name: string | null
+          last_run: string | null
+          linkedin_url: string | null
+          phone: string | null
+          seniority: string | null
+          source_id: string | null
+          state: string | null
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          company_domain?: string | null
+          company_linkedin?: string | null
+          company_name?: string | null
+          country?: string | null
+          dedupe_key: string
+          department?: string | null
+          email?: string | null
+          email_status?: string | null
+          employees?: number | null
+          extra?: NonNullable<Json>
+          first_name?: string | null
+          full_name?: string | null
+          id?: string
+          industry?: string | null
+          keywords?: string | null
+          last_name?: string | null
+          last_run?: string | null
+          linkedin_url?: string | null
+          phone?: string | null
+          seniority?: string | null
+          source_id?: string | null
+          state?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          city?: string | null
+          company_domain?: string | null
+          company_linkedin?: string | null
+          company_name?: string | null
+          country?: string | null
+          dedupe_key?: string
+          department?: string | null
+          email?: string | null
+          email_status?: string | null
+          employees?: number | null
+          extra?: NonNullable<Json>
+          first_name?: string | null
+          full_name?: string | null
+          id?: string
+          industry?: string | null
+          keywords?: string | null
+          last_name?: string | null
+          last_run?: string | null
+          linkedin_url?: string | null
+          phone?: string | null
+          seniority?: string | null
+          source_id?: string | null
+          state?: string | null
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_db_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "people_db_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people_db_sources: {
+        Row: {
+          auto_sync: boolean
+          created_at: string
+          created_by: string | null
+          cursor_row: number
+          gid: string
+          id: string
+          imported_rows: number
+          kind: string
+          last_error: string | null
+          last_synced_at: string | null
+          mapping: NonNullable<Json>
+          name: string
+          run_id: string | null
+          sheet_id: string | null
+          status: string
+          total_rows: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_sync?: boolean
+          created_at?: string
+          created_by?: string | null
+          cursor_row?: number
+          gid?: string
+          id?: string
+          imported_rows?: number
+          kind: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          mapping?: NonNullable<Json>
+          name: string
+          run_id?: string | null
+          sheet_id?: string | null
+          status?: string
+          total_rows?: number | null
+          updated_at?: string
+        }
+        Update: {
+          auto_sync?: boolean
+          created_at?: string
+          created_by?: string | null
+          cursor_row?: number
+          gid?: string
+          id?: string
+          imported_rows?: number
+          kind?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          mapping?: NonNullable<Json>
+          name?: string
+          run_id?: string | null
+          sheet_id?: string | null
+          status?: string
+          total_rows?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       people_search_history: {
         Row: {
           account_id: string
@@ -5163,6 +5317,8 @@ export type Database = {
         Args: { _role: string; _user: string }
         Returns: undefined
       }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
       stage_lead_import: {
         Args: { _job: string; _offset: number; _rows: Json }
         Returns: number
