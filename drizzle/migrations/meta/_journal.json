@@ -120,6 +120,13 @@
       "when": 1797316603665,
       "tag": "0016_restrict_linkedin_slug_to_service_role",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797332207898,
+      "tag": "0017_people_sync_speed",
+      "breakpoints": true
     }
   ]
 }

@@ -3580,6 +3580,7 @@ export type Database = {
           last_run: string | null
           linkedin_url: string | null
           phone: string | null
+          row_hash: string | null
           seniority: string | null
           source_id: string | null
           state: string | null
@@ -3608,6 +3609,7 @@ export type Database = {
           last_run?: string | null
           linkedin_url?: string | null
           phone?: string | null
+          row_hash?: string | null
           seniority?: string | null
           source_id?: string | null
           state?: string | null
@@ -3635,6 +3637,7 @@ export type Database = {
           last_run?: string | null
           linkedin_url?: string | null
           phone?: string | null
+          row_hash?: string | null
           seniority?: string | null
           source_id?: string | null
           state?: string | null
@@ -3663,6 +3666,7 @@ export type Database = {
           kind: string
           last_error: string | null
           last_synced_at: string | null
+          lease_until: string | null
           mapping: NonNullable<Json>
           name: string
           run_id: string | null
@@ -3683,6 +3687,7 @@ export type Database = {
           kind: string
           last_error?: string | null
           last_synced_at?: string | null
+          lease_until?: string | null
           mapping?: NonNullable<Json>
           name: string
           run_id?: string | null
@@ -3702,6 +3707,7 @@ export type Database = {
           kind?: string
           last_error?: string | null
           last_synced_at?: string | null
+          lease_until?: string | null
           mapping?: NonNullable<Json>
           name?: string
           run_id?: string | null
