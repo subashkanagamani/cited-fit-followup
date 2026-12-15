@@ -27,6 +27,39 @@ import { usePagination } from "@/hooks/usePagination";
 import { ACTION_LABEL, fillStep, finishLinkedinStep } from "@/lib/linkedin-steps";
 import { ListPagination } from "@/components/crm/ListPagination";
 import { Switch } from "@/components/ui/switch";
+import { linkedinLeadRunway } from "@/lib/lead-runway.functions";
+
+type Runway = Awaited<ReturnType<typeof linkedinLeadRunway>>[number];
+
+/** Leads still waiting for a connection request on this account, per campaign, and when they run out at its limits. */
+function LeadsLeft({ r }: { r: Runway | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!r) return null;
+  const days = r.runOut?.days;
+  const tone = r.waiting === 0 ? "border-destructive bg-destructive/5" : days !== undefined && days <= 3 ? "border-warning bg-warning-soft" : "bg-muted/30";
+  const when = r.waiting === 0 ? "No leads left — this account has nothing to send" : r.blocked ? `${r.blocked}, so nothing is being sent` : !r.runOut ? "Can't estimate (requests are set to 0)" : days === 0 ? "Runs out today" : `Runs out around ${format(new Date(r.runOut.date), "EEE d MMM")} (in ${days} day${days === 1 ? "" : "s"})`;
+  return (
+    <div className={`space-y-2 rounded-md border p-3 text-sm ${tone}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p><span className="text-lg font-semibold tabular-nums">{r.waiting.toLocaleString("en-IN")}</span> leads left to invite</p>
+        <p className="text-xs text-muted-foreground">{r.sent7} sent in the last 7 days · up to {Number.isFinite(r.perWeek) ? r.perWeek : "—"}/week at current limits</p>
+      </div>
+      <p className={r.waiting === 0 || (days !== undefined && days <= 3) ? "font-medium" : "text-muted-foreground"}>{when}{r.waiting > 0 && days !== undefined && days <= 3 ? " — add more leads to a campaign on this account soon." : r.waiting === 0 ? " — add leads to a campaign on this account." : ""}</p>
+      {r.onHold > 0 && <p className="text-xs text-muted-foreground">Plus {r.onHold.toLocaleString("en-IN")} in paused campaigns (not counted).</p>}
+      {r.campaigns.length > 0 && <button type="button" className="text-xs text-primary hover:underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} campaigns ({r.campaigns.length})</button>}
+      {open && (
+        <ul className="space-y-1 text-xs">
+          {r.campaigns.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-2">
+              <span className="truncate">{c.name}{!c.running && <span className="ml-1 text-muted-foreground">(not running)</span>}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground"><span className="font-medium text-foreground">{c.waiting}</span> left · {c.invited} invited</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export const Route = createFileRoute("/_authenticated/linkedin")({
   validateSearch: z.object({ li_connected: z.coerce.string().optional().catch(undefined), li_error: z.coerce.string().optional().catch(undefined), tab: z.enum(["campaigns", "inbox", "tasks", "reports"]).optional().catch(undefined) }),
@@ -49,6 +82,8 @@ function AutomationAccounts() {
   const status = useServerFn(getIntegrationStatus);
   const { data: integ } = useQuery({ queryKey: ["integrations"], queryFn: () => status() });
   const { data: accounts = [] } = useQuery({ queryKey: ["unipile-accounts"], queryFn: () => list(), refetchInterval: 15000 });
+  const runwayFn = useServerFn(linkedinLeadRunway);
+  const { data: runway = [] } = useQuery({ queryKey: ["linkedin-lead-runway"], queryFn: () => runwayFn(), refetchInterval: 120000 });
   const connect = async () => {
     try { window.location.href = (await start()).url; } catch (e) { toast.error((e as Error).message); }
   };
@@ -81,6 +116,7 @@ function AutomationAccounts() {
               </div>
             )}
             {a.last_error && <p className="text-xs text-destructive">{a.last_error}</p>}
+            <LeadsLeft r={runway.find((r) => r.id === a.id)} />
             <form className="flex flex-wrap items-end gap-2" onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
