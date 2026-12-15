@@ -292,6 +292,7 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
           await bill('invite-profile');
           profile = await u.call(`/users/${encodeURIComponent(slug)}?account_id=${aid}`);
           await db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id);
+          await fillMissingFromProfile(db, contact, profile);
         } else {
           const {data:reservation,error:reserveError}=await db.rpc("outreach_reserve_action",{_account:acct.id,_kind:"view",_contact:contact.id,_campaign:camp.id,_task:t.id});
           if(reserveError){if(/budget|spacing|vacation|paused|suppressed/i.test(reserveError.message))continue;throw reserveError;}eventId=reservation;
@@ -304,6 +305,8 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
             completedViewEvent ? db.from("outreach_action_events").update({status:"sent"}).eq("id",completedViewEvent) : Promise.resolve(),
             t.action === "view_profile" ? db.from("contacts").update({ linkedin_provider_id: String(profile["provider_id"] ?? "") || null, linkedin_public_id: String(profile["public_identifier"] ?? slug) }).eq("id", contact.id) : Promise.resolve(),
           ]);
+          // Missing company, title and location are filled from this same visit (no extra LinkedIn request).
+          await fillMissingFromProfile(db, contact, profile);
           eventId=null;
           if (isInvite) {
             // Visit now, invite on a later account slot; do not add an hours-long batching delay.
@@ -465,6 +468,47 @@ export function profileToContact(p: Record<string, unknown>) {
     linkedin_status: p["network_distance"] === "FIRST_DEGREE" || p["network_distance"] === "DISTANCE_1" ? "connected" : "none",
     source: "linkedin",
   };
+}
+
+/** Company in a LinkedIn profile: the current job when experience is included, else "Title at Company" in the headline. */
+export function profileCompany(p: Record<string, unknown>): string | null {
+  const jobs = (p["work_experience"] ?? p["experience"]) as { company?: unknown; end?: unknown; current?: unknown }[] | undefined;
+  if (Array.isArray(jobs) && jobs.length) {
+    const job = jobs.find((j) => j.current === true || !j.end) ?? jobs[0];
+    const name = String(job?.company ?? "").trim();
+    if (name.length >= 2 && name.length <= 120) return name;
+  }
+  const headline = String(p["headline"] ?? "");
+  // "Looking at…", "Helping founders at…" and similar are not "Title at Company".
+  if (/^\s*(looking|open|seeking|exploring|helping|working|passionate|ex[- ])/i.test(headline)) return null;
+  const m = /(?:\bat|@)\s*([^|•·,;()@]+)/i.exec(headline);
+  const name = m?.[1]?.replace(/\s+[-–—].*$/, "").trim() ?? "";
+  return name.length >= 2 && name.length <= 100 && !/^(stealth|the moment|scale|work)$/i.test(name) ? name : null;
+}
+
+/**
+ * Fills a contact's empty fields (title, headline, city, country, company) from a profile the campaign has just
+ * visited anyway, so enrichment adds no LinkedIn activity. Existing values are never overwritten; failures are ignored.
+ */
+export async function fillMissingFromProfile(db: Awaited<ReturnType<typeof admin>>, contact: Record<string, any>, profile: Record<string, unknown>) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  try {
+    if (!profile["headline"] && !profile["location"] && !profile["work_experience"]) return;
+    const m = profileToContact(profile);
+    const patch: Record<string, string> = {};
+    if (!contact["job_title"] && m.job_title) patch["job_title"] = m.job_title;
+    if (!contact["headline"] && m.headline) patch["headline"] = m.headline;
+    if (!contact["city"] && m.city) patch["city"] = m.city;
+    if (!contact["country"] && m.country) patch["country"] = m.country;
+    if (!contact["company_id"] && contact["workspace_id"]) {
+      const name = profileCompany(profile);
+      if (name) {
+        const { data: found } = await db.from("companies").select("id").eq("workspace_id", contact["workspace_id"]).ilike("name", name.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(1).maybeSingle();
+        const id = found?.id ?? (await db.from("companies").insert({ name, workspace_id: contact["workspace_id"], owner_id: contact["owner_id"] ?? null }).select("id").single()).data?.id;
+        if (id) patch["company_id"] = id;
+      }
+    }
+    if (Object.keys(patch).length) await db.from("contacts").update(patch).eq("id", contact["id"]);
+  } catch { /* enrichment is best-effort and must never block sending */ }
 }
 
 // ---------- Webhooks (acceptances & replies) ----------
