@@ -134,48 +134,89 @@ export const uploadPeopleBatch = createServerFn({ method: 'POST' }).middleware([
   return { saved };
 });
 
+const list = (n: number, len = 100) => z.array(z.string().max(len)).max(n).optional();
 const filtersSchema = z.object({
-  q: z.string().max(200).optional(), titles: z.array(z.string().max(100)).max(30).optional(), seniority: z.array(z.string().max(60)).max(20).optional(),
-  departments: z.array(z.string().max(60)).max(20).optional(), locations: z.array(z.string().max(100)).max(30).optional(), companies: z.array(z.string().max(150)).max(50).optional(),
-  industries: z.array(z.string().max(100)).max(30).optional(), keywords: z.array(z.string().max(100)).max(30).optional(),
-  employeesMin: z.number().int().min(0).nullable().optional(), employeesMax: z.number().int().min(0).nullable().optional(), hasEmail: z.boolean().optional(), hasPhone: z.boolean().optional(),
-  custom: z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,60}$/), value: z.string().max(100) })).max(10).optional(),
+  q: z.string().max(200).optional(), names: list(30),
+  titles: list(40), titles_not: list(40), seniority: list(20, 60), seniority_not: list(20, 60), departments: list(20, 80), departments_not: list(20, 80),
+  locations: list(40), locations_not: list(40), companies: list(100, 150), companies_not: list(300, 150), industries: list(30), industries_not: list(30),
+  keywords: list(30), keywords_not: list(30), email_status: list(10, 60),
+  employees_min: z.number().int().min(0).nullable().optional(), employees_max: z.number().int().min(0).nullable().optional(),
+  email: z.enum(['has', 'missing']).optional(), phone: z.enum(['has', 'missing']).optional(), linkedin: z.enum(['has', 'missing']).optional(),
+  custom: z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,60}$/), op: z.enum(['contains', 'not_contains', 'has', 'empty']), value: z.string().max(100) })).max(10).optional(),
+  sources: z.array(z.string().uuid()).max(50).optional(), updated_days: z.number().int().min(1).max(3650).nullable().optional(),
+  not_connected_to: z.array(z.string().uuid()).max(50).optional(), connected_to: z.array(z.string().uuid()).max(50).optional(), not_prospect: z.boolean().optional(),
 });
-// PostgREST or-filters use commas and parentheses as syntax, so strip them (and wildcards) from user text.
-const term = (s: string) => s.replace(/[,()*%\\:"]/g, ' ').replace(/\s+/g, ' ').trim();
-const anyOf = (cols: string[], values: string[] | undefined) => {
-  const parts = (values ?? []).map(term).filter(Boolean).flatMap(v => cols.map(c => `${c}.ilike.*${v}*`));
-  return parts.length ? parts.join(',') : null;
-};
+const SORTS = ['default', 'name', 'company', 'employees_desc', 'employees_asc', 'recent'] as const;
 
-export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ filters: filtersSchema, page: z.number().int().min(1).max(500), pageSize: z.number().int().min(10).max(100) }).parse(v)).handler(async ({ data, context }) => {
+async function currentWorkspace(context: unknown): Promise<string> {
+  const { data, error } = await (context as Ctx).supabase.rpc('current_workspace_id');
+  if (error || !data) throw new Error('Choose a workspace first.');
+  return String(data);
+}
+
+/** LinkedIn accounts in the current workspace must be checked before they are used in a filter. */
+async function ownAccounts(db: Loose, ws: string, ids: string[] | undefined) {
+  if (!ids?.length) return;
+  const { data } = await db.from('unipile_accounts').select('id').eq('workspace_id', ws).in('id', ids);
+  if ((data ?? []).length !== new Set(ids).size) throw new Error('That LinkedIn account is not in this workspace.');
+}
+
+export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ filters: filtersSchema, page: z.number().int().min(1).max(1000), pageSize: z.number().int().min(10).max(100), sort: z.enum(SORTS).optional() }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
+  const ws = await currentWorkspace(context);
   const f: PeopleFilters = data.filters;
-  let q = db.from('people_db').select('id,full_name,first_name,last_name,title,seniority,department,email,email_status,phone,linkedin_url,company_name,company_domain,company_linkedin,industry,employees,city,state,country,keywords,extra', { count: 'estimated' });
-  const groups = [
-    anyOf(['full_name', 'title', 'company_name', 'email'], f.q ? [f.q] : []),
-    anyOf(['title'], f.titles), anyOf(['seniority'], f.seniority), anyOf(['department'], f.departments),
-    anyOf(['city', 'state', 'country'], f.locations), anyOf(['company_name', 'company_domain'], f.companies),
-    anyOf(['industry'], f.industries), anyOf(['keywords', 'industry', 'title'], f.keywords),
-  ];
-  for (const g of groups) if (g) q = q.or(g);
-  if (f.employeesMin != null) q = q.gte('employees', f.employeesMin);
-  if (f.employeesMax != null) q = q.lte('employees', f.employeesMax);
-  if (f.hasEmail) q = q.not('email', 'is', null);
-  if (f.hasPhone) q = q.not('phone', 'is', null);
-  for (const c of f.custom ?? []) { const v = term(c.value); q = v ? q.ilike(`extra->>${c.key}`, `%${v}%`) : q.not(`extra->>${c.key}`, 'is', null); }
-  const from = (data.page - 1) * data.pageSize;
-  const { data: rows, count, error } = await q.order('id').range(from, from + data.pageSize - 1);
-  if (error) throw new Error(/timeout/i.test(error.message) ? 'That search took too long. Add a filter such as job title or location and try again.' : error.message);
-  // Mark people already saved as prospects in the current workspace.
-  const people = (rows ?? []) as Pick<Database['public']['Tables']['people_db']['Row'], 'id' | 'extra' | typeof PEOPLE_FIELDS[number]>[];
+  await ownAccounts(db, ws, [...(f.not_connected_to ?? []), ...(f.connected_to ?? [])]);
+  const rpc = (db as unknown as { rpc: (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> });
+  const { data: res, error } = await rpc.rpc.bind(db)('search_people_db', { p_filters: f, p_workspace: ws, p_limit: data.pageSize, p_offset: (data.page - 1) * data.pageSize, p_sort: data.sort ?? 'default' });
+  if (error) throw new Error(/timeout|canceling statement/i.test(error.message) ? 'That search took too long. Add a filter such as job title or location and try again.' : error.message);
+  const out = (res ?? { rows: [], total: 0, capped: false }) as { rows: (Pick<Database['public']['Tables']['people_db']['Row'], 'id' | 'extra' | 'updated_at' | typeof PEOPLE_FIELDS[number]>)[]; total: number; capped: boolean };
+  const people = out.rows ?? [];
+  // Mark people already saved as prospects, and which connected LinkedIn accounts already know them.
   const c = context as Ctx;
   const emails = people.flatMap(p => p.email ? [p.email] : []), links = people.flatMap(p => p.linkedin_url ? [p.linkedin_url] : []);
   const saved = new Set<string>();
-  const { data: ws } = await c.supabase.rpc('current_workspace_id');
+  const connectedBy = new Map<string, string[]>();
   if (emails.length) { const { data: hit } = await c.supabase.from('contacts').select('email').eq('workspace_id', ws).in('email', emails); for (const h of hit ?? []) if (h.email) saved.add(String(h.email).toLowerCase()); }
-  if (links.length) { const { data: hit } = await c.supabase.from('contacts').select('linkedin_url').eq('workspace_id', ws).in('linkedin_url', links); for (const h of hit ?? []) if (h.linkedin_url) saved.add(String(h.linkedin_url).toLowerCase()); }
-  return { rows: people.map(p => ({ ...p, saved: (!!p.email && saved.has(p.email)) || (!!p.linkedin_url && saved.has(p.linkedin_url.toLowerCase())) })), total: count ?? 0 };
+  if (links.length) {
+    const { data: hit } = await c.supabase.from('contacts').select('linkedin_url').eq('workspace_id', ws).in('linkedin_url', links); for (const h of hit ?? []) if (h.linkedin_url) saved.add(String(h.linkedin_url).toLowerCase());
+    const { data: rel } = await db.from('linkedin_connections').select('linkedin_url,account_id').eq('workspace_id', ws).in('linkedin_url', links);
+    for (const r of (rel ?? []) as { linkedin_url: string; account_id: string }[]) connectedBy.set(r.linkedin_url, [...(connectedBy.get(r.linkedin_url) ?? []), r.account_id]);
+  }
+  return {
+    rows: people.map(p => ({ ...p, saved: (!!p.email && saved.has(p.email)) || (!!p.linkedin_url && saved.has(p.linkedin_url.toLowerCase())), connected_by: p.linkedin_url ? connectedBy.get(p.linkedin_url) ?? [] : [] })),
+    total: out.total ?? 0, capped: !!out.capped,
+  };
+});
+
+/** Most common values of a field (seniority, department, industry, locations, email status) for filter suggestions. */
+export const peopleFacets = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ field: z.enum(['seniority', 'department', 'industry', 'country', 'state', 'city', 'email_status']) }).parse(v)).handler(async ({ data, context }) => {
+  const db = await adminDb(context);
+  const rpc = (db as unknown as { rpc: (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> });
+  const { data: rows, error } = await rpc.rpc.bind(db)('people_db_facets', { p_field: data.field, p_limit: 40 });
+  if (error) throw new Error(error.message);
+  return ((rows ?? []) as { value: string; n: number }[]).map(r => ({ value: r.value, n: Number(r.n) }));
+});
+
+/** The current workspace's LinkedIn accounts with their connection-sync state. */
+export const listConnectionAccounts = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const db = await adminDb(context);
+  const ws = await currentWorkspace(context);
+  const { data: accounts } = await db.from('unipile_accounts').select('id,name,status').eq('workspace_id', ws).order('created_at');
+  const ids = ((accounts ?? []) as { id: string }[]).map(a => a.id);
+  const { data: syncs } = ids.length ? await db.from('linkedin_connection_syncs').select('account_id,status,synced_count,total,last_synced_at,last_error').in('account_id', ids) : { data: [] };
+  const byId = new Map(((syncs ?? []) as { account_id: string }[]).map(s => [s.account_id, s]));
+  return ((accounts ?? []) as { id: string; name: string | null; status: string }[]).map(a => ({ ...a, sync: (byId.get(a.id) ?? null) as null | { status: string; synced_count: number; total: number | null; last_synced_at: string | null; last_error: string | null } }));
+});
+
+/** Starts (or restarts) syncing one account's LinkedIn connections. They re-sync daily afterwards. */
+export const syncLinkedinConnections = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ accountId: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const db = await adminDb(context);
+  const ws = await currentWorkspace(context);
+  await ownAccounts(db, ws, [data.accountId]);
+  const { error } = await db.from('linkedin_connection_syncs').upsert({ account_id: data.accountId, workspace_id: ws, status: 'queued', cursor: null, run_id: null, last_error: null, updated_at: new Date().toISOString() }, { onConflict: 'account_id' });
+  if (error) throw new Error(error.message);
+  const { runConnectionSync } = await import('./people-db.server');
+  return runConnectionSync(20000);
 });
 
 /** Copies people into the current workspace as prospects (skipping ones already there), optionally into a list. */

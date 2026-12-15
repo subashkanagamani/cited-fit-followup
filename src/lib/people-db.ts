@@ -150,7 +150,17 @@ export function parseSheetLink(url: string): { sheetId: string; gid: string } | 
 }
 
 type Opt<T> = T | undefined;
+export type CustomOp = 'contains' | 'not_contains' | 'has' | 'empty';
+export type Presence = 'has' | 'missing';
+/** Find people filters. "_not" lists exclude anyone matching any of their values. */
 export type PeopleFilters = {
-  q?: Opt<string>; titles?: Opt<string[]>; seniority?: Opt<string[]>; departments?: Opt<string[]>; locations?: Opt<string[]>; companies?: Opt<string[]>;
-  industries?: Opt<string[]>; keywords?: Opt<string[]>; employeesMin?: number | null | undefined; employeesMax?: number | null | undefined; hasEmail?: Opt<boolean>; hasPhone?: Opt<boolean>; custom?: Opt<{ key: string; value: string }[]>;
+  q?: Opt<string>; names?: Opt<string[]>;
+  titles?: Opt<string[]>; titles_not?: Opt<string[]>; seniority?: Opt<string[]>; seniority_not?: Opt<string[]>;
+  departments?: Opt<string[]>; departments_not?: Opt<string[]>; locations?: Opt<string[]>; locations_not?: Opt<string[]>;
+  companies?: Opt<string[]>; companies_not?: Opt<string[]>; industries?: Opt<string[]>; industries_not?: Opt<string[]>;
+  keywords?: Opt<string[]>; keywords_not?: Opt<string[]>; email_status?: Opt<string[]>;
+  employees_min?: number | null | undefined; employees_max?: number | null | undefined;
+  email?: Opt<Presence>; phone?: Opt<Presence>; linkedin?: Opt<Presence>;
+  custom?: Opt<{ key: string; op: CustomOp; value: string }[]>; sources?: Opt<string[]>; updated_days?: number | null | undefined;
+  not_connected_to?: Opt<string[]>; connected_to?: Opt<string[]>; not_prospect?: Opt<boolean>;
 };

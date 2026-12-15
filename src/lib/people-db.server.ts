@@ -118,3 +118,79 @@ export async function runPeopleSync() {
   }
   return { chunks };
 }
+
+/*
+ * LinkedIn connection sync: pages through each opted-in account's 1st-degree connections in Unipile and stores
+ * their profile URLs, so Find people can leave out (or keep only) people an account is already connected to.
+ * Accounts are synced only after an admin asks once; afterwards they re-sync daily. Connections no longer present
+ * after a full pass are removed.
+ */
+const RELATIONS_PAGE = 1000;
+type ConnSync = { account_id: string; workspace_id: string; status: string; cursor: string | null; run_id: string | null; synced_count: number };
+
+const connUrl = (rel: Record<string, unknown>) => {
+  const slug = String(rel['public_identifier'] ?? '').trim();
+  if (slug) { try { return `https://www.linkedin.com/in/${decodeURIComponent(slug).toLowerCase()}`; } catch { return `https://www.linkedin.com/in/${slug.toLowerCase()}`; } }
+  const m = /linkedin\.com\/in\/([^/?#\s]+)/i.exec(String(rel['public_profile_url'] ?? ''));
+  return m ? `https://www.linkedin.com/in/${decodeURIComponent(m[1]!).toLowerCase()}` : null;
+};
+
+async function syncConnectionPage(s: ConnSync, call: (p: string) => Promise<Record<string, unknown>>): Promise<boolean> {
+  const d = await db();
+  const { data: acc } = await d.from('unipile_accounts').select('unipile_account_id,status').eq('id', s.account_id).maybeSingle();
+  if (!acc) throw new Error('LinkedIn account was removed.');
+  const runId = s.run_id ?? crypto.randomUUID();
+  const fresh = !s.run_id;
+  const qs = `account_id=${encodeURIComponent(acc.unipile_account_id)}&limit=${RELATIONS_PAGE}${s.cursor ? `&cursor=${encodeURIComponent(s.cursor)}` : ''}`;
+  const r = await call(`/users/relations?${qs}`);
+  const items = (r['items'] ?? []) as Record<string, unknown>[];
+  const now = new Date().toISOString();
+  const rows = [...new Map(items.flatMap(rel => {
+    const url = connUrl(rel);
+    if (!url) return [];
+    const created = Number(rel['created_at']);
+    return [[url, {
+      account_id: s.account_id, workspace_id: s.workspace_id, linkedin_url: url.slice(0, 400), member_id: rel['member_id'] ? String(rel['member_id']) : null,
+      name: [rel['first_name'], rel['last_name']].filter(Boolean).join(' ').slice(0, 200) || null, headline: rel['headline'] ? String(rel['headline']).slice(0, 300) : null,
+      connected_at: Number.isFinite(created) && created > 0 ? new Date(created).toISOString() : null, last_run: runId, updated_at: now,
+    }]];
+  })).values()];
+  for (let i = 0; i < rows.length; i += 500) {
+    const { error } = await d.from('linkedin_connections').upsert(rows.slice(i, i + 500), { onConflict: 'account_id,linkedin_url' });
+    if (error) throw new Error(error.message);
+  }
+  const next = typeof r['cursor'] === 'string' && r['cursor'] && items.length ? (r['cursor'] as string) : null;
+  const count = (fresh ? 0 : s.synced_count) + rows.length;
+  const patch: Record<string, unknown> = { cursor: next, run_id: runId, synced_count: count, status: next ? 'syncing' : 'done', last_error: null, updated_at: now };
+  if (!next) {
+    await d.from('linkedin_connections').delete().eq('account_id', s.account_id).neq('last_run', runId);
+    Object.assign(patch, { run_id: null, total: count, last_synced_at: now });
+  }
+  const { error } = await d.from('linkedin_connection_syncs').update(patch).eq('account_id', s.account_id);
+  if (error) throw new Error(error.message);
+  Object.assign(s, patch);
+  return !next;
+}
+
+/** Scheduled (with the people sync): re-queues daily and works through queued connection syncs for up to `budgetMs`. */
+export async function runConnectionSync(budgetMs = 15000) {
+  const d = await db();
+  const dayAgo = new Date(Date.now() - 86400000).toISOString();
+  await d.from('linkedin_connection_syncs').update({ status: 'queued', cursor: null, run_id: null }).eq('status', 'done').lt('last_synced_at', dayAgo);
+  const { data } = await d.from('linkedin_connection_syncs').select('account_id,workspace_id,status,cursor,run_id,synced_count').in('status', ['queued', 'syncing']).order('updated_at');
+  if (!data?.length) return { pages: 0 };
+  const { loadUnipile } = await import('./unipile.server');
+  const up = await loadUnipile();
+  if (!up) return { pages: 0 };
+  const started = Date.now();
+  let pages = 0;
+  for (const s of data as ConnSync[]) {
+    try {
+      while (Date.now() - started < budgetMs) { pages++; if (await syncConnectionPage(s, p => up.call(p))) break; }
+    } catch (e) {
+      await d.from('linkedin_connection_syncs').update({ status: 'error', last_error: (e as Error).message.slice(0, 500), cursor: null, run_id: null, updated_at: new Date().toISOString() }).eq('account_id', s.account_id);
+    }
+    if (Date.now() - started >= budgetMs) break;
+  }
+  return { pages };
+}
