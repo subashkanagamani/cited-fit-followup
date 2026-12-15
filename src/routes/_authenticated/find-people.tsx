@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { toast } from 'sonner';
@@ -9,8 +9,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Progress } from '@/components/ui/progress';
 import { supabase } from '@/integrations/supabase/client';
-import { listConnectionAccounts, listPeopleAttributes, listPeopleSources, peopleFacets, savePeopleToProspects, searchPeopleDb, syncLinkedinConnections } from '@/lib/people-db.functions';
+import { collectPeopleIds, listConnectionAccounts, listPeopleAttributes, listPeopleSources, peopleFacets, savePeopleToProspects, searchPeopleDb, syncLinkedinConnections } from '@/lib/people-db.functions';
 import type { CustomOp, PeopleFilters, Presence } from '@/lib/people-db';
 
 export const Route = createFileRoute('/_authenticated/find-people')({ head: () => ({ meta: [{ title: 'Find people — RevoLogic' }] }), component: FindPeople });
@@ -164,6 +166,71 @@ function LinkedinConnectionsFilter({ value, onChange }: { value: Draft['li']; on
   );
 }
 
+const BULK_SIZES = [100, 500, 1000, 2500, 5000];
+
+/**
+ * Saves everyone matching the current filters (up to the chosen number) to prospects and a list.
+ * The matching people are collected first, then saved 200 at a time; the tab has to stay open while it runs.
+ */
+function SaveMatchingDialog({ open, onOpenChange, total, capped, filters, sort, defaultList, onDone }: { open: boolean; onOpenChange: (o: boolean) => void; total: number; capped: boolean; filters: PeopleFilters; sort: Sort; defaultList: string; onDone: () => void }) {
+  const collect = useServerFn(collectPeopleIds), save = useServerFn(savePeopleToProspects);
+  const max = Math.min(10000, total);
+  const [count, setCount] = useState('');
+  const [list, setList] = useState('');
+  const [phase, setPhase] = useState<null | { step: 'collect' | 'save'; done: number; of: number; created: number; existing: number }>(null);
+  const stop = useRef(false);
+  useEffect(() => { if (open) { setList(defaultList); setCount(String(Math.min(max, 500))); setPhase(null); stop.current = false; } }, [open, defaultList, max]);
+  const n = Math.max(0, Math.min(max, Number(count) || 0));
+  const running = !!phase;
+  const run = async () => {
+    stop.current = false;
+    try {
+      const ids: string[] = [];
+      setPhase({ step: 'collect', done: 0, of: n, created: 0, existing: 0 });
+      while (ids.length < n && !stop.current) {
+        const { ids: got } = await collect({ data: { filters, sort, offset: ids.length, limit: Math.min(1000, n - ids.length) } });
+        ids.push(...got);
+        setPhase(p => p && { ...p, done: ids.length });
+        if (got.length < Math.min(1000, n - ids.length + got.length)) break;
+      }
+      const unique = [...new Set(ids)];
+      let created = 0, existing = 0, done = 0;
+      setPhase({ step: 'save', done: 0, of: unique.length, created, existing });
+      for (let i = 0; i < unique.length && !stop.current; i += 200) {
+        const r = await save({ data: { ids: unique.slice(i, i + 200), ...(list.trim() ? { listName: list.trim() } : {}) } });
+        created += r.created; existing += r.existing; done = Math.min(unique.length, i + 200);
+        setPhase({ step: 'save', done, of: unique.length, created, existing });
+      }
+      toast.success(`${stop.current ? 'Stopped. ' : ''}${fmt(created)} added to prospects${existing ? `, ${fmt(existing)} already there` : ''}${list.trim() ? ` · list "${list.trim()}"` : ''}`);
+      onDone(); onOpenChange(false);
+    } catch (e) { toast.error((e as Error).message); } finally { setPhase(null); }
+  };
+  const pct = phase ? Math.round((phase.done / Math.max(1, phase.of)) * 100) : 0;
+  return (
+    <Dialog open={open} onOpenChange={o => { if (!running) onOpenChange(o); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Save matching people to a list</DialogTitle>
+          <DialogDescription>{capped ? 'More than 10,000 people match' : `${fmt(total)} people match`} these filters. They're added to your prospects in this workspace and to the list, in the current sort order.{capped ? ' Up to 10,000 can be saved at a time — narrow the filters or save again with "Hide people already in my prospects" on.' : ''}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-sm font-medium">How many</p>
+            <div className="flex flex-wrap gap-1.5">{[...BULK_SIZES.filter(x => x < max), max].map(x => <button key={x} type="button" disabled={running} aria-pressed={n === x} onClick={() => setCount(String(x))} className={`rounded-md border px-2.5 py-1 text-sm ${n === x ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary'}`}>{x === max ? `All ${fmt(max)}` : fmt(x)}</button>)}</div>
+            <Input inputMode="numeric" aria-label="Number of people" disabled={running} value={count} onChange={e => setCount(e.target.value.replace(/\D/g, ''))} placeholder="Or type a number" />
+          </div>
+          <div className="space-y-1"><p className="text-sm font-medium">List</p><Input aria-label="List name" disabled={running} value={list} onChange={e => setList(e.target.value)} placeholder="e.g. Padma – Maharashtra founders" /><p className="text-xs text-muted-foreground">An existing list with this name gets the new people added; otherwise a new list is created.</p></div>
+          {phase && <div className="space-y-1.5"><Progress value={pct} /><p className="text-xs text-muted-foreground">{phase.step === 'collect' ? `Finding people… ${fmt(phase.done)} of ${fmt(phase.of)}` : `Saving… ${fmt(phase.done)} of ${fmt(phase.of)} · ${fmt(phase.created)} new, ${fmt(phase.existing)} already in prospects`} · keep this tab open</p></div>}
+        </div>
+        <DialogFooter>
+          {running ? <Button variant="outline" onClick={() => { stop.current = true; }}>Stop</Button> : <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>}
+          <Button disabled={running || n < 1 || !list.trim()} onClick={() => void run()}>{running ? 'Saving…' : `Save ${fmt(n)} to "${list.trim() || 'list'}"`}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FindPeople() {
   const { data: isAdmin, isPending: checking } = useQuery({ queryKey: ['platform-admin-access'], queryFn: async () => { const { data, error } = await supabase.rpc('is_platform_admin'); if (error) throw error; return !!data; } });
   const search = useServerFn(searchPeopleDb), save = useServerFn(savePeopleToProspects), attrsFn = useServerFn(listPeopleAttributes), sourcesFn = useServerFn(listPeopleSources), accountsFn = useServerFn(listConnectionAccounts);
@@ -183,6 +250,7 @@ function FindPeople() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [listName, setListName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
   // Typing in the search box waits for a pause before searching.
   const [qText, setQText] = useState('');
   useEffect(() => { const t = setTimeout(() => { if (qText !== draft.q) { setDraft(d => ({ ...d, q: qText })); setPage(1); } }, 400); return () => clearTimeout(t); }, [qText, draft.q]);
@@ -214,6 +282,7 @@ function FindPeople() {
   return (
     <div className="space-y-4">
       <PageHeader title="Find people" subtitle="Search your internal people database and save the right people as prospects." />
+      <SaveMatchingDialog open={bulkOpen} onOpenChange={setBulkOpen} total={data?.total ?? 0} capped={!!data?.capped} filters={filters} sort={sort} defaultList={listName} onDone={() => { setSelected(new Set()); void qc.invalidateQueries({ queryKey: ['people-search'] }); void qc.invalidateQueries({ queryKey: ['contacts'] }); }} />
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <aside className="self-start overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center justify-between border-b px-4 py-3"><span className="text-sm font-semibold">Filters{active ? ` (${active})` : ''}</span>{active > 0 && <button type="button" className="text-xs text-primary hover:underline" onClick={reset}>Clear all</button>}</div>
@@ -255,10 +324,11 @@ function FindPeople() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[14rem] flex-1"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" placeholder="Search name, title, company, website or email" value={qText} onChange={e => setQText(e.target.value)} aria-label="Search people" /></div>
             <Input className="w-48" placeholder="Also add to list (optional)" value={listName} onChange={e => setListName(e.target.value)} aria-label="List name" />
-            <Button disabled={!selected.size || busy} onClick={() => void saveSelected([...selected])}>{busy ? 'Saving…' : `Save ${selected.size || ''} to prospects`}</Button>
+            <Button variant="outline" disabled={!data?.total || busy} onClick={() => setBulkOpen(true)}>Save all matching…</Button>
+            <Button disabled={!selected.size || busy} onClick={() => void saveSelected([...selected])}>{busy ? 'Saving…' : `Save ${selected.size || ''} selected`}</Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{data ? `${data.capped ? '10,000+' : fmt(data.total)} people${active ? ' match' : ''}` : 'Searching…'}{isFetching && data ? ' · updating…' : ''}{selected.size ? ` · ${selected.size} selected` : ''}</span>
+            <span>{data ? `${data.capped ? '10,000+' : fmt(data.total)} people${active ? ' match' : ''}` : 'Searching…'}{isFetching && data ? ' · updating…' : ''}{selected.size ? ` · ${selected.size} selected` : ''}{data && data.total > rows.length ? <button type="button" className="ml-2 text-primary hover:underline" onClick={() => setBulkOpen(true)}>Select all {data.capped ? '10,000+' : fmt(data.total)} matching</button> : null}</span>
             <span className="flex flex-wrap items-center gap-2">
               <select aria-label="Sort" className={sel} value={sort} onChange={e => { setSort(e.target.value as Sort); setPage(1); }}>{(Object.keys(SORT_LABEL) as Sort[]).map(k => <option key={k} value={k}>{SORT_LABEL[k]}</option>)}</select>
               <select aria-label="Rows per page" className={sel} value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }}>{[25, 50, 100].map(x => <option key={x} value={x}>{x} per page</option>)}</select>

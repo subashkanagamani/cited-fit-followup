@@ -188,6 +188,28 @@ export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([req
   };
 });
 
+/**
+ * IDs of everyone matching the filters, in the given order, for "save all matching". Collected before anything is
+ * saved, so saving (which can change filters like "hide people already in my prospects") cannot shift the pages.
+ */
+export const collectPeopleIds = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ filters: filtersSchema, sort: z.enum(SORTS).optional(), offset: z.number().int().min(0).max(10000), limit: z.number().int().min(1).max(1000) }).parse(v)).handler(async ({ data, context }) => {
+  const db = await adminDb(context);
+  const ws = await currentWorkspace(context);
+  const f: PeopleFilters = data.filters;
+  await ownAccounts(db, ws, [...(f.not_connected_to ?? []), ...(f.connected_to ?? [])]);
+  const rpc = (db as unknown as { rpc: (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> });
+  const ids: string[] = [];
+  for (let off = data.offset; ids.length < data.limit; off += 200) {
+    const take = Math.min(200, data.limit - ids.length);
+    const { data: res, error } = await rpc.rpc.bind(db)('search_people_db', { p_filters: f, p_workspace: ws, p_limit: take, p_offset: off, p_sort: data.sort ?? 'default' });
+    if (error) throw new Error(error.message);
+    const rows = ((res as { rows?: { id: string }[] } | null)?.rows ?? []);
+    ids.push(...rows.map(r => r.id));
+    if (rows.length < take) break;
+  }
+  return { ids };
+});
+
 /** Most common values of a field (seniority, department, industry, locations, email status) for filter suggestions. */
 export const peopleFacets = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ field: z.enum(['seniority', 'department', 'industry', 'country', 'state', 'city', 'email_status']) }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
