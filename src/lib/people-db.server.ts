@@ -1,6 +1,6 @@
 // People database sync: reads a public Google Sheet in row ranges through the CSV export (no API key), maps the
 // columns, and upserts people by LinkedIn URL / email / name+company. Runs from the people-sync scheduled job.
-import { parseCsv, toPerson, type PersonRecord, type StoredMapping } from './people-db';
+import { parseCsv, toPerson, type PersonRecord, type SheetTab, type StoredMapping } from './people-db';
 
 export const CHUNK = 5000;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -27,6 +27,22 @@ export async function fetchSheetRows(sheetId: string, gid: string, from: number,
   return parseCsv(await res.text());
 }
 
+const unescapeJs = (s: string) => s.replace(/\\x([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\u([0-9a-f]{4})/gi, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\(.)/g, '$1');
+
+/** Lists the tabs of a public sheet (name + gid) from its read-only HTML view. Returns null if the list can't be read. */
+export async function listSheetTabs(sheetId: string): Promise<SheetTab[] | null> {
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/htmlview`, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const tabs: SheetTab[] = [];
+    for (const m of html.matchAll(/items\.push\(\{name:\s*"((?:[^"\\]|\\.)*)"[^}]*?gid:\s*"(\d+)"/g)) {
+      if (!tabs.some(t => t.gid === m[2])) tabs.push({ name: unescapeJs(m[1]!).slice(0, 200), gid: m[2]! });
+    }
+    return tabs.length ? tabs : null;
+  } catch { return null; }
+}
+
 /** Upserts people in batches; duplicate keys inside one batch keep the last row. */
 export async function upsertPeople(people: PersonRecord[], sourceId: string, runId: string) {
   const d = await db();
@@ -40,22 +56,43 @@ export async function upsertPeople(people: PersonRecord[], sourceId: string, run
   return unique.length;
 }
 
-/** Processes the next chunk of one sheet source. Returns true when the whole sheet has been read. */
+/**
+ * Processes the next chunk of one sheet source. Sources can cover several tabs; they are read one after another and
+ * people missing from every tab are removed only once the last tab is done. Returns true when the whole source is read.
+ */
 async function syncChunk(src: Source): Promise<boolean> {
   const d = await db();
-  const headers = src.mapping._headers ?? (await fetchSheetRows(src.sheet_id!, src.gid, 1, 1))[0] ?? [];
-  if (!headers.length) throw new Error('The sheet has no header row.');
+  const m: StoredMapping = { ...src.mapping };
+  const fresh = !src.run_id;
+  if (fresh) {
+    m._tab = 0; m._rows = 0;
+    if (m._allTabs) { const tabs = await listSheetTabs(src.sheet_id!); if (tabs) m._tabs = tabs; }
+  }
+  const tabs: SheetTab[] = m._tabs?.length ? m._tabs : [{ gid: src.gid, name: '' }];
+  const tabIdx = Math.min(m._tab ?? 0, tabs.length - 1);
+  const tab = tabs[tabIdx]!;
+  const multi = tabs.length > 1 || !!m._allTabs;
+  // Each tab has its own header row; columns are matched by name, so tabs can order their columns differently.
+  const headers = (multi || !m._headers ? (await fetchSheetRows(src.sheet_id!, tab.gid, 1, 1))[0] : m._headers) ?? [];
   const runId = src.run_id ?? crypto.randomUUID();
-  const from = src.cursor_row + 2; // row 1 is the header
-  const rows = await fetchSheetRows(src.sheet_id!, src.gid, from, from + CHUNK - 1);
-  const people = rows.map(r => toPerson(headers, r, src.mapping)).filter((p): p is PersonRecord => !!p);
-  const saved = await upsertPeople(people, src.id, runId);
-  const done = rows.length < CHUNK;
-  const patch: Record<string, unknown> = { cursor_row: src.cursor_row + rows.length, imported_rows: (src.cursor_row === 0 ? 0 : src.imported_rows) + saved, run_id: runId, status: done ? 'done' : 'syncing', last_error: null, updated_at: new Date().toISOString() };
+  let rows: string[][] = [];
+  let saved = 0;
+  if (headers.some(h => h.trim())) {
+    const from = src.cursor_row + 2; // row 1 is the header
+    rows = await fetchSheetRows(src.sheet_id!, tab.gid, from, from + CHUNK - 1);
+    const people = rows.map(r => toPerson(headers, r, m)).filter((p): p is PersonRecord => !!p);
+    saved = await upsertPeople(people, src.id, runId);
+  } else if (!multi) throw new Error('The sheet has no header row.');
+  const tabDone = rows.length < CHUNK;
+  const done = tabDone && tabIdx >= tabs.length - 1;
+  m._rows = (m._rows ?? 0) + rows.length;
+  if (tabDone && !done) m._tab = tabIdx + 1;
+  const patch: Record<string, unknown> = { cursor_row: tabDone ? 0 : src.cursor_row + rows.length, imported_rows: (fresh ? 0 : src.imported_rows) + saved, run_id: runId, status: done ? 'done' : 'syncing', last_error: null, mapping: m, updated_at: new Date().toISOString() };
   if (done) {
     // People removed from the sheet since the last full sync are removed here too.
     await d.from('people_db').delete().eq('source_id', src.id).neq('last_run', runId);
-    Object.assign(patch, { total_rows: src.cursor_row + rows.length, last_synced_at: new Date().toISOString(), cursor_row: 0, run_id: null });
+    m._tab = 0;
+    Object.assign(patch, { total_rows: m._rows, last_synced_at: new Date().toISOString(), cursor_row: 0, run_id: null });
   }
   const { error } = await d.from('people_db_sources').update(patch).eq('id', src.id);
   if (error) throw new Error(error.message);

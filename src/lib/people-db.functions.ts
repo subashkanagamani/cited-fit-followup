@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
-import { PEOPLE_FIELDS, customKey, defaultCustom, guessMapping, parseSheetLink, toPerson, type PeopleFilters, type PersonRecord, type StoredMapping } from './people-db';
+import { PEOPLE_FIELDS, alignRow, customKey, defaultCustom, guessMapping, parseSheetLink, toPerson, unionHeaders, type PeopleFilters, type PersonRecord, type StoredMapping } from './people-db';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Loose = { from: (t: string) => any };
@@ -25,32 +25,50 @@ const customSchema = z.record(z.string().max(200), z.string().trim().min(1).max(
 export const listPeopleSources = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = await adminDb(context);
   const [{ data: sources, error }, { count }] = await Promise.all([
-    db.from('people_db_sources').select('id,name,kind,sheet_id,gid,status,cursor_row,total_rows,imported_rows,last_error,last_synced_at,auto_sync,created_at,updated_at').order('created_at', { ascending: false }),
+    db.from('people_db_sources').select('id,name,kind,sheet_id,gid,status,cursor_row,total_rows,imported_rows,last_error,last_synced_at,auto_sync,created_at,updated_at,tabs:mapping->_tabs,all_tabs:mapping->_allTabs,tab:mapping->_tab').order('created_at', { ascending: false }),
     db.from('people_db').select('id', { count: 'estimated', head: true }),
   ]);
   if (error) throw new Error(error.message);
-  return { sources: (sources ?? []) as { id: string; name: string; kind: string; sheet_id: string | null; status: string; cursor_row: number; total_rows: number | null; imported_rows: number; last_error: string | null; last_synced_at: string | null; auto_sync: boolean }[], total: count ?? 0 };
+  return { sources: (sources ?? []) as { id: string; name: string; kind: string; sheet_id: string | null; status: string; cursor_row: number; total_rows: number | null; imported_rows: number; last_error: string | null; last_synced_at: string | null; auto_sync: boolean; tabs: { gid: string; name: string }[] | null; all_tabs: boolean | null; tab: number | null }[], total: count ?? 0 };
 });
 
-/** Reads a sheet's header and first rows so the admin can confirm the column mapping before syncing. */
+/**
+ * Reads every tab's header row and first rows so the admin can pick tabs and confirm the column mapping.
+ * Columns from all tabs are merged by name; the tab in the link is listed first.
+ */
 export const previewSheet = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ url: z.string().url().max(500) }).parse(v)).handler(async ({ data, context }) => {
   await adminDb(context);
   const link = parseSheetLink(data.url);
   if (!link) throw new Error('Paste the link of a Google Sheet (docs.google.com/spreadsheets/d/…).');
-  const { fetchSheetRows } = await import('./people-db.server');
-  const rows = await fetchSheetRows(link.sheetId, link.gid, 1, 6);
-  const headers = rows[0] ?? [];
-  if (!headers.length) throw new Error('The sheet is empty. The first row should hold column names.');
+  const { fetchSheetRows, listSheetTabs } = await import('./people-db.server');
+  // Checks access (and gives the "share with anyone" message) before anything else.
+  const first = await fetchSheetRows(link.sheetId, link.gid, 1, 4);
+  const found = (await listSheetTabs(link.sheetId)) ?? [{ gid: link.gid, name: 'Linked tab' }];
+  const list = found.slice(0, 60);
+  const tabs = await Promise.all(list.map(async t => {
+    const rows = t.gid === link.gid ? first : await fetchSheetRows(link.sheetId, t.gid, 1, 4).catch(() => [] as string[][]);
+    return { gid: t.gid, name: t.name, headers: (rows[0] ?? []).map(h => h.trim()), sample: rows.slice(1, 3) };
+  }));
+  const withData = tabs.filter(t => t.headers.some(Boolean));
+  if (!withData.length) throw new Error('The sheet is empty. The first row of each tab should hold column names.');
+  const headers = unionHeaders(withData.map(t => t.headers));
+  const sample = withData.flatMap(t => t.sample.map(r => alignRow(t.headers, r, headers))).slice(0, 8);
   const mapping = guessMapping(headers);
-  return { ...link, headers, sample: rows.slice(1), mapping, custom: defaultCustom(headers, mapping) };
+  return {
+    ...link, headers, sample, mapping, custom: defaultCustom(headers, mapping),
+    tabs: tabs.map(t => ({ gid: t.gid, name: t.name, columns: t.headers.filter(Boolean).length, empty: !t.headers.some(Boolean) })),
+    truncated: found.length > list.length,
+  };
 });
 
 export const saveSheetSource = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
   id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120), sheetId: z.string().regex(/^[a-zA-Z0-9_-]{20,}$/), gid: z.string().regex(/^\d+$/),
-  headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, custom: customSchema, autoSync: z.boolean(),
+  headers: z.array(z.string().max(200)).max(600), mapping: mappingSchema, custom: customSchema, autoSync: z.boolean(),
+  tabs: z.array(z.object({ gid: z.string().regex(/^\d+$/), name: z.string().max(200) })).min(1).max(200), allTabs: z.boolean(),
 }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
-  const row = { name: data.name, kind: 'google_sheet', sheet_id: data.sheetId, gid: data.gid, mapping: { ...data.mapping, _headers: data.headers, _custom: data.custom }, auto_sync: data.autoSync, status: 'queued', cursor_row: 0, run_id: null, last_error: null, updated_at: new Date().toISOString() };
+  const mapping = { ...data.mapping, _headers: data.headers, _custom: data.custom, _tabs: data.tabs, _allTabs: data.allTabs, _tab: 0, _rows: 0 };
+  const row = { name: data.name, kind: 'google_sheet', sheet_id: data.sheetId, gid: data.tabs[0]!.gid, mapping, auto_sync: data.autoSync, status: 'queued', cursor_row: 0, run_id: null, last_error: null, updated_at: new Date().toISOString() };
   const res = data.id ? await db.from('people_db_sources').update(row).eq('id', data.id).select('id').single() : await db.from('people_db_sources').insert({ ...row, created_by: (context as Ctx).userId }).select('id').single();
   if (res.error) throw new Error(res.error.message);
   return { id: res.data.id as string };
@@ -92,7 +110,7 @@ export const listPeopleAttributes = createServerFn({ method: 'GET' }).middleware
 });
 
 /** Uploads: the browser reads the CSV/Excel file and sends it in batches of up to 1,000 rows. */
-export const startPeopleUpload = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(120), headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, custom: customSchema, total: z.number().int().min(0).max(5_000_000) }).parse(v)).handler(async ({ data, context }) => {
+export const startPeopleUpload = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(120), headers: z.array(z.string().max(200)).max(600), mapping: mappingSchema, custom: customSchema, total: z.number().int().min(0).max(5_000_000) }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
   const runId = crypto.randomUUID();
   const { data: row, error } = await db.from('people_db_sources').insert({ name: data.name, kind: 'upload', mapping: { ...data.mapping, _headers: data.headers, _custom: data.custom }, status: 'syncing', run_id: runId, total_rows: data.total, auto_sync: false, created_by: (context as Ctx).userId }).select('id').single();
@@ -100,7 +118,7 @@ export const startPeopleUpload = createServerFn({ method: 'POST' }).middleware([
   return { id: row.id as string, runId };
 });
 
-export const uploadPeopleBatch = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid(), runId: z.string().uuid(), rows: z.array(z.array(z.string().max(2000)).max(300)).max(1000), done: z.boolean() }).parse(v)).handler(async ({ data, context }) => {
+export const uploadPeopleBatch = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ id: z.string().uuid(), runId: z.string().uuid(), rows: z.array(z.array(z.string().max(2000)).max(600)).max(1000), done: z.boolean() }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
   const { data: src, error } = await db.from('people_db_sources').select('mapping,imported_rows,cursor_row,run_id').eq('id', data.id).single();
   if (error) throw new Error(error.message);

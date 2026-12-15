@@ -9,7 +9,26 @@ export type PeopleField = typeof PEOPLE_FIELDS[number];
 export type Mapping = Partial<Record<PeopleField, string>>; // field -> column header
 /** Columns kept as custom attributes: column header -> attribute name (Brevo-style). */
 export type CustomMap = Record<string, string>;
-export type StoredMapping = Mapping & { _headers?: string[]; _custom?: CustomMap };
+export type SheetTab = { gid: string; name: string };
+/**
+ * Saved with a source. Sheet sources can read several tabs: `_tabs` lists them, `_allTabs` re-reads the tab list on
+ * every sync so new tabs are picked up, and `_tab` / `_rows` track progress through the tabs during a sync.
+ */
+export type StoredMapping = Mapping & { _headers?: string[]; _custom?: CustomMap; _tabs?: SheetTab[]; _allTabs?: boolean; _tab?: number; _rows?: number };
+
+/** Merges the header rows of several tabs/sheets: every column name once, in first-seen order. */
+export function unionHeaders(lists: string[][]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const l of lists) for (const h of l) { const t = h.trim(); if (t && !seen.has(t)) { seen.add(t); out.push(t); } }
+  return out;
+}
+
+/** Re-orders a row from its own tab's columns into the merged column order. */
+export function alignRow(headers: string[], row: string[], target: string[]): string[] {
+  const at = new Map(headers.map((h, i) => [h.trim(), i]));
+  return target.map(h => { const i = at.get(h); return i === undefined ? '' : (row[i] ?? ''); });
+}
 
 /** Safe key for a custom attribute name, used in storage, search and prospect custom fields. */
 export const customKey = (label: string) => label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'attribute';
