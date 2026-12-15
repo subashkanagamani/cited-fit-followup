@@ -7,6 +7,18 @@ export const PEOPLE_FIELDS = [
 ] as const;
 export type PeopleField = typeof PEOPLE_FIELDS[number];
 export type Mapping = Partial<Record<PeopleField, string>>; // field -> column header
+/** Columns kept as custom attributes: column header -> attribute name (Brevo-style). */
+export type CustomMap = Record<string, string>;
+export type StoredMapping = Mapping & { _headers?: string[]; _custom?: CustomMap };
+
+/** Safe key for a custom attribute name, used in storage, search and prospect custom fields. */
+export const customKey = (label: string) => label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'attribute';
+
+/** By default every column that isn't a standard field is kept as a custom attribute named after the column. */
+export function defaultCustom(headers: string[], mapping: Mapping): CustomMap {
+  const used = new Set(Object.values(mapping));
+  return Object.fromEntries(headers.filter(h => h.trim() && !used.has(h)).map(h => [h, h.trim()]));
+}
 
 export const FIELD_LABEL: Record<PeopleField, string> = {
   first_name: 'First name', last_name: 'Last name', full_name: 'Full name', title: 'Job title', seniority: 'Seniority', department: 'Department',
@@ -66,7 +78,7 @@ function employeesOf(v?: string): number | null {
 }
 
 /** Turns one sheet row into a person, or null when there is nothing to identify them by. */
-export function toPerson(headers: string[], row: string[], mapping: Mapping): PersonRecord | null {
+export function toPerson(headers: string[], row: string[], mapping: StoredMapping): PersonRecord | null {
   const val = (f: PeopleField) => { const h = mapping[f]; if (!h) return undefined; const i = headers.indexOf(h); return i < 0 ? undefined : clean(row[i]); };
   const p: PersonRecord = { dedupe_key: '', extra: {} };
   for (const f of PEOPLE_FIELDS) if (f !== 'employees') { const v = val(f); if (v) (p as Record<string, unknown>)[f] = v; }
@@ -78,8 +90,14 @@ export function toPerson(headers: string[], row: string[], mapping: Mapping): Pe
   p.linkedin_url = normLinkedin(p.linkedin_url);
   p.company_linkedin = normLinkedin(p.company_linkedin);
   p.company_domain = domainOf(p.company_domain) ?? (p.email && !/@(gmail|yahoo|hotmail|outlook|icloud|rediffmail)\./.test(p.email) ? p.email.split('@')[1] : undefined);
-  const mapped = new Set(Object.values(mapping));
-  headers.forEach((h, i) => { if (h && !mapped.has(h)) { const v = clean(row[i]); if (v) p.extra[h] = v; } });
+  const custom = (mapping as StoredMapping)._custom;
+  if (custom) {
+    for (const [h, label] of Object.entries(custom)) { const i = headers.indexOf(h); const v = i < 0 ? undefined : clean(row[i]); if (v) p.extra[customKey(label)] = v; }
+  } else {
+    // Sources saved before custom attributes keep every unmapped column under its header.
+    const mapped = new Set(Object.values(mapping));
+    headers.forEach((h, i) => { if (h && !mapped.has(h)) { const v = clean(row[i]); if (v) p.extra[customKey(h)] = v; } });
+  }
   const key = p.linkedin_url ? `li:${p.linkedin_url}` : p.email ? `em:${p.email}` : p.full_name && (p.company_name || p.company_domain) ? `nc:${p.full_name.toLowerCase()}|${(p.company_domain ?? p.company_name ?? '').toLowerCase()}` : '';
   if (!key) return null;
   p.dedupe_key = key.slice(0, 400);
@@ -115,5 +133,5 @@ export function parseSheetLink(url: string): { sheetId: string; gid: string } | 
 type Opt<T> = T | undefined;
 export type PeopleFilters = {
   q?: Opt<string>; titles?: Opt<string[]>; seniority?: Opt<string[]>; departments?: Opt<string[]>; locations?: Opt<string[]>; companies?: Opt<string[]>;
-  industries?: Opt<string[]>; keywords?: Opt<string[]>; employeesMin?: number | null | undefined; employeesMax?: number | null | undefined; hasEmail?: Opt<boolean>; hasPhone?: Opt<boolean>;
+  industries?: Opt<string[]>; keywords?: Opt<string[]>; employeesMin?: number | null | undefined; employeesMax?: number | null | undefined; hasEmail?: Opt<boolean>; hasPhone?: Opt<boolean>; custom?: Opt<{ key: string; value: string }[]>;
 };

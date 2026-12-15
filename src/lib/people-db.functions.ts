@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
-import { PEOPLE_FIELDS, guessMapping, parseSheetLink, toPerson, type Mapping, type PeopleFilters, type PersonRecord } from './people-db';
+import { PEOPLE_FIELDS, customKey, defaultCustom, guessMapping, parseSheetLink, toPerson, type PeopleFilters, type PersonRecord, type StoredMapping } from './people-db';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Loose = { from: (t: string) => any };
@@ -20,6 +20,7 @@ async function adminDb(context: unknown) {
 }
 
 const mappingSchema = z.record(z.enum(PEOPLE_FIELDS), z.string().max(200));
+const customSchema = z.record(z.string().max(200), z.string().trim().min(1).max(60)).refine(m => Object.keys(m).length <= 200, 'Too many custom attributes');
 
 export const listPeopleSources = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = await adminDb(context);
@@ -40,15 +41,16 @@ export const previewSheet = createServerFn({ method: 'POST' }).middleware([requi
   const rows = await fetchSheetRows(link.sheetId, link.gid, 1, 6);
   const headers = rows[0] ?? [];
   if (!headers.length) throw new Error('The sheet is empty. The first row should hold column names.');
-  return { ...link, headers, sample: rows.slice(1), mapping: guessMapping(headers) };
+  const mapping = guessMapping(headers);
+  return { ...link, headers, sample: rows.slice(1), mapping, custom: defaultCustom(headers, mapping) };
 });
 
 export const saveSheetSource = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
   id: z.string().uuid().optional(), name: z.string().trim().min(1).max(120), sheetId: z.string().regex(/^[a-zA-Z0-9_-]{20,}$/), gid: z.string().regex(/^\d+$/),
-  headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, autoSync: z.boolean(),
+  headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, custom: customSchema, autoSync: z.boolean(),
 }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
-  const row = { name: data.name, kind: 'google_sheet', sheet_id: data.sheetId, gid: data.gid, mapping: { ...data.mapping, _headers: data.headers }, auto_sync: data.autoSync, status: 'queued', cursor_row: 0, run_id: null, last_error: null, updated_at: new Date().toISOString() };
+  const row = { name: data.name, kind: 'google_sheet', sheet_id: data.sheetId, gid: data.gid, mapping: { ...data.mapping, _headers: data.headers, _custom: data.custom }, auto_sync: data.autoSync, status: 'queued', cursor_row: 0, run_id: null, last_error: null, updated_at: new Date().toISOString() };
   const res = data.id ? await db.from('people_db_sources').update(row).eq('id', data.id).select('id').single() : await db.from('people_db_sources').insert({ ...row, created_by: (context as Ctx).userId }).select('id').single();
   if (res.error) throw new Error(res.error.message);
   return { id: res.data.id as string };
@@ -76,11 +78,24 @@ export const deletePeopleSource = createServerFn({ method: 'POST' }).middleware(
   return { ok: true };
 });
 
+/** Custom attribute names across all sources, for the Find people filter and detail view. */
+export const listPeopleAttributes = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const db = await adminDb(context);
+  const { data } = await db.from('people_db_sources').select('mapping');
+  const out = new Map<string, string>();
+  for (const r of (data ?? []) as { mapping: StoredMapping }[]) {
+    const m = r.mapping ?? {};
+    if (m._custom) for (const label of Object.values(m._custom)) out.set(customKey(label), label);
+    else { const used = new Set(Object.entries(m).filter(([k]) => !k.startsWith('_')).map(([, v]) => v)); for (const h of m._headers ?? []) if (h && !used.has(h)) out.set(customKey(h), h); }
+  }
+  return [...out].map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label));
+});
+
 /** Uploads: the browser reads the CSV/Excel file and sends it in batches of up to 1,000 rows. */
-export const startPeopleUpload = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(120), headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, total: z.number().int().min(0).max(5_000_000) }).parse(v)).handler(async ({ data, context }) => {
+export const startPeopleUpload = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ name: z.string().trim().min(1).max(120), headers: z.array(z.string().max(200)).max(300), mapping: mappingSchema, custom: customSchema, total: z.number().int().min(0).max(5_000_000) }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
   const runId = crypto.randomUUID();
-  const { data: row, error } = await db.from('people_db_sources').insert({ name: data.name, kind: 'upload', mapping: { ...data.mapping, _headers: data.headers }, status: 'syncing', run_id: runId, total_rows: data.total, auto_sync: false, created_by: (context as Ctx).userId }).select('id').single();
+  const { data: row, error } = await db.from('people_db_sources').insert({ name: data.name, kind: 'upload', mapping: { ...data.mapping, _headers: data.headers, _custom: data.custom }, status: 'syncing', run_id: runId, total_rows: data.total, auto_sync: false, created_by: (context as Ctx).userId }).select('id').single();
   if (error) throw new Error(error.message);
   return { id: row.id as string, runId };
 });
@@ -90,7 +105,7 @@ export const uploadPeopleBatch = createServerFn({ method: 'POST' }).middleware([
   const { data: src, error } = await db.from('people_db_sources').select('mapping,imported_rows,cursor_row,run_id').eq('id', data.id).single();
   if (error) throw new Error(error.message);
   if (src.run_id !== data.runId) throw new Error('This upload was replaced. Start it again.');
-  const mapping = src.mapping as Mapping & { _headers?: string[] };
+  const mapping = src.mapping as StoredMapping;
   const headers = mapping._headers ?? [];
   const people = data.rows.map(r => toPerson(headers, r, mapping)).filter((p): p is PersonRecord => !!p);
   const { upsertPeople } = await import('./people-db.server');
@@ -106,6 +121,7 @@ const filtersSchema = z.object({
   departments: z.array(z.string().max(60)).max(20).optional(), locations: z.array(z.string().max(100)).max(30).optional(), companies: z.array(z.string().max(150)).max(50).optional(),
   industries: z.array(z.string().max(100)).max(30).optional(), keywords: z.array(z.string().max(100)).max(30).optional(),
   employeesMin: z.number().int().min(0).nullable().optional(), employeesMax: z.number().int().min(0).nullable().optional(), hasEmail: z.boolean().optional(), hasPhone: z.boolean().optional(),
+  custom: z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,60}$/), value: z.string().max(100) })).max(10).optional(),
 });
 // PostgREST or-filters use commas and parentheses as syntax, so strip them (and wildcards) from user text.
 const term = (s: string) => s.replace(/[,()*%\\:"]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -117,7 +133,7 @@ const anyOf = (cols: string[], values: string[] | undefined) => {
 export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ filters: filtersSchema, page: z.number().int().min(1).max(500), pageSize: z.number().int().min(10).max(100) }).parse(v)).handler(async ({ data, context }) => {
   const db = await adminDb(context);
   const f: PeopleFilters = data.filters;
-  let q = db.from('people_db').select('id,full_name,first_name,last_name,title,seniority,department,email,email_status,phone,linkedin_url,company_name,company_domain,company_linkedin,industry,employees,city,state,country,keywords', { count: 'estimated' });
+  let q = db.from('people_db').select('id,full_name,first_name,last_name,title,seniority,department,email,email_status,phone,linkedin_url,company_name,company_domain,company_linkedin,industry,employees,city,state,country,keywords,extra', { count: 'estimated' });
   const groups = [
     anyOf(['full_name', 'title', 'company_name', 'email'], f.q ? [f.q] : []),
     anyOf(['title'], f.titles), anyOf(['seniority'], f.seniority), anyOf(['department'], f.departments),
@@ -129,6 +145,7 @@ export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([req
   if (f.employeesMax != null) q = q.lte('employees', f.employeesMax);
   if (f.hasEmail) q = q.not('email', 'is', null);
   if (f.hasPhone) q = q.not('phone', 'is', null);
+  for (const c of f.custom ?? []) { const v = term(c.value); q = v ? q.ilike(`extra->>${c.key}`, `%${v}%`) : q.not(`extra->>${c.key}`, 'is', null); }
   const from = (data.page - 1) * data.pageSize;
   const { data: rows, count, error } = await q.order('id').range(from, from + data.pageSize - 1);
   if (error) throw new Error(/timeout/i.test(error.message) ? 'That search took too long. Add a filter such as job title or location and try again.' : error.message);
@@ -177,11 +194,22 @@ export const savePeopleToProspects = createServerFn({ method: 'POST' }).middlewa
     const rows = fresh.map(p => ({
       first_name: p.first_name || p.full_name || 'Unknown', last_name: p.last_name ?? null, email: p.email ?? null, phone: p.phone ?? null, job_title: p.title ?? null,
       linkedin_url: p.linkedin_url ?? null, city: p.city ?? null, state: p.state ?? null, country: p.country ?? null, company_id: p.company_name ? companyId.get(p.company_name.toLowerCase()) ?? null : null,
-      source: 'people_database', owner_id: c.userId, custom_fields: { seniority: p.seniority ?? null, department: p.department ?? null, email_status: p.email_status ?? null },
+      source: 'people_database', owner_id: c.userId, custom_fields: { ...(p.extra ?? {}), ...(p.seniority ? { seniority: p.seniority } : {}), ...(p.department ? { department: p.department } : {}), ...(p.email_status ? { email_status: p.email_status } : {}) },
     }));
     const { data: made, error: e } = await c.supabase.from('contacts').insert(rows).select('id');
     if (e) throw new Error(e.message);
     created = (made ?? []).map((r: { id: string }) => r.id);
+  }
+  // Custom attributes become contact custom fields in this workspace, so they show on each prospect.
+  const keys = [...new Set(fresh.flatMap(p => Object.keys(p.extra ?? {})))];
+  if (keys.length) {
+    const { data: defs } = await c.supabase.from('custom_fields').select('field_key').eq('workspace_id', ws).eq('entity_type', 'contact');
+    const have = new Set((defs ?? []).map((d: { field_key: string }) => d.field_key));
+    const { data: srcs } = await db.from('people_db_sources').select('mapping');
+    const labels = new Map<string, string>();
+    for (const r of (srcs ?? []) as { mapping: StoredMapping }[]) for (const l of Object.values(r.mapping?._custom ?? {})) labels.set(customKey(l), l);
+    const add = keys.filter(k => !have.has(k)).map(k => { const label = labels.get(k) ?? k.replace(/_/g, ' '); return { entity_type: 'contact', field_key: k, label, field_type: /url|link|website/i.test(label) ? 'URL' : 'TEXT', options: [], owner_id: c.userId }; });
+    if (add.length) await c.supabase.from('custom_fields').insert(add);
   }
   const allIds = [...created, ...list.flatMap(p => { const id = (p.email && existing.get(p.email)) || (p.linkedin_url && existing.get(p.linkedin_url.toLowerCase())); return id ? [id] : []; })];
   if (data.listName && allIds.length) {

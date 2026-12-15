@@ -1,6 +1,6 @@
 // People database sync: reads a public Google Sheet in row ranges through the CSV export (no API key), maps the
 // columns, and upserts people by LinkedIn URL / email / name+company. Runs from the people-sync scheduled job.
-import { parseCsv, toPerson, type Mapping, type PersonRecord } from './people-db';
+import { parseCsv, toPerson, type PersonRecord, type StoredMapping } from './people-db';
 
 export const CHUNK = 5000;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -8,7 +8,7 @@ type Db = { from: (t: string) => any };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export type Source = {
-  id: string; name: string; kind: 'google_sheet' | 'upload'; sheet_id: string | null; gid: string; mapping: Mapping & { _headers?: string[] };
+  id: string; name: string; kind: 'google_sheet' | 'upload'; sheet_id: string | null; gid: string; mapping: StoredMapping;
   status: string; cursor_row: number; run_id: string | null; total_rows: number | null; imported_rows: number; last_synced_at: string | null; auto_sync: boolean;
 };
 

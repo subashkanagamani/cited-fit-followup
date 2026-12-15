@@ -12,31 +12,56 @@ import { Switch } from '@/components/ui/switch';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { deletePeopleSource, listPeopleSources, previewSheet, saveSheetSource, startPeopleUpload, syncPeopleSource, uploadPeopleBatch } from '@/lib/people-db.functions';
-import { FIELD_LABEL, PEOPLE_FIELDS, guessMapping, type Mapping, type PeopleField } from '@/lib/people-db';
+import { FIELD_LABEL, PEOPLE_FIELDS, customKey, defaultCustom, guessMapping, type CustomMap, type Mapping, type PeopleField } from '@/lib/people-db';
 
 const errMsg = (e: unknown) => (e as Error).message;
 const when = (d?: string | null) => (d ? new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
 
-function MappingEditor({ headers, sample, mapping, onChange }: { headers: string[]; sample: string[][]; mapping: Mapping; onChange: (m: Mapping) => void }) {
-  const ex = (h?: string) => { if (!h) return ''; const i = headers.indexOf(h); return sample.map(r => r[i]).filter(Boolean).slice(0, 2).join(' · '); };
+/**
+ * Brevo-style mapping: one row per column in the file. Each column goes to a standard field,
+ * becomes a custom attribute (named by you), or is not imported.
+ */
+function MappingEditor({ headers, sample, mapping, custom, onChange }: { headers: string[]; sample: string[][]; mapping: Mapping; custom: CustomMap; onChange: (m: Mapping, c: CustomMap) => void }) {
+  const fieldOf = (h: string) => (Object.entries(mapping).find(([, v]) => v === h)?.[0] as PeopleField | undefined);
+  const ex = (i: number) => sample.map(r => r[i]).filter(Boolean).slice(0, 2).join(' · ');
+  const choose = (h: string, value: string) => {
+    const m = { ...mapping }, c = { ...custom };
+    const was = fieldOf(h); if (was) delete m[was];
+    delete c[h];
+    if (value === '__custom') c[h] = h.trim() || 'Attribute';
+    else if (value !== '__skip') { const f = value as PeopleField; const prev = m[f]; if (prev) c[prev] = prev; m[f] = h; }
+    onChange(m, c);
+  };
+  const counts = { std: Object.keys(mapping).length, custom: Object.keys(custom).length };
   return (
-    <div className="overflow-x-auto rounded-lg border">
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-muted-foreground"><tr><th className="p-2 font-medium">Field</th><th className="p-2 font-medium">Column in your file</th><th className="p-2 font-medium">Example</th></tr></thead>
-        <tbody>{PEOPLE_FIELDS.map((f: PeopleField) => (
-          <tr key={f} className="border-t">
-            <td className="p-2 font-medium">{FIELD_LABEL[f]}</td>
-            <td className="p-2"><select aria-label={`Column for ${FIELD_LABEL[f]}`} className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={mapping[f] ?? ''} onChange={e => { const m = { ...mapping }; if (e.target.value) m[f] = e.target.value; else delete m[f]; onChange(m); }}>
-              <option value="">Not used</option>{headers.map(h => <option key={h} value={h}>{h}</option>)}
-            </select></td>
-            <td className="max-w-[16rem] truncate p-2 text-xs text-muted-foreground">{ex(mapping[f])}</td>
-          </tr>))}
-        </tbody>
-      </table>
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">{counts.std} standard fields · {counts.custom} custom attributes · {headers.length - counts.std - counts.custom} not imported</p>
+      <div className="overflow-x-auto rounded-lg border">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-muted-foreground"><tr><th className="p-2 font-medium">Column in your file</th><th className="p-2 font-medium">Import as</th></tr></thead>
+          <tbody>{headers.map((h, i) => {
+            const field = fieldOf(h);
+            const value = field ?? (h in custom ? '__custom' : '__skip');
+            return (
+              <tr key={`${h}-${i}`} className="border-t align-top">
+                <td className="p-2"><p className="font-medium">{h || <span className="text-muted-foreground">(no name)</span>}</p><p className="max-w-[16rem] truncate text-xs text-muted-foreground">{ex(i) || '—'}</p></td>
+                <td className="p-2 space-y-1.5">
+                  <select aria-label={`Import ${h} as`} className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm" value={value} onChange={e => choose(h, e.target.value)}>
+                    <optgroup label="Standard fields">{PEOPLE_FIELDS.map(f => <option key={f} value={f}>{FIELD_LABEL[f]}{mapping[f] && mapping[f] !== h ? ` (now: ${mapping[f]})` : ''}</option>)}</optgroup>
+                    <optgroup label="Other"><option value="__custom">Custom attribute…</option><option value="__skip">Do not import</option></optgroup>
+                  </select>
+                  {value === '__custom' && <Input aria-label={`Attribute name for ${h}`} className="h-8" value={custom[h] ?? ''} placeholder="Attribute name" maxLength={60} onChange={e => onChange(mapping, { ...custom, [h]: e.target.value })} />}
+                </td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
+const customOk = (c: CustomMap) => Object.values(c).every(v => v.trim()) && new Set(Object.values(c).map(v => customKey(v))).size === Object.keys(c).length;
 const enough = (m: Mapping) => !!(m.linkedin_url || m.email || ((m.full_name || m.first_name) && (m.company_name || m.company_domain)));
 
 export function PeopleData() {
@@ -44,8 +69,8 @@ export function PeopleData() {
   const list = useServerFn(listPeopleSources), preview = useServerFn(previewSheet), save = useServerFn(saveSheetSource), sync = useServerFn(syncPeopleSource), remove = useServerFn(deletePeopleSource);
   const start = useServerFn(startPeopleUpload), batch = useServerFn(uploadPeopleBatch);
   const { data, error } = useQuery({ queryKey: ['people-sources'], queryFn: () => list(), refetchInterval: q => (q.state.data?.sources.some(s => ['queued', 'syncing'].includes(s.status)) ? 5000 : false) });
-  const [sheet, setSheet] = useState<{ url: string; name: string; info?: Awaited<ReturnType<typeof preview>> | undefined; mapping?: Mapping; auto: boolean } | null>(null);
-  const [file, setFile] = useState<{ name: string; headers: string[]; rows: string[][]; mapping: Mapping } | null>(null);
+  const [sheet, setSheet] = useState<{ url: string; name: string; info?: Awaited<ReturnType<typeof preview>> | undefined; mapping?: Mapping; custom?: CustomMap; auto: boolean } | null>(null);
+  const [file, setFile] = useState<{ name: string; headers: string[]; rows: string[][]; mapping: Mapping; custom: CustomMap } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [del, setDel] = useState<{ id: string; name: string } | null>(null);
@@ -61,7 +86,8 @@ export function PeopleData() {
       const all = (XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }) as unknown[][]).map(r => r.map(v => String(v ?? '')));
       const headers = (all[0] ?? []).map(h => h.trim());
       if (!headers.length) throw new Error('The first row should hold column names.');
-      setFile({ name: f.name.replace(/\.(csv|xlsx|xls)$/i, ''), headers, rows: all.slice(1).filter(r => r.some(v => v.trim())), mapping: guessMapping(headers) });
+      const m = guessMapping(headers);
+      setFile({ name: f.name.replace(/\.(csv|xlsx|xls)$/i, ''), headers, rows: all.slice(1).filter(r => r.some(v => v.trim())), mapping: m, custom: defaultCustom(headers, m) });
     } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); }
   };
 
@@ -69,7 +95,7 @@ export function PeopleData() {
     if (!file) return;
     setBusy('upload');
     try {
-      const { id, runId } = await start({ data: { name: file.name, headers: file.headers, mapping: file.mapping, total: file.rows.length } });
+      const { id, runId } = await start({ data: { name: file.name, headers: file.headers, mapping: file.mapping, custom: Object.fromEntries(Object.entries(file.custom).map(([k, v]) => [k, v.trim()])), total: file.rows.length } });
       let saved = 0;
       for (let i = 0; i < file.rows.length || i === 0; i += 1000) {
         const rows = file.rows.slice(i, i + 1000).map(r => r.slice(0, 300).map(v => v.slice(0, 2000)));
@@ -124,15 +150,16 @@ export function PeopleData() {
             <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground"><li>In Google Sheets click <b>Share</b> → General access → <b>Anyone with the link</b> (Viewer).</li><li>Open the tab you want and copy the link from the address bar.</li><li>Paste it here. Row 1 must hold the column names.</li></ol>
             <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
               <div><Label htmlFor="sheet-url">Sheet link</Label><Input id="sheet-url" value={sheet.url} onChange={e => setSheet({ ...sheet, url: e.target.value.trim(), info: undefined })} placeholder="https://docs.google.com/spreadsheets/d/…/edit#gid=0" /></div>
-              <Button className="self-end" disabled={!sheet.url || busy === 'preview'} onClick={async () => { setBusy('preview'); try { const info = await preview({ data: { url: sheet.url } }); setSheet({ ...sheet, info, mapping: info.mapping, name: sheet.name || 'Google Sheet' }); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); } }}>{busy === 'preview' ? 'Reading…' : 'Read columns'}</Button>
+              <Button className="self-end" disabled={!sheet.url || busy === 'preview'} onClick={async () => { setBusy('preview'); try { const info = await preview({ data: { url: sheet.url } }); setSheet({ ...sheet, info, mapping: info.mapping, custom: info.custom, name: sheet.name || 'Google Sheet' }); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); } }}>{busy === 'preview' ? 'Reading…' : 'Read columns'}</Button>
             </div>
             {sheet.info && sheet.mapping && <>
               <div><Label htmlFor="sheet-name">Name</Label><Input id="sheet-name" value={sheet.name} onChange={e => setSheet({ ...sheet, name: e.target.value })} /></div>
-              <p className="text-sm text-muted-foreground">We matched the columns below. Change any that are wrong; columns you don't map are kept as extra details.</p>
-              <MappingEditor headers={sheet.info.headers} sample={sheet.info.sample} mapping={sheet.mapping} onChange={m => setSheet({ ...sheet, mapping: m })} />
+              <p className="text-sm text-muted-foreground">Each column is matched to a field. Change any that are wrong, keep extra columns as custom attributes (rename them if you like), or choose Do not import.</p>
+              <MappingEditor headers={sheet.info.headers} sample={sheet.info.sample} mapping={sheet.mapping} custom={sheet.custom ?? {}} onChange={(m, c) => setSheet({ ...sheet, mapping: m, custom: c })} />
+              {!customOk(sheet.custom ?? {}) && <p className="text-sm text-destructive">Every custom attribute needs a name, and two attributes can't share the same name.</p>}
               <label className="flex items-center gap-2 text-sm"><Switch checked={sheet.auto} onCheckedChange={v => setSheet({ ...sheet, auto: v })} />Re-sync every day, so edits in the sheet show up here</label>
               {!enough(sheet.mapping) && <p className="text-sm text-destructive">Map a LinkedIn URL or email column, or a name plus company, so people can be told apart.</p>}
-              <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setSheet(null)}>Cancel</Button><Button disabled={!enough(sheet.mapping) || busy === 'save'} onClick={async () => { setBusy('save'); try { const { id } = await save({ data: { name: sheet.name, sheetId: sheet.info!.sheetId, gid: sheet.info!.gid, headers: sheet.info!.headers, mapping: sheet.mapping!, autoSync: sheet.auto } }); await sync({ data: { id } }).catch(() => undefined); toast.success('Import started. Large sheets take a few minutes.'); setSheet(null); refresh(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); } }}>{busy === 'save' ? 'Starting…' : 'Save and import'}</Button></div>
+              <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setSheet(null)}>Cancel</Button><Button disabled={!enough(sheet.mapping) || !customOk(sheet.custom ?? {}) || busy === 'save'} onClick={async () => { setBusy('save'); try { const { id } = await save({ data: { name: sheet.name, sheetId: sheet.info!.sheetId, gid: sheet.info!.gid, headers: sheet.info!.headers, mapping: sheet.mapping!, custom: Object.fromEntries(Object.entries(sheet.custom ?? {}).map(([k, v]) => [k, v.trim()])), autoSync: sheet.auto } }); await sync({ data: { id } }).catch(() => undefined); toast.success('Import started. Large sheets take a few minutes.'); setSheet(null); refresh(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(null); } }}>{busy === 'save' ? 'Starting…' : 'Save and import'}</Button></div>
             </>}
           </div>}
         </SheetContent>
@@ -143,10 +170,11 @@ export function PeopleData() {
           <SheetHeader><SheetTitle>Upload {file?.rows.length.toLocaleString('en-IN')} rows</SheetTitle></SheetHeader>
           {file && <div className="mt-4 space-y-4">
             <div><Label htmlFor="file-name">Name</Label><Input id="file-name" value={file.name} onChange={e => setFile({ ...file, name: e.target.value })} /></div>
-            <MappingEditor headers={file.headers} sample={file.rows.slice(0, 5)} mapping={file.mapping} onChange={m => setFile({ ...file, mapping: m })} />
+            <MappingEditor headers={file.headers} sample={file.rows.slice(0, 5)} mapping={file.mapping} custom={file.custom} onChange={(m, c) => setFile({ ...file, mapping: m, custom: c })} />
+            {!customOk(file.custom) && <p className="text-sm text-destructive">Every custom attribute needs a name, and two attributes can't share the same name.</p>}
             {!enough(file.mapping) && <p className="text-sm text-destructive">Map a LinkedIn URL or email column, or a name plus company.</p>}
             {progress && <p className="text-sm">{progress}</p>}
-            <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy === 'upload'} onClick={() => setFile(null)}>Cancel</Button><Button disabled={!enough(file.mapping) || busy === 'upload' || !file.name.trim()} onClick={() => void runUpload()}>{busy === 'upload' ? 'Importing… keep this tab open' : 'Import'}</Button></div>
+            <div className="flex justify-end gap-2"><Button variant="outline" disabled={busy === 'upload'} onClick={() => setFile(null)}>Cancel</Button><Button disabled={!enough(file.mapping) || !customOk(file.custom) || busy === 'upload' || !file.name.trim()} onClick={() => void runUpload()}>{busy === 'upload' ? 'Importing… keep this tab open' : 'Import'}</Button></div>
           </div>}
         </SheetContent>
       </Sheet>
