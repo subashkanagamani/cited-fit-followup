@@ -20,6 +20,18 @@ import { cn } from "@/lib/utils";
 import { launchLinkedinCampaign } from "@/lib/linkedin.functions";
 import { download, toCsv } from "@/lib/csv";
 import { enrollOutreachContacts, outreachAccounts } from "@/lib/outreach.functions";
+
+/** Most prospects one launch or "Add leads" enrolls; they're sent to the server 100 at a time to stay within request limits. */
+export const MAX_LAUNCH = 1000;
+const ENROLL_BATCH = 100;
+async function enrollInBatches(enroll: (a: { data: { campaignId: string; contactIds: string[]; senderId: string | null; reenroll: false } }) => Promise<{ added: number }>, campaignId: string, ids: readonly string[], senderId: string | null, onProgress?: (done: number) => void) {
+  let added = 0;
+  for (let i = 0; i < ids.length; i += ENROLL_BATCH) {
+    added += (await enroll({ data: { campaignId, contactIds: ids.slice(i, i + ENROLL_BATCH), senderId, reenroll: false } })).added;
+    onProgress?.(Math.min(ids.length, i + ENROLL_BATCH));
+  }
+  return added;
+}
 import { listMailboxes } from "@/lib/mailboxes.functions";
 import { rotateLeads, sendingOf, STEP_TESTS } from "@/lib/sequence-extras";
 import { Badge } from "@/components/ui/badge";
@@ -385,11 +397,17 @@ export function CampaignWizard({ campaign, lists, enrollments, onClose, preset }
         if (error) throw error; id = data.id;
       }
       if (launch) {
-        if(leadIds.length>200)throw new Error("Launch up to 200 prospects at a time; add the rest from the campaign page.");
+        if (leadIds.length > MAX_LAUNCH) throw new Error(`Launch up to ${MAX_LAUNCH.toLocaleString("en-IN")} prospects at a time; add the rest from the campaign page.`);
         // Several LinkedIn accounts: each gets an even share of the leads (rotation).
         const shares = automated && channels.linkedin && rotation.length > 1 ? [...rotateLeads(leadIds, rotation.map(a => a.id))] : [[automated && sender ? sender.id : null, leadIds] as const];
-        let added = 0;
-        for (const [account, ids] of shares) if (ids.length) added += (await launchCampaign({ data: { campaignId: id, contactIds: [...ids], senderId: account, reenroll: false } })).added;
+        let added = 0, done = 0;
+        const progress = leadIds.length > ENROLL_BATCH ? toast.loading(`Adding prospects… 0 of ${leadIds.length}`) : undefined;
+        try {
+          for (const [account, ids] of shares) if (ids.length) {
+            const before = done;
+            added += await enrollInBatches(launchCampaign, id, ids, account, (n) => { done = before + n; if (progress !== undefined) toast.loading(`Adding prospects… ${done} of ${leadIds.length}`, { id: progress }); });
+          }
+        } finally { if (progress !== undefined) toast.dismiss(progress); }
         toast.success(`Campaign launched for ${added} prospects${shares.length > 1 ? ` across ${shares.length} LinkedIn accounts` : ""}`);
       } else toast.success(launched ? "Campaign updated; pending steps use the new settings" : "Saved as draft");
       onClose();
@@ -613,7 +631,7 @@ export function CampaignAudience({ campaign, enrollments, tasks }: { campaign: a
   };
   return <div className="space-y-5">
     <div className="flex justify-end"><Button variant="outline" size="sm" onClick={exportResults}><Download />Export audience</Button></div>
-    <div className="flex flex-wrap gap-3"><Select value={addList} onValueChange={setAddList}><SelectTrigger className="w-64"><SelectValue placeholder="Select list to enroll"/></SelectTrigger><SelectContent>{lists.map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select><Button disabled={busy||!addList} onClick={async()=>{const list=lists.find(l=>l.id===addList);if(!list)return;setBusy(true);try{const result=await enroll({data:{campaignId:campaign.id,contactIds:list.contact_ids.slice(0,200),senderId:campaign.sender_account_id,reenroll:false}});toast.success(`Added ${result.added} eligible leads`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Plus/>Add leads</Button></div>
+    <div className="flex flex-wrap gap-3"><Select value={addList} onValueChange={setAddList}><SelectTrigger className="w-64"><SelectValue placeholder="Select list to enroll"/></SelectTrigger><SelectContent>{lists.map(l=><SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}</SelectContent></Select><Button disabled={busy||!addList} onClick={async()=>{const list=lists.find(l=>l.id===addList);if(!list)return;setBusy(true);try{const ids=(list.contact_ids as string[]).slice(0,MAX_LAUNCH);const added=await enrollInBatches(enroll,campaign.id,ids,campaign.sender_account_id);toast.success(`Added ${added} eligible leads${list.contact_ids.length>MAX_LAUNCH?` (first ${MAX_LAUNCH.toLocaleString("en-IN")} of the list; add again for the rest)`:""}`);qc.invalidateQueries();}catch(e){toast.error((e as Error).message);}finally{setBusy(false);}}}><Plus/>Add leads</Button></div>
     <div className="mt-4 flex flex-wrap gap-3"><Input className="max-w-sm" placeholder="Search prospects in this campaign" value={query} onChange={(event) => setQuery(event.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger className="w-44"><SelectValue /></SelectTrigger><SelectContent>{["all", "active", "connected", "replied", "paused", "stopped", "completed"].map((status) => <SelectItem key={status} value={status}>{status === "all" ? "All leads" : status}</SelectItem>)}</SelectContent></Select></div>
     <div className="divide-y">{pagination.pageRows.map((lead) => <div key={lead.id} className="flex flex-wrap items-center gap-3 py-4"><div className="min-w-0 flex-1"><Button asChild variant="link" className="h-auto p-0"><Link to="/prospects/$id" params={{ id: lead.contact_id }}>{[lead.contact?.first_name, lead.contact?.last_name].filter(Boolean).join(" ") || "Contact"}</Link></Button><p className="mt-1 text-xs text-muted-foreground">{lead.steps.filter((task: any) => ["done", "skipped", "not_taken"].includes(task.status)).length}/{lead.steps.length} steps completed</p>{lead.steps.filter((task: any) => task.status === "failed").map((task: any) => <p key={task.id} className="mt-1 text-xs text-destructive">{task.error}</p>)}</div><Select value={lead.outcome??"unqualified"} onValueChange={async outcome=>{const {error}=await supabase.from("linkedin_enrollments").update({outcome}).eq("id",lead.id);if(error)toast.error(error.message);else qc.invalidateQueries();}}><SelectTrigger className="w-36"><SelectValue/></SelectTrigger><SelectContent>{["unqualified","qualified","booked","won","lost"].map(v=><SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent></Select><Badge variant="secondary">{lead.status}</Badge>{["active", "connected", "paused"].includes(lead.status) && <><Button size="sm" variant="outline" disabled={busy} onClick={() => changeLead(lead, lead.status === "paused" ? lead.connected_at ? "connected" : "active" : "paused")}>{lead.status === "paused" ? "Resume" : "Pause"}</Button><Button size="icon" variant="ghost" disabled={busy} title="Stop lead" aria-label="Stop lead" onClick={() => { if(confirm("Stop this lead's remaining steps?")) changeLead(lead, "stopped"); }}><X /></Button></>}</div>)}{!shown.length && <p className="py-10 text-center text-sm text-muted-foreground">No leads found.</p>}</div>
     <ListPagination {...pagination} />
