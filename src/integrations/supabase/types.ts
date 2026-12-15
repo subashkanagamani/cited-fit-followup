@@ -2139,6 +2139,99 @@ export type Database = {
           },
         ]
       }
+      linkedin_connection_syncs: {
+        Row: {
+          account_id: string
+          cursor: string | null
+          last_error: string | null
+          last_synced_at: string | null
+          run_id: string | null
+          status: string
+          synced_count: number
+          total: number | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          cursor?: string | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          run_id?: string | null
+          status?: string
+          synced_count?: number
+          total?: number | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          cursor?: string | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          run_id?: string | null
+          status?: string
+          synced_count?: number
+          total?: number | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "linkedin_connection_syncs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "unipile_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      linkedin_connections: {
+        Row: {
+          account_id: string
+          connected_at: string | null
+          headline: string | null
+          last_run: string | null
+          linkedin_url: string
+          member_id: string | null
+          name: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          connected_at?: string | null
+          headline?: string | null
+          last_run?: string | null
+          linkedin_url: string
+          member_id?: string | null
+          name?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          account_id?: string
+          connected_at?: string | null
+          headline?: string | null
+          last_run?: string | null
+          linkedin_url?: string
+          member_id?: string | null
+          name?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "linkedin_connections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "unipile_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       linkedin_enrollments: {
         Row: {
           campaign_id: string
@@ -5129,6 +5222,7 @@ export type Database = {
         Args: { _campaign: string; _sender?: string }
         Returns: number
       }
+      linkedin_slug: { Args: { u: string }; Returns: string }
       list_agency_staff: {
         Args: { _agency: string }
         Returns: {
@@ -5186,6 +5280,14 @@ export type Database = {
         }
         Returns: string
       }
+      people_db_facets: {
+        Args: { p_field: string; p_limit?: number }
+        Returns: {
+          n: number
+          value: string
+        }[]
+      }
+      people_db_like: { Args: { cols: string[]; vals: Json }; Returns: string }
       project_file_access: { Args: { _path: string }; Returns: boolean }
       queue_workspace_reports: { Args: { _at: string }; Returns: number }
       recalculate_outreach_scores: {
@@ -5308,6 +5410,16 @@ export type Database = {
           _weekday: number
         }
         Returns: undefined
+      }
+      search_people_db: {
+        Args: {
+          p_filters: Json
+          p_limit?: number
+          p_offset?: number
+          p_sort?: string
+          p_workspace: string
+        }
+        Returns: Json
       }
       set_agency_client_state: {
         Args: { _archived: boolean; _paused: boolean; _workspace: string }
