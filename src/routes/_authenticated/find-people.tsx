@@ -137,23 +137,26 @@ function LinkedinConnectionsFilter({ value, onChange }: { value: Draft['li']; on
   if (!accounts?.length) return <p className="text-xs text-muted-foreground">Connect a LinkedIn account in Settings → Channels to use this filter.</p>;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">Leave out people who are already 1st-degree connections of an account, so you only reach new people. Connections are read from LinkedIn and refresh daily.</p>
+      <p className="text-xs text-muted-foreground">Sourcing leads for one teammate? Exclude the connections of your other teammates, so nobody gets a request from someone they already know. Connections are read from each LinkedIn account and refresh daily.</p>
       {accounts.map(a => {
         const s = a.sync, running = !!s && ['queued', 'syncing'].includes(s.status), ready = !!s && (s.status === 'done' || (s.total ?? 0) > 0 || (s.status === 'error' && !!s.last_synced_at));
         const mode = value[a.id];
-        const set = (m: 'not' | 'only' | undefined) => { const n = { ...value }; if (m) n[a.id] = m; else delete n[a.id]; onChange(n); };
+        const startSync = async () => { setBusy(a.id); try { await sync({ data: { accountId: a.id } }); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); void qc.invalidateQueries({ queryKey: ['li-connection-accounts'] }); } };
+        // Choosing a filter on an account that was never synced starts its sync; results update once it finishes.
+        const set = (m: 'not' | 'only' | undefined) => { const n = { ...value }; if (m) n[a.id] = m; else delete n[a.id]; onChange(n); if (m && !s && a.status === 'ok') void startSync(); };
         return (
           <div key={a.id} className="space-y-2 rounded-lg border p-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0"><p className="truncate text-sm font-medium">{a.name || 'LinkedIn account'}</p>
                 <p className="text-xs text-muted-foreground">{!s ? 'Connections not synced yet' : running ? `Reading connections… ${fmt(s.synced_count)} so far` : s.status === 'error' ? `Sync failed: ${s.last_error ?? 'unknown error'}` : `${fmt(s.total ?? s.synced_count)} connections · ${ago(s.last_synced_at)}`}</p></div>
-              <Button type="button" size="sm" variant="outline" disabled={running || busy === a.id || a.status !== 'ok'} title={a.status !== 'ok' ? 'This account needs reconnecting' : undefined} onClick={async () => { setBusy(a.id); try { await sync({ data: { accountId: a.id } }); } catch (e) { toast.error((e as Error).message); } finally { setBusy(null); void qc.invalidateQueries({ queryKey: ['li-connection-accounts'] }); } }}>
+              <Button type="button" size="sm" variant="outline" disabled={running || busy === a.id || a.status !== 'ok'} title={a.status !== 'ok' ? 'This account needs reconnecting' : undefined} onClick={() => void startSync()}>
                 <RefreshCw className={`size-3.5 ${running || busy === a.id ? 'animate-spin' : ''}`} />{s ? 'Refresh' : 'Sync'}
               </Button>
             </div>
             <div className="inline-flex w-full rounded-md border p-0.5" role="group" aria-label={`Connection filter for ${a.name ?? 'account'}`}>
-              {([['Anyone', undefined], ['Not connected', 'not'], ['Only connected', 'only']] as const).map(([l, m]) => <button key={l} type="button" disabled={!!m && !ready} aria-pressed={mode === m} onClick={() => set(m)} className={`flex-1 rounded px-2 py-1 text-xs disabled:opacity-40 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>)}
+              {([['Include all', undefined], ['Exclude connections', 'not'], ['Only connections', 'only']] as const).map(([l, m]) => <button key={l} type="button" disabled={!!m && !ready && a.status !== 'ok'} aria-pressed={mode === m} onClick={() => set(m)} className={`flex-1 rounded px-2 py-1 text-xs disabled:opacity-40 ${mode === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>{l}</button>)}
             </div>
+            {mode && <p className="text-xs text-primary">{mode === 'not' ? `Leaving out everyone already connected with ${a.name || 'this account'}` : `Showing only people connected with ${a.name || 'this account'}`}{running || !ready ? ' (applies fully once the sync finishes)' : ''}</p>}
           </div>
         );
       })}
@@ -214,7 +217,7 @@ function FindPeople() {
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <aside className="self-start overflow-hidden rounded-xl border bg-card">
           <div className="flex items-center justify-between border-b px-4 py-3"><span className="text-sm font-semibold">Filters{active ? ` (${active})` : ''}</span>{active > 0 && <button type="button" className="text-xs text-primary hover:underline" onClick={reset}>Clear all</button>}</div>
-          <Section title="LinkedIn connections & prospects" count={counts.li} defaultOpen hint="Leave out people you're already connected to">
+          <Section title="Exclude teammates' LinkedIn connections" count={counts.li} defaultOpen hint="Skip people already connected with a teammate">
             <LinkedinConnectionsFilter value={draft.li} onChange={v => set('li', v)} />
             <label className="flex items-center gap-2 text-sm"><Checkbox checked={draft.not_prospect} onCheckedChange={v => set('not_prospect', v === true)} />Hide people already in my prospects</label>
           </Section>
