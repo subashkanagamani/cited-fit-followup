@@ -31,6 +31,7 @@ import { Route as AuthenticatedCustomFieldsRouteImport } from './routes/_authent
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedDealsRouteImport } from './routes/_authenticated/deals'
 import { Route as AuthenticatedEmailAccountsRouteImport } from './routes/_authenticated/email-accounts'
+import { Route as AuthenticatedFindPeopleRouteImport } from './routes/_authenticated/find-people'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedImportsRouteImport } from './routes/_authenticated/imports'
 import { Route as AuthenticatedInboxRouteImport } from './routes/_authenticated/inbox'
@@ -75,6 +76,7 @@ import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/p
 import { Route as ApiPublicJobsEmailSequencesRouteImport } from './routes/api/public/jobs/email-sequences'
 import { Route as ApiPublicJobsLeadResearchRouteImport } from './routes/api/public/jobs/lead-research'
 import { Route as ApiPublicJobsLinkedinAcceptancesRouteImport } from './routes/api/public/jobs/linkedin-acceptances'
+import { Route as ApiPublicJobsPeopleSyncRouteImport } from './routes/api/public/jobs/people-sync'
 import { Route as ApiPublicJobsScheduledCampaignsRouteImport } from './routes/api/public/jobs/scheduled-campaigns'
 import { Route as ApiPublicJobsWorkspaceReportsRouteImport } from './routes/api/public/jobs/workspace-reports'
 import { Route as ApiPublicLinkedinCallbackRouteImport } from './routes/api/public/linkedin/callback'
@@ -203,6 +205,11 @@ const AuthenticatedEmailAccountsRoute =
     path: '/email-accounts',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedFindPeopleRoute = AuthenticatedFindPeopleRouteImport.update({
+  id: '/find-people',
+  path: '/find-people',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -446,6 +453,11 @@ const ApiPublicJobsLinkedinAcceptancesRoute =
     path: '/api/public/jobs/linkedin-acceptances',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicJobsPeopleSyncRoute = ApiPublicJobsPeopleSyncRouteImport.update({
+  id: '/api/public/jobs/people-sync',
+  path: '/api/public/jobs/people-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicJobsScheduledCampaignsRoute =
   ApiPublicJobsScheduledCampaignsRouteImport.update({
     id: '/api/public/jobs/scheduled-campaigns',
@@ -525,6 +537,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/find-people': typeof AuthenticatedFindPeopleRoute
   '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -568,6 +581,7 @@ export interface FileRoutesByFullPath {
   '/api/public/jobs/email-sequences': typeof ApiPublicJobsEmailSequencesRoute
   '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/linkedin-acceptances': typeof ApiPublicJobsLinkedinAcceptancesRoute
+  '/api/public/jobs/people-sync': typeof ApiPublicJobsPeopleSyncRoute
   '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
@@ -602,6 +616,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/deals': typeof AuthenticatedDealsRoute
   '/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/find-people': typeof AuthenticatedFindPeopleRoute
   '/home': typeof AuthenticatedHomeRoute
   '/imports': typeof AuthenticatedImportsRoute
   '/inbox': typeof AuthenticatedInboxRoute
@@ -645,6 +660,7 @@ export interface FileRoutesByTo {
   '/api/public/jobs/email-sequences': typeof ApiPublicJobsEmailSequencesRoute
   '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/linkedin-acceptances': typeof ApiPublicJobsLinkedinAcceptancesRoute
+  '/api/public/jobs/people-sync': typeof ApiPublicJobsPeopleSyncRoute
   '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
@@ -681,6 +697,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/deals': typeof AuthenticatedDealsRoute
   '/_authenticated/email-accounts': typeof AuthenticatedEmailAccountsRoute
+  '/_authenticated/find-people': typeof AuthenticatedFindPeopleRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/imports': typeof AuthenticatedImportsRoute
   '/_authenticated/inbox': typeof AuthenticatedInboxRoute
@@ -724,6 +741,7 @@ export interface FileRoutesById {
   '/api/public/jobs/email-sequences': typeof ApiPublicJobsEmailSequencesRoute
   '/api/public/jobs/lead-research': typeof ApiPublicJobsLeadResearchRoute
   '/api/public/jobs/linkedin-acceptances': typeof ApiPublicJobsLinkedinAcceptancesRoute
+  '/api/public/jobs/people-sync': typeof ApiPublicJobsPeopleSyncRoute
   '/api/public/jobs/scheduled-campaigns': typeof ApiPublicJobsScheduledCampaignsRoute
   '/api/public/jobs/workspace-reports': typeof ApiPublicJobsWorkspaceReportsRoute
   '/api/public/linkedin/callback': typeof ApiPublicLinkedinCallbackRoute
@@ -760,6 +778,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email-accounts'
+    | '/find-people'
     | '/home'
     | '/imports'
     | '/inbox'
@@ -803,6 +822,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-sequences'
     | '/api/public/jobs/lead-research'
     | '/api/public/jobs/linkedin-acceptances'
+    | '/api/public/jobs/people-sync'
     | '/api/public/jobs/scheduled-campaigns'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
@@ -837,6 +857,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/deals'
     | '/email-accounts'
+    | '/find-people'
     | '/home'
     | '/imports'
     | '/inbox'
@@ -880,6 +901,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-sequences'
     | '/api/public/jobs/lead-research'
     | '/api/public/jobs/linkedin-acceptances'
+    | '/api/public/jobs/people-sync'
     | '/api/public/jobs/scheduled-campaigns'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
@@ -915,6 +937,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/deals'
     | '/_authenticated/email-accounts'
+    | '/_authenticated/find-people'
     | '/_authenticated/home'
     | '/_authenticated/imports'
     | '/_authenticated/inbox'
@@ -958,6 +981,7 @@ export interface FileRouteTypes {
     | '/api/public/jobs/email-sequences'
     | '/api/public/jobs/lead-research'
     | '/api/public/jobs/linkedin-acceptances'
+    | '/api/public/jobs/people-sync'
     | '/api/public/jobs/scheduled-campaigns'
     | '/api/public/jobs/workspace-reports'
     | '/api/public/linkedin/callback'
@@ -988,6 +1012,7 @@ export interface RootRouteChildren {
   ApiPublicJobsEmailSequencesRoute: typeof ApiPublicJobsEmailSequencesRoute
   ApiPublicJobsLeadResearchRoute: typeof ApiPublicJobsLeadResearchRoute
   ApiPublicJobsLinkedinAcceptancesRoute: typeof ApiPublicJobsLinkedinAcceptancesRoute
+  ApiPublicJobsPeopleSyncRoute: typeof ApiPublicJobsPeopleSyncRoute
   ApiPublicJobsScheduledCampaignsRoute: typeof ApiPublicJobsScheduledCampaignsRoute
   ApiPublicJobsWorkspaceReportsRoute: typeof ApiPublicJobsWorkspaceReportsRoute
   ApiPublicLinkedinCallbackRoute: typeof ApiPublicLinkedinCallbackRoute
@@ -1152,6 +1177,13 @@ declare module '@tanstack/react-router' {
       path: '/email-accounts'
       fullPath: '/email-accounts'
       preLoaderRoute: typeof AuthenticatedEmailAccountsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/find-people': {
+      id: '/_authenticated/find-people'
+      path: '/find-people'
+      fullPath: '/find-people'
+      preLoaderRoute: typeof AuthenticatedFindPeopleRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/home': {
@@ -1462,6 +1494,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicJobsLinkedinAcceptancesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/jobs/people-sync': {
+      id: '/api/public/jobs/people-sync'
+      path: '/api/public/jobs/people-sync'
+      fullPath: '/api/public/jobs/people-sync'
+      preLoaderRoute: typeof ApiPublicJobsPeopleSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/jobs/scheduled-campaigns': {
       id: '/api/public/jobs/scheduled-campaigns'
       path: '/api/public/jobs/scheduled-campaigns'
@@ -1551,6 +1590,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedDealsRoute: typeof AuthenticatedDealsRoute
   AuthenticatedEmailAccountsRoute: typeof AuthenticatedEmailAccountsRoute
+  AuthenticatedFindPeopleRoute: typeof AuthenticatedFindPeopleRoute
   AuthenticatedHomeRoute: typeof AuthenticatedHomeRoute
   AuthenticatedImportsRoute: typeof AuthenticatedImportsRoute
   AuthenticatedInboxRoute: typeof AuthenticatedInboxRoute
@@ -1606,6 +1646,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedDealsRoute: AuthenticatedDealsRoute,
   AuthenticatedEmailAccountsRoute: AuthenticatedEmailAccountsRoute,
+  AuthenticatedFindPeopleRoute: AuthenticatedFindPeopleRoute,
   AuthenticatedHomeRoute: AuthenticatedHomeRoute,
   AuthenticatedImportsRoute: AuthenticatedImportsRoute,
   AuthenticatedInboxRoute: AuthenticatedInboxRoute,
@@ -1673,6 +1714,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicJobsEmailSequencesRoute: ApiPublicJobsEmailSequencesRoute,
   ApiPublicJobsLeadResearchRoute: ApiPublicJobsLeadResearchRoute,
   ApiPublicJobsLinkedinAcceptancesRoute: ApiPublicJobsLinkedinAcceptancesRoute,
+  ApiPublicJobsPeopleSyncRoute: ApiPublicJobsPeopleSyncRoute,
   ApiPublicJobsScheduledCampaignsRoute: ApiPublicJobsScheduledCampaignsRoute,
   ApiPublicJobsWorkspaceReportsRoute: ApiPublicJobsWorkspaceReportsRoute,
   ApiPublicLinkedinCallbackRoute: ApiPublicLinkedinCallbackRoute,

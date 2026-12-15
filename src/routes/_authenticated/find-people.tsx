@@ -44,7 +44,7 @@ function Chips({ values, onChange, placeholder, suggestions }: { values: string[
   );
 }
 
-type Draft = Required<Pick<PeopleFilters, 'titles' | 'seniority' | 'departments' | 'locations' | 'companies' | 'industries' | 'keywords'>> & { q: string; sizes: string[]; hasEmail: boolean; hasPhone: boolean };
+type Draft = Record<'titles' | 'seniority' | 'departments' | 'locations' | 'companies' | 'industries' | 'keywords', string[]> & { q: string; sizes: string[]; hasEmail: boolean; hasPhone: boolean };
 const EMPTY: Draft = { q: '', titles: [], seniority: [], departments: [], locations: [], companies: [], industries: [], keywords: [], sizes: [], hasEmail: false, hasPhone: false };
 
 function toFilters(d: Draft): PeopleFilters {

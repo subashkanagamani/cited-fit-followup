@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
+import type { Database } from '@/integrations/supabase/types';
 import { PEOPLE_FIELDS, guessMapping, parseSheetLink, toPerson, type Mapping, type PeopleFilters, type PersonRecord } from './people-db';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -132,7 +133,7 @@ export const searchPeopleDb = createServerFn({ method: 'POST' }).middleware([req
   const { data: rows, count, error } = await q.order('id').range(from, from + data.pageSize - 1);
   if (error) throw new Error(/timeout/i.test(error.message) ? 'That search took too long. Add a filter such as job title or location and try again.' : error.message);
   // Mark people already saved as prospects in the current workspace.
-  const people = (rows ?? []) as { id: string; email: string | null; linkedin_url: string | null }[];
+  const people = (rows ?? []) as Pick<Database['public']['Tables']['people_db']['Row'], 'id' | typeof PEOPLE_FIELDS[number]>[];
   const c = context as Ctx;
   const emails = people.flatMap(p => p.email ? [p.email] : []), links = people.flatMap(p => p.linkedin_url ? [p.linkedin_url] : []);
   const saved = new Set<string>();

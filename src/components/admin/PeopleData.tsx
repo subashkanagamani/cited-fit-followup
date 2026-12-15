@@ -44,7 +44,7 @@ export function PeopleData() {
   const list = useServerFn(listPeopleSources), preview = useServerFn(previewSheet), save = useServerFn(saveSheetSource), sync = useServerFn(syncPeopleSource), remove = useServerFn(deletePeopleSource);
   const start = useServerFn(startPeopleUpload), batch = useServerFn(uploadPeopleBatch);
   const { data, error } = useQuery({ queryKey: ['people-sources'], queryFn: () => list(), refetchInterval: q => (q.state.data?.sources.some(s => ['queued', 'syncing'].includes(s.status)) ? 5000 : false) });
-  const [sheet, setSheet] = useState<{ url: string; name: string; info?: Awaited<ReturnType<typeof preview>>; mapping?: Mapping; auto: boolean } | null>(null);
+  const [sheet, setSheet] = useState<{ url: string; name: string; info?: Awaited<ReturnType<typeof preview>> | undefined; mapping?: Mapping; auto: boolean } | null>(null);
   const [file, setFile] = useState<{ name: string; headers: string[]; rows: string[][]; mapping: Mapping } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
