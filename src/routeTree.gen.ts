@@ -24,6 +24,7 @@ import { Route as AuthenticatedAnalyticsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAutomationsRouteImport } from './routes/_authenticated/automations'
 import { Route as AuthenticatedCampaignReviewRouteImport } from './routes/_authenticated/campaign-review'
 import { Route as AuthenticatedCampaignsRouteImport } from './routes/_authenticated/campaigns'
+import { Route as AuthenticatedChatsRouteImport } from './routes/_authenticated/chats'
 import { Route as AuthenticatedCompaniesRouteImport } from './routes/_authenticated/companies'
 import { Route as AuthenticatedConnectionsRouteImport } from './routes/_authenticated/connections'
 import { Route as AuthenticatedCostControlsRouteImport } from './routes/_authenticated/cost-controls'
@@ -53,6 +54,7 @@ import { Route as AuthenticatedSequencesRouteImport } from './routes/_authentica
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTasksRouteImport } from './routes/_authenticated/tasks'
 import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/team'
+import { Route as AuthenticatedWebsiteChatRouteImport } from './routes/_authenticated/website-chat'
 import { Route as AgencyInviteTokenRouteImport } from './routes/agency-invite.$token'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthenticatedCampaignDetailsCampaignIdRouteImport } from './routes/_authenticated/campaign-details.$campaignId'
@@ -70,6 +72,7 @@ import { Route as AuthenticatedEmailCampaignIdPreviewRouteImport } from './route
 import { Route as AuthenticatedEmailCampaignIdReportRouteImport } from './routes/_authenticated/email.$campaignId.report'
 import { Route as AuthenticatedWhatsappTemplatesTemplateIdRouteImport } from './routes/_authenticated/whatsapp.templates.$templateId'
 import { Route as ApiOauthMailReturnRouteImport } from './routes/api/oauth/mail/return'
+import { Route as ApiPublicChatOpRouteImport } from './routes/api/public/chat/$op'
 import { Route as ApiPublicEmailEventsRouteImport } from './routes/api/public/email/events'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email/unsubscribe'
 import { Route as ApiPublicHooksLinkedinRunnerRouteImport } from './routes/api/public/hooks/linkedin-runner'
@@ -164,6 +167,11 @@ const AuthenticatedCampaignReviewRoute =
 const AuthenticatedCampaignsRoute = AuthenticatedCampaignsRouteImport.update({
   id: '/campaigns',
   path: '/campaigns',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedChatsRoute = AuthenticatedChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCompaniesRoute = AuthenticatedCompaniesRouteImport.update({
@@ -321,6 +329,12 @@ const AuthenticatedTeamRoute = AuthenticatedTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWebsiteChatRoute =
+  AuthenticatedWebsiteChatRouteImport.update({
+    id: '/website-chat',
+    path: '/website-chat',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AgencyInviteTokenRoute = AgencyInviteTokenRouteImport.update({
   id: '/agency-invite/$token',
   path: '/agency-invite/$token',
@@ -416,6 +430,11 @@ const AuthenticatedWhatsappTemplatesTemplateIdRoute =
 const ApiOauthMailReturnRoute = ApiOauthMailReturnRouteImport.update({
   id: '/api/oauth/mail/return',
   path: '/api/oauth/mail/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicChatOpRoute = ApiPublicChatOpRouteImport.update({
+  id: '/api/public/chat/$op',
+  path: '/api/public/chat/$op',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicEmailEventsRoute = ApiPublicEmailEventsRouteImport.update({
@@ -530,6 +549,7 @@ export interface FileRoutesByFullPath {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaign-review': typeof AuthenticatedCampaignReviewRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
+  '/chats': typeof AuthenticatedChatsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
   '/connections': typeof AuthenticatedConnectionsRoute
   '/cost-controls': typeof AuthenticatedCostControlsRoute
@@ -559,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/website-chat': typeof AuthenticatedWebsiteChatRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -575,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
   '/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/chat/$op': typeof ApiPublicChatOpRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
@@ -609,6 +631,7 @@ export interface FileRoutesByTo {
   '/automations': typeof AuthenticatedAutomationsRoute
   '/campaign-review': typeof AuthenticatedCampaignReviewRoute
   '/campaigns': typeof AuthenticatedCampaignsRoute
+  '/chats': typeof AuthenticatedChatsRoute
   '/companies': typeof AuthenticatedCompaniesRoute
   '/connections': typeof AuthenticatedConnectionsRoute
   '/cost-controls': typeof AuthenticatedCostControlsRoute
@@ -638,6 +661,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/tasks': typeof AuthenticatedTasksRoute
   '/team': typeof AuthenticatedTeamRoute
+  '/website-chat': typeof AuthenticatedWebsiteChatRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -654,6 +678,7 @@ export interface FileRoutesByTo {
   '/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
   '/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/chat/$op': typeof ApiPublicChatOpRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
@@ -690,6 +715,7 @@ export interface FileRoutesById {
   '/_authenticated/automations': typeof AuthenticatedAutomationsRoute
   '/_authenticated/campaign-review': typeof AuthenticatedCampaignReviewRoute
   '/_authenticated/campaigns': typeof AuthenticatedCampaignsRoute
+  '/_authenticated/chats': typeof AuthenticatedChatsRoute
   '/_authenticated/companies': typeof AuthenticatedCompaniesRoute
   '/_authenticated/connections': typeof AuthenticatedConnectionsRoute
   '/_authenticated/cost-controls': typeof AuthenticatedCostControlsRoute
@@ -719,6 +745,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tasks': typeof AuthenticatedTasksRoute
   '/_authenticated/team': typeof AuthenticatedTeamRoute
+  '/_authenticated/website-chat': typeof AuthenticatedWebsiteChatRoute
   '/agency-invite/$token': typeof AgencyInviteTokenRoute
   '/invite/$token': typeof InviteTokenRoute
   '/_authenticated/campaign-details/$campaignId': typeof AuthenticatedCampaignDetailsCampaignIdRoute
@@ -735,6 +762,7 @@ export interface FileRoutesById {
   '/_authenticated/email/$campaignId/report': typeof AuthenticatedEmailCampaignIdReportRoute
   '/_authenticated/whatsapp/templates/$templateId': typeof AuthenticatedWhatsappTemplatesTemplateIdRoute
   '/api/oauth/mail/return': typeof ApiOauthMailReturnRoute
+  '/api/public/chat/$op': typeof ApiPublicChatOpRoute
   '/api/public/email/events': typeof ApiPublicEmailEventsRoute
   '/api/public/email/unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
   '/api/public/hooks/linkedin-runner': typeof ApiPublicHooksLinkedinRunnerRoute
@@ -771,6 +799,7 @@ export interface FileRouteTypes {
     | '/automations'
     | '/campaign-review'
     | '/campaigns'
+    | '/chats'
     | '/companies'
     | '/connections'
     | '/cost-controls'
@@ -800,6 +829,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
+    | '/website-chat'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
@@ -816,6 +846,7 @@ export interface FileRouteTypes {
     | '/email/$campaignId/report'
     | '/whatsapp/templates/$templateId'
     | '/api/oauth/mail/return'
+    | '/api/public/chat/$op'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
@@ -850,6 +881,7 @@ export interface FileRouteTypes {
     | '/automations'
     | '/campaign-review'
     | '/campaigns'
+    | '/chats'
     | '/companies'
     | '/connections'
     | '/cost-controls'
@@ -879,6 +911,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/tasks'
     | '/team'
+    | '/website-chat'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/campaign-details/$campaignId'
@@ -895,6 +928,7 @@ export interface FileRouteTypes {
     | '/email/$campaignId/report'
     | '/whatsapp/templates/$templateId'
     | '/api/oauth/mail/return'
+    | '/api/public/chat/$op'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
@@ -930,6 +964,7 @@ export interface FileRouteTypes {
     | '/_authenticated/automations'
     | '/_authenticated/campaign-review'
     | '/_authenticated/campaigns'
+    | '/_authenticated/chats'
     | '/_authenticated/companies'
     | '/_authenticated/connections'
     | '/_authenticated/cost-controls'
@@ -959,6 +994,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/tasks'
     | '/_authenticated/team'
+    | '/_authenticated/website-chat'
     | '/agency-invite/$token'
     | '/invite/$token'
     | '/_authenticated/campaign-details/$campaignId'
@@ -975,6 +1011,7 @@ export interface FileRouteTypes {
     | '/_authenticated/email/$campaignId/report'
     | '/_authenticated/whatsapp/templates/$templateId'
     | '/api/oauth/mail/return'
+    | '/api/public/chat/$op'
     | '/api/public/email/events'
     | '/api/public/email/unsubscribe'
     | '/api/public/hooks/linkedin-runner'
@@ -1006,6 +1043,7 @@ export interface RootRouteChildren {
   AgencyInviteTokenRoute: typeof AgencyInviteTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
   ApiOauthMailReturnRoute: typeof ApiOauthMailReturnRoute
+  ApiPublicChatOpRoute: typeof ApiPublicChatOpRoute
   ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
   ApiPublicHooksLinkedinRunnerRoute: typeof ApiPublicHooksLinkedinRunnerRoute
@@ -1128,6 +1166,13 @@ declare module '@tanstack/react-router' {
       path: '/campaigns'
       fullPath: '/campaigns'
       preLoaderRoute: typeof AuthenticatedCampaignsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/chats': {
+      id: '/_authenticated/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof AuthenticatedChatsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/companies': {
@@ -1333,6 +1378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/website-chat': {
+      id: '/_authenticated/website-chat'
+      path: '/website-chat'
+      fullPath: '/website-chat'
+      preLoaderRoute: typeof AuthenticatedWebsiteChatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/agency-invite/$token': {
       id: '/agency-invite/$token'
       path: '/agency-invite/$token'
@@ -1450,6 +1502,13 @@ declare module '@tanstack/react-router' {
       path: '/api/oauth/mail/return'
       fullPath: '/api/oauth/mail/return'
       preLoaderRoute: typeof ApiOauthMailReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chat/$op': {
+      id: '/api/public/chat/$op'
+      path: '/api/public/chat/$op'
+      fullPath: '/api/public/chat/$op'
+      preLoaderRoute: typeof ApiPublicChatOpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/email/events': {
@@ -1583,6 +1642,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAutomationsRoute: typeof AuthenticatedAutomationsRoute
   AuthenticatedCampaignReviewRoute: typeof AuthenticatedCampaignReviewRoute
   AuthenticatedCampaignsRoute: typeof AuthenticatedCampaignsRoute
+  AuthenticatedChatsRoute: typeof AuthenticatedChatsRoute
   AuthenticatedCompaniesRoute: typeof AuthenticatedCompaniesRoute
   AuthenticatedConnectionsRoute: typeof AuthenticatedConnectionsRoute
   AuthenticatedCostControlsRoute: typeof AuthenticatedCostControlsRoute
@@ -1612,6 +1672,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTasksRoute: typeof AuthenticatedTasksRoute
   AuthenticatedTeamRoute: typeof AuthenticatedTeamRoute
+  AuthenticatedWebsiteChatRoute: typeof AuthenticatedWebsiteChatRoute
   AuthenticatedCampaignDetailsCampaignIdRoute: typeof AuthenticatedCampaignDetailsCampaignIdRoute
   AuthenticatedContactsIdRoute: typeof AuthenticatedContactsIdRoute
   AuthenticatedEmailTemplatesRoute: typeof AuthenticatedEmailTemplatesRoute
@@ -1639,6 +1700,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAutomationsRoute: AuthenticatedAutomationsRoute,
   AuthenticatedCampaignReviewRoute: AuthenticatedCampaignReviewRoute,
   AuthenticatedCampaignsRoute: AuthenticatedCampaignsRoute,
+  AuthenticatedChatsRoute: AuthenticatedChatsRoute,
   AuthenticatedCompaniesRoute: AuthenticatedCompaniesRoute,
   AuthenticatedConnectionsRoute: AuthenticatedConnectionsRoute,
   AuthenticatedCostControlsRoute: AuthenticatedCostControlsRoute,
@@ -1668,6 +1730,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTasksRoute: AuthenticatedTasksRoute,
   AuthenticatedTeamRoute: AuthenticatedTeamRoute,
+  AuthenticatedWebsiteChatRoute: AuthenticatedWebsiteChatRoute,
   AuthenticatedCampaignDetailsCampaignIdRoute:
     AuthenticatedCampaignDetailsCampaignIdRoute,
   AuthenticatedContactsIdRoute: AuthenticatedContactsIdRoute,
@@ -1708,6 +1771,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgencyInviteTokenRoute: AgencyInviteTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
   ApiOauthMailReturnRoute: ApiOauthMailReturnRoute,
+  ApiPublicChatOpRoute: ApiPublicChatOpRoute,
   ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
   ApiPublicHooksLinkedinRunnerRoute: ApiPublicHooksLinkedinRunnerRoute,

@@ -127,6 +127,13 @@
       "when": 1797332207898,
       "tag": "0017_people_sync_speed",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797401647804,
+      "tag": "0018_website_chat",
+      "breakpoints": true
     }
   ]
 }

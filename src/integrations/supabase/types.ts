@@ -454,6 +454,318 @@ export type Database = {
           },
         ]
       }
+      chat_chunks: {
+        Row: {
+          content: string
+          created_at: string
+          embedding: string | null
+          fts: unknown
+          id: number
+          source_id: string
+          title: string | null
+          url: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          embedding?: string | null
+          fts?: never
+          id?: never
+          source_id: string
+          title?: string | null
+          url?: string | null
+          workspace_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          embedding?: string | null
+          fts?: never
+          id?: never
+          source_id?: string
+          title?: string | null
+          url?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_chunks_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "chat_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_conversations: {
+        Row: {
+          assigned_to: string | null
+          contact_id: string | null
+          created_at: string
+          id: string
+          ip_hash: string | null
+          last_message_at: string
+          lead: NonNullable<Json>
+          meeting_offered_at: string | null
+          page_url: string | null
+          qualified: boolean | null
+          referrer: string | null
+          status: string
+          team_unread: number
+          token_hash: string
+          user_agent: string | null
+          utm: NonNullable<Json>
+          visitor_id: string
+          widget_id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          last_message_at?: string
+          lead?: NonNullable<Json>
+          meeting_offered_at?: string | null
+          page_url?: string | null
+          qualified?: boolean | null
+          referrer?: string | null
+          status?: string
+          team_unread?: number
+          token_hash: string
+          user_agent?: string | null
+          utm?: NonNullable<Json>
+          visitor_id: string
+          widget_id: string
+          workspace_id: string
+        }
+        Update: {
+          assigned_to?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          ip_hash?: string | null
+          last_message_at?: string
+          lead?: NonNullable<Json>
+          meeting_offered_at?: string | null
+          page_url?: string | null
+          qualified?: boolean | null
+          referrer?: string | null
+          status?: string
+          team_unread?: number
+          token_hash?: string
+          user_agent?: string | null
+          utm?: NonNullable<Json>
+          visitor_id?: string
+          widget_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_conversations_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_conversations_widget_id_fkey"
+            columns: ["widget_id"]
+            isOneToOne: false
+            referencedRelation: "chat_widgets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_messages: {
+        Row: {
+          author_id: string | null
+          content: string
+          conversation_id: string
+          created_at: string
+          id: number
+          meta: NonNullable<Json>
+          role: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: never
+          meta?: NonNullable<Json>
+          role: string
+          workspace_id: string
+        }
+        Update: {
+          author_id?: string | null
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: never
+          meta?: NonNullable<Json>
+          role?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "chat_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_sources: {
+        Row: {
+          body: string | null
+          chunks: number
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          last_error: string | null
+          last_synced_at: string | null
+          pages: number
+          settings: NonNullable<Json>
+          status: string
+          title: string
+          updated_at: string
+          url: string | null
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          chunks?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          pages?: number
+          settings?: NonNullable<Json>
+          status?: string
+          title: string
+          updated_at?: string
+          url?: string | null
+          workspace_id: string
+        }
+        Update: {
+          body?: string | null
+          chunks?: number
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          pages?: number
+          settings?: NonNullable<Json>
+          status?: string
+          title?: string
+          updated_at?: string
+          url?: string | null
+          workspace_id?: string
+        }
+        Relationships: []
+      }
+      chat_widgets: {
+        Row: {
+          allowed_domains: string[]
+          booking_rule: string
+          booking_url: string | null
+          bot_name: string
+          capture_mode: string
+          color: string
+          company_name: string | null
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          greeting: string
+          handoff_enabled: boolean
+          handoff_hours: NonNullable<Json>
+          id: string
+          instructions: string
+          lead_fields: string[]
+          monthly_ai_cap: number
+          offline_message: string
+          position: string
+          public_key: string
+          qualify: NonNullable<Json>
+          show_branding: boolean
+          suggestions: string[]
+          tone: string
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_domains?: string[]
+          booking_rule?: string
+          booking_url?: string | null
+          bot_name?: string
+          capture_mode?: string
+          color?: string
+          company_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          greeting?: string
+          handoff_enabled?: boolean
+          handoff_hours?: NonNullable<Json>
+          id?: string
+          instructions?: string
+          lead_fields?: string[]
+          monthly_ai_cap?: number
+          offline_message?: string
+          position?: string
+          public_key?: string
+          qualify?: NonNullable<Json>
+          show_branding?: boolean
+          suggestions?: string[]
+          tone?: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          allowed_domains?: string[]
+          booking_rule?: string
+          booking_url?: string | null
+          bot_name?: string
+          capture_mode?: string
+          color?: string
+          company_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          greeting?: string
+          handoff_enabled?: boolean
+          handoff_hours?: NonNullable<Json>
+          id?: string
+          instructions?: string
+          lead_fields?: string[]
+          monthly_ai_cap?: number
+          offline_message?: string
+          position?: string
+          public_key?: string
+          qualify?: NonNullable<Json>
+          show_branding?: boolean
+          suggestions?: string[]
+          tone?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: []
+      }
       client_projects: {
         Row: {
           booking_url: string
@@ -5084,6 +5396,21 @@ export type Database = {
       can_read_outreach_account: {
         Args: { _account: string }
         Returns: boolean
+      }
+      chat_match_chunks: {
+        Args: {
+          p_embedding: string
+          p_k?: number
+          p_query: string
+          p_workspace: string
+        }
+        Returns: {
+          content: string
+          id: number
+          score: number
+          title: string
+          url: string
+        }[]
       }
       claim_lead_research_work: { Args: { _job?: string }; Returns: Json }
       claim_workspace_report: { Args: { _id: string }; Returns: boolean }

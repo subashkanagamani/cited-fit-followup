@@ -494,7 +494,7 @@ export async function fillMissingFromProfile(db: Awaited<ReturnType<typeof admin
   try {
     if (!profile["headline"] && !profile["location"] && !profile["work_experience"]) return;
     const m = profileToContact(profile);
-    const patch: Record<string, string> = {};
+    const patch: { job_title?: string; headline?: string; city?: string; country?: string; company_id?: string } = {};
     if (!contact["job_title"] && m.job_title) patch["job_title"] = m.job_title;
     if (!contact["headline"] && m.headline) patch["headline"] = m.headline;
     if (!contact["city"] && m.city) patch["city"] = m.city;
