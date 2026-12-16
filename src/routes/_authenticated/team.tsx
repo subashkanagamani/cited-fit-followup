@@ -64,7 +64,7 @@ function TeamPage() {
     refresh();
   };
 
-  const who = (m: { user_id: string; profile?: { full_name?: string | null; email?: string | null } | null }) => {
+  const who = (m: { user_id: string; profile?: { full_name?: string | null; email?: string | null } | null | undefined }) => {
     const mine = m.user_id === user?.id;
     const name = m.profile?.full_name || (mine ? String(user?.user_metadata?.['full_name'] ?? '') : '') || '';
     const mail = m.profile?.email || (mine ? user?.email ?? '' : '');
