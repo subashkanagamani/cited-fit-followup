@@ -134,6 +134,13 @@
       "when": 1797401647804,
       "tag": "0018_website_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797419918596,
+      "tag": "0019_add_website_chat_accent_color",
+      "breakpoints": true
     }
   ]
 }

@@ -680,6 +680,7 @@ export type Database = {
       }
       chat_widgets: {
         Row: {
+          accent_color: string | null
           allowed_domains: string[]
           booking_rule: string
           booking_url: string | null
@@ -709,6 +710,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accent_color?: string | null
           allowed_domains?: string[]
           booking_rule?: string
           booking_url?: string | null
@@ -737,6 +739,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          accent_color?: string | null
           allowed_domains?: string[]
           booking_rule?: string
           booking_url?: string | null
