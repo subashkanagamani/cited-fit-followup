@@ -162,6 +162,13 @@
       "when": 1797427526479,
       "tag": "0022_job_health",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797443921860,
+      "tag": "0023_whatsapp_inbox",
+      "breakpoints": true
     }
   ]
 }

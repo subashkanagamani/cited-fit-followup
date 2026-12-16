@@ -5183,14 +5183,85 @@ export type Database = {
           },
         ]
       }
+      whatsapp_conversations: {
+        Row: {
+          address: string
+          assigned_to: string | null
+          contact_id: string | null
+          created_at: string
+          id: string
+          last_inbound_at: string | null
+          last_message_at: string
+          last_preview: string | null
+          mode: string
+          phone_number_id: string | null
+          status: string
+          unread: number
+          updated_at: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          assigned_to?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          last_inbound_at?: string | null
+          last_message_at?: string
+          last_preview?: string | null
+          mode?: string
+          phone_number_id?: string | null
+          status?: string
+          unread?: number
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          address?: string
+          assigned_to?: string | null
+          contact_id?: string | null
+          created_at?: string
+          id?: string
+          last_inbound_at?: string | null
+          last_message_at?: string
+          last_preview?: string | null
+          mode?: string
+          phone_number_id?: string | null
+          status?: string
+          unread?: number
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_conversations_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_conversations_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_messages: {
         Row: {
           address: string
+          author_id: string | null
           body: string
           contact_id: string | null
           created_at: string
           direction: string
+          error: string | null
           id: string
+          kind: string
+          media: Json | null
           phone_number_id: string
           provider_message_id: string | null
           request_key: string | null
@@ -5200,11 +5271,15 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address: string
+          author_id?: string | null
           body: string
           contact_id?: string | null
           created_at?: string
           direction: string
+          error?: string | null
           id?: string
+          kind?: string
+          media?: Json | null
           phone_number_id: string
           provider_message_id?: string | null
           request_key?: string | null
@@ -5213,11 +5288,15 @@ export type Database = {
         }
         Update: {
           address?: string
+          author_id?: string | null
           body?: string
           contact_id?: string | null
           created_at?: string
           direction?: string
+          error?: string | null
           id?: string
+          kind?: string
+          media?: Json | null
           phone_number_id?: string
           provider_message_id?: string | null
           request_key?: string | null
@@ -5234,6 +5313,78 @@ export type Database = {
           },
           {
             foreignKeyName: "whatsapp_messages_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_notes: {
+        Row: {
+          address: string
+          author_id: string
+          body: string
+          created_at: string
+          id: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          address: string
+          author_id?: string
+          body: string
+          created_at?: string
+          id?: string
+          workspace_id: string
+        }
+        Update: {
+          address?: string
+          author_id?: string
+          body?: string
+          created_at?: string
+          id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_notes_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "saas_workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_quick_replies: {
+        Row: {
+          body: string
+          created_at: string
+          created_by: string | null
+          id: string
+          shortcut: string
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          shortcut: string
+          workspace_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          shortcut?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_quick_replies_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "saas_workspaces"
@@ -5879,6 +6030,10 @@ export type Database = {
       update_linkedin_sequence: {
         Args: { _campaign: string; _steps: string[] }
         Returns: undefined
+      }
+      whatsapp_find_contact: {
+        Args: { _digits: string; _workspace: string }
+        Returns: string
       }
       workspace_limit_usage: {
         Args: { _ws: string }

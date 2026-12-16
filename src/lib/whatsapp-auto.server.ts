@@ -91,7 +91,7 @@ async function aiAnswer(ws: string, phoneNumberId: string, from: string, inbound
   if (contact) {
     const l = bot.cleanLead(out.lead);
     const { data: c } = await db.from("contacts").select("first_name,last_name,email,job_title").eq("id", contact.id).maybeSingle();
-    const patch: Record<string, string> = {};
+    const patch: { email?: string; job_title?: string; first_name?: string; last_name?: string } = {};
     if (l["email"] && !c?.email) patch["email"] = l["email"];
     if (l["job_title"] && !c?.job_title) patch["job_title"] = l["job_title"];
     if (l["name"] && !c?.first_name && !c?.last_name) { const [first, ...rest] = l["name"].split(/\s+/); patch["first_name"] = first ?? ""; if (rest.length) patch["last_name"] = rest.join(" "); }
