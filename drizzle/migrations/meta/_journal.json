@@ -141,6 +141,13 @@
       "when": 1797419918596,
       "tag": "0019_add_website_chat_accent_color",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797425297152,
+      "tag": "0020_linkedin_tasks_step_lookup_indexes",
+      "breakpoints": true
     }
   ]
 }
