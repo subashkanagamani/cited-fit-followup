@@ -83,7 +83,7 @@ function Channels() {
       </SettingsSection>
 
       <SettingsSection title={title(MessageCircle, 'WhatsApp Business')} description={whatsappOk ? 'Connected' : 'Not connected'}
-        actions={<Button variant="outline" size="sm" asChild><Link to="/connections">{whatsappOk ? 'Manage' : 'Connect'}</Link></Button>} />
+        actions={<Button variant="outline" size="sm" asChild>{whatsappOk ? <Link to="/whatsapp">Manage</Link> : <Link to="/whatsapp/connect">Connect</Link>}</Button>} />
     </SettingsPage>
   );
 }

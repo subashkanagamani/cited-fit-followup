@@ -12,11 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FocusBar, Panel } from "@/components/campaigns/CampaignUi";
 import { LANGUAGES, PhonePreview, fillVars, useWaAccount, useWaTemplates, type WaButton } from "@/components/campaigns/WhatsappUi";
 import { submitWhatsappTemplate } from "@/lib/whatsapp-broadcast.functions";
+import { TEMPLATE_LIBRARY } from "@/lib/whatsapp-library";
 import { pageHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/whatsapp/templates/$templateId")({
-  validateSearch: (s: Record<string, unknown>): { from?: string } => (typeof s["from"] === "string" ? { from: s["from"] } : {}),
+  validateSearch: (s: Record<string, unknown>): { from?: string; library?: string } => ({ ...(typeof s["from"] === "string" ? { from: s["from"] } : {}), ...(typeof s["library"] === "string" ? { library: s["library"] } : {}) }),
   head: () => pageHead("New WhatsApp template", "Write a WhatsApp message template and submit it to Meta for review."),
   component: TemplateBuilder,
 });
@@ -26,7 +27,7 @@ type Btn = { type: "URL" | "QUICK_REPLY" | "PHONE_NUMBER"; text: string; url: st
 const DRAFT_KEY = "revologic.wa-template-draft";
 
 function TemplateBuilder() {
-  const { from } = Route.useSearch();
+  const { from, library } = Route.useSearch();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const submit = useServerFn(submitWhatsappTemplate);
@@ -45,6 +46,13 @@ function TemplateBuilder() {
 
   // Start from a copied template, or from the draft saved on this device.
   useEffect(() => {
+    const lib = library ? TEMPLATE_LIBRARY.find(t => t.id === library) : undefined;
+    if (lib) {
+      setName(lib.name); setLanguage("en"); setCategory(lib.category); setHeaderType("none"); setHeaderText("");
+      setBody(lib.body); setSamples(lib.samples); setFooter(lib.footer ?? "");
+      setButtons((lib.buttons ?? []).map(b => ({ type: b.type, text: b.text, url: b.url ?? "", phone: b.phone ?? "" })));
+      return;
+    }
     if (from) {
       const [n, l] = from.split("|");
       const t = templates.find(x => x.name === n && x.language === l);
@@ -55,7 +63,7 @@ function TemplateBuilder() {
       return;
     }
     try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? "null"); if (d) { setName(d.name ?? ""); setLanguage(d.language ?? "en"); setCategory(d.category ?? "MARKETING"); setHeaderType(d.headerType ?? "none"); setHeaderText(d.headerText ?? ""); setBody(d.body ?? ""); setSamples(d.samples ?? []); setFooter(d.footer ?? ""); setButtons(d.buttons ?? []); } } catch { /* no saved draft */ }
-  }, [from, templates]);
+  }, [from, library, templates]);
 
   const vars = useMemo(() => [...new Set([...body.matchAll(/\{\{(\d+)\}\}/g)].map(m => Number(m[1])))].sort((a, b) => a - b), [body]);
   const nameOk = /^[a-z0-9_]{1,512}$/.test(name);

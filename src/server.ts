@@ -72,6 +72,14 @@ export default {
         waitUntil(Promise.resolve(handler.fetch(detached, env, ctx)).catch((e) => console.error(e)));
         return new Response(JSON.stringify({ accepted: true }), { status: 202, headers: { "content-type": "application/json" } });
       }
+      // Meta wants its webhook answered within a few seconds; storing the message, automatic replies and the AI
+      // assistant (several seconds) finish in the background. Duplicate deliveries are ignored by message id.
+      if (waitUntil && request.method === "POST" && path === "/api/public/whatsapp/webhook") {
+        const raw = await request.arrayBuffer();
+        const detached = new Request(request.url, { method: "POST", headers: request.headers, body: raw });
+        waitUntil(Promise.resolve(handler.fetch(detached, env, ctx)).then(async (r) => { if (!r.ok) console.error("WhatsApp webhook", r.status, (await r.text()).slice(0, 300)); }).catch((e) => console.error(e)));
+        return new Response("ok", { status: 200 });
+      }
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {

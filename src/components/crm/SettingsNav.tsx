@@ -7,7 +7,7 @@ import { listAgencyData } from '@/lib/agency.functions';
 type Item = { key: string; label: string; icon: LucideIcon; paths: string[]; tab?: string };
 const GROUPS: { label: string; items: Item[] }[] = [
   { label: 'Workspace', items: [
-    { key: 'channels', label: 'Channels', icon: Send, paths: ['/settings', '/linkedin', '/email-accounts', '/connections', '/integrations', '/agency-integrations'], tab: 'accounts' },
+    { key: 'channels', label: 'Channels', icon: Send, paths: ['/settings', '/linkedin', '/whatsapp', '/email-accounts', '/connections', '/integrations', '/agency-integrations'], tab: 'accounts' },
     { key: 'workspace', label: 'Workspace', icon: Building2, paths: ['/settings'], tab: 'workspace' },
     { key: 'website-chat', label: 'Website chat', icon: MessageSquare, paths: ['/website-chat'] },
     { key: 'team', label: 'Team', icon: Users, paths: ['/team'] },

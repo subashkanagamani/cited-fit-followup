@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { supabase } from '@/integrations/supabase/client';
+import { useSession } from '@/hooks/useAuth';
 import { linkedinMessages, replyLinkedinMessage } from '@/lib/linkedin.functions';
 import { assistOutreachReply, markConversationOutcome, outreachAccounts } from '@/lib/outreach.functions';
 import { cachedInbox, freshInbox } from '@/lib/inbox-queries';
@@ -24,11 +25,11 @@ import { ConversationAvatar } from './InboxContactDetails';
 import { StageBadge } from './StageBadge';
 import { FilterChip } from './PageHeader';
 import { EmailInbox } from './EmailInbox';
-import { WhatsappInbox } from './WhatsappInbox';
+import { WhatsappConversation } from './WhatsappConversation';
 import { ReplyTemplates } from './ReplyTemplates';
 import { ChannelProspectDetails } from './ChannelProspectDetails';
 
-type Filter = 'unread' | 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp';
+type Filter = 'unread' | 'needs' | 'all' | 'hot' | 'linkedin' | 'email' | 'whatsapp' | 'mine';
 const CHANNEL = { linkedin: { icon: Linkedin, label: 'LinkedIn' }, email: { icon: Mail, label: 'Email' }, whatsapp: { icon: MessageCircle, label: 'WhatsApp' } } as const;
 const STATUS_OPTIONS: [string, string][] = [['any', 'Any status'], ['unlabelled', 'Not labelled yet'], ['interested', 'Interested'], ['meeting', 'Meeting booked'], ['won', 'Won'], ['later', 'Later'], ['referral', 'Referral'], ['out_of_office', 'Out of office'], ['not_interested', 'Not interested']];
 const dayLabel = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -58,8 +59,17 @@ export function Inbox({ selectedKey, onSelect, switcher }: { selectedKey: string
   const campaignOf = (r: InboxItem) => (r.contactId && board?.byContact.get(r.contactId)?.campaignId) || null;
   const inAccount = rows.filter(r => (account === 'all' || r.accountId === account) && (status === 'any' || statusOf(r) === status) && (campaign === 'all' || campaignOf(r) === campaign));
   const campaignsInInbox = [...new Set(rows.map(campaignOf).filter((c): c is string => !!c))].map(id => ({ id, name: board?.campaignName.get(id) ?? 'Campaign' }));
-  const counts = { unread: inAccount.filter(r => isUnread(r, seen)).length, needs: inAccount.filter(needsReply).length, all: inAccount.length };
-  const shown = useMemo(() => inAccount.filter(r => (filter === 'unread' ? isUnread(r, seen) || r.key === selectedKey : filter === 'needs' ? needsReply(r) : filter === 'all' ? true : filter === 'hot' ? r.hot : r.channel === filter) && `${r.name} ${r.preview}`.toLowerCase().includes(search.toLowerCase())), [inAccount, filter, search]);
+  // WhatsApp conversations carry an assignee and open/resolved status (shared inbox).
+  const { user } = useSession();
+  const { data: waConvs } = useQuery({ queryKey: ['wa-conv-states'], refetchInterval: 30000, queryFn: async () => {
+    const { data } = await (supabase as unknown as { from: (t: string) => any }).from('whatsapp_conversations').select('address,status,assigned_to').limit(5000); // eslint-disable-line @typescript-eslint/no-explicit-any
+    return new Map(((data ?? []) as { address: string; status: string; assigned_to: string | null }[]).map(c => [`wa:${c.address}`, c]));
+  } });
+  const resolved = (r: InboxItem) => waConvs?.get(r.key)?.status === 'resolved';
+  const mine = (r: InboxItem) => !!user && waConvs?.get(r.key)?.assigned_to === user.id;
+  const needs = (r: InboxItem) => needsReply(r) && !resolved(r);
+  const counts = { unread: inAccount.filter(r => isUnread(r, seen)).length, needs: inAccount.filter(needs).length, all: inAccount.length, mine: inAccount.filter(mine).length };
+  const shown = useMemo(() => inAccount.filter(r => (filter === 'unread' ? isUnread(r, seen) || r.key === selectedKey : filter === 'needs' ? needs(r) : filter === 'mine' ? mine(r) : filter === 'all' ? true : filter === 'hot' ? r.hot : r.channel === filter) && `${r.name} ${r.preview}`.toLowerCase().includes(search.toLowerCase())), [inAccount, filter, search, waConvs, user?.id]);
   const selected = rows.find(r => r.key === selectedKey);
   // Opening from a link (Home, Pipeline) counts as opening too, and a new reply in the open thread is seen at once.
   useEffect(() => { markSeen(selected); }, [selected?.key, selected?.at, markSeen]);
@@ -89,6 +99,7 @@ export function Inbox({ selectedKey, onSelect, switcher }: { selectedKey: string
             <FilterChip active={filter === 'unread'} onClick={() => setFilter('unread')} count={counts.unread}>Unread</FilterChip>
             <FilterChip active={filter === 'needs'} onClick={() => setFilter('needs')} count={counts.needs}>Needs reply</FilterChip>
             <FilterChip active={filter === 'all'} onClick={() => setFilter('all')} count={counts.all}>All</FilterChip>
+            {counts.mine > 0 && <FilterChip active={filter === 'mine'} onClick={() => setFilter('mine')} count={counts.mine}>Assigned to me</FilterChip>}
             <FilterChip active={filter === 'hot'} onClick={() => setFilter('hot')}>Hot</FilterChip>
             {(['linkedin', 'email', 'whatsapp'] as const).map(c => <FilterChip key={c} active={filter === c} onClick={() => setFilter(c)}>{CHANNEL[c].label}</FilterChip>)}
           </div>
@@ -112,7 +123,8 @@ export function Inbox({ selectedKey, onSelect, switcher }: { selectedKey: string
 
       {!selected ? <section className="col-span-1 hidden flex-col items-center justify-center bg-background px-8 text-center min-[900px]:flex xl:col-span-2"><div className="mb-4 grid size-14 place-items-center rounded-full bg-accent"><MessageSquare className="size-6 text-primary" /></div><h2 className="text-base font-semibold">Pick a conversation</h2><p className="mt-1 max-w-72 text-sm text-muted-foreground">Read the thread, reply, and mark the outcome so the Pipeline stays up to date.</p></section>
         : selected.channel === 'linkedin' && selected.accountId && selected.chatId ? <LinkedinThread key={selected.key} item={selected} accountId={selected.accountId} chatId={selected.chatId} canSend={!!accounts.find(a => a.id === selected.accountId)?.can_send} accountName={accountName(selected.accountId)} stage={stageFor(selected)} onBack={() => onSelect(undefined)} detailsOpen={detailsOpen} setDetailsOpen={setDetailsOpen} />
-        : <><section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button>{selected.channel === 'email' ? <EmailInbox initialThreadId={selected.key.slice(3)} embedded /> : <WhatsappInbox initialAddress={selected.key.slice(3)} embedded />}</section><ChannelProspectDetails item={selected} stage={stageFor(selected)} /></>}
+        : selected.channel === 'whatsapp' ? <WhatsappConversation key={selected.key} item={selected} stage={stageFor(selected)} onBack={() => onSelect(undefined)} />
+        : <><section className="col-span-1 flex flex-col overflow-y-auto bg-background p-5"><Button variant="ghost" size="sm" className="mb-3 self-start min-[900px]:hidden" onClick={() => onSelect(undefined)}><ArrowLeft />Back</Button><EmailInbox initialThreadId={selected.key.slice(3)} embedded /></section><ChannelProspectDetails item={selected} stage={stageFor(selected)} /></>}
     </div>
   );
 }

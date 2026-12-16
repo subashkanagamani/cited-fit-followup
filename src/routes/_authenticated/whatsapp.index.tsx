@@ -1,104 +1,69 @@
-import { useState } from "react";
-import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { MessageCircle, MoreHorizontal, Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { PageHeader, FilterChip } from "@/components/crm/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { StatusPill } from "@/components/campaigns/CampaignUi";
-import { WhatsappAutoReplies, WhatsappOptinTools } from "@/components/campaigns/WhatsappAutomation";
-import { CATEGORY_LABEL, languageName, useWaAccount, useWaTemplates } from "@/components/campaigns/WhatsappUi";
+import { SettingsPage, SettingsSection } from "@/components/crm/SettingsLayout";
+import { WhatsappAutomations, WhatsappOverview, WhatsappProfile, WhatsappQuickReplies, WhatsappTemplates } from "@/components/crm/WhatsappSettings";
+import { WhatsappOptinTools } from "@/components/campaigns/WhatsappAutomation";
+import { useWaAccount, useWaTemplates } from "@/components/campaigns/WhatsappUi";
 import { fullName } from "@/lib/crm-data";
 import { shortWhen } from "@/lib/dates";
 import { pageHead } from "@/lib/page-head";
 
-type Tab = "templates" | "optins" | "automation";
+const TABS = [["overview", "Overview"], ["templates", "Templates"], ["automation", "Automatic replies"], ["quick", "Quick replies"], ["optins", "Opt-ins & links"], ["profile", "Profile"]] as const;
+type Tab = (typeof TABS)[number][0];
+
+// Settings → Channels → WhatsApp. Conversations are in the Inbox; broadcasts in Campaigns.
 export const Route = createFileRoute("/_authenticated/whatsapp/")({
-  // Broadcasts are listed in Campaigns (WhatsApp filter); this page holds what broadcasts use.
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => (s["tab"] === "templates" || s["tab"] === "optins" || s["tab"] === "automation" ? { tab: s["tab"] } : {}),
-  beforeLoad: ({ search }) => { if (!search.tab) throw redirect({ to: "/campaigns", search: { type: "whatsapp" } }); },
-  head: () => pageHead("WhatsApp", "Approved WhatsApp templates, opted-in contacts and automatic replies."),
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } => (TABS.some(([k]) => k === s["tab"]) ? { tab: s["tab"] as Tab } : {}),
+  head: () => pageHead("WhatsApp", "Your WhatsApp Business number, templates, automatic replies, quick replies and profile."),
   component: WhatsappPage,
 });
 
-const STATUS: Record<string, { label: string; tone: "positive" | "warning" | "danger" | "neutral" | "info" }> = {
-  APPROVED: { label: "Approved", tone: "positive" }, PENDING: { label: "In review", tone: "warning" }, IN_APPEAL: { label: "In review", tone: "warning" },
-  REJECTED: { label: "Rejected", tone: "danger" }, PAUSED: { label: "Paused", tone: "warning" }, DISABLED: { label: "Disabled", tone: "danger" },
-};
-const QUALITY: Record<string, string> = { green: "High", yellow: "Medium", red: "Low" };
-
 function WhatsappPage() {
-  const { tab = "templates" } = Route.useSearch();
+  const { tab = "overview" } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const go = useNavigate();
   const { data: account, isLoading } = useWaAccount();
   const connected = !!account?.connected;
   const { data: templates = [], error: tplError } = useWaTemplates(connected);
+
+  if (!isLoading && !connected) return <SettingsPage title="WhatsApp" description="Not connected yet.">
+    <SettingsSection title="Connect your WhatsApp Business number" description="Uses Meta’s official WhatsApp Business API. Takes a few minutes." actions={<Button asChild><Link to="/whatsapp/connect">Connect WhatsApp</Link></Button>} />
+  </SettingsPage>;
+
+  return (
+    <SettingsPage wide title="WhatsApp" description={account?.connected && account.number ? `${account.number} · ${account.name}` : "Loading…"}
+      actions={<>
+        <Button variant="outline" asChild><Link to="/inbox" search={{}}>Open Inbox</Link></Button>
+        {tab === "templates" ? <Button asChild><Link to="/whatsapp/templates/$templateId" params={{ templateId: "new" }}><Plus />New template</Link></Button>
+          : <Button variant="outline" asChild><Link to="/campaigns" search={{ type: "whatsapp" }}>Broadcasts</Link></Button>}
+      </>}
+      tabs={<nav className="page-tabs" aria-label="WhatsApp settings">{TABS.map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => navigate({ search: k === "overview" ? {} : { tab: k } })}>{l}{k === "templates" && <span className="page-tab-count">{templates.length}</span>}</button>)}</nav>}>
+      <div className={tab === "templates" ? "" : "max-w-[56rem] space-y-6"}>
+        {tab === "overview" && account?.connected && <WhatsappOverview account={account} />}
+        {tab === "templates" && <WhatsappTemplates templates={templates} error={tplError as Error | null} />}
+        {tab === "automation" && <WhatsappAutomations />}
+        {tab === "quick" && <WhatsappQuickReplies />}
+        {tab === "profile" && <WhatsappProfile />}
+        {tab === "optins" && <OptIns phone={account?.connected ? account.number ?? "" : ""} />}
+      </div>
+    </SettingsPage>
+  );
+}
+
+function OptIns({ phone }: { phone: string }) {
   const { data: optins } = useQuery({ queryKey: ["wa-optins"], queryFn: async () => {
     const { data, count } = await supabase.from("contacts").select("id, first_name, last_name, mobile, consent_source, consent_at", { count: "exact" }).eq("whatsapp_opt_in", true).not("mobile", "is", null).order("consent_at", { ascending: false, nullsFirst: false }).limit(200);
     return { rows: data ?? [], count: count ?? 0 };
   } });
-
-  const tabs: [Tab, string, number][] = [["templates", "Templates", templates.length], ["optins", "Opt-ins", optins?.count ?? 0], ["automation", "Auto-replies", -1]];
-  const subtitle = !connected ? "Not connected yet" : account.number ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{account.number} · {account.name}</span><span className="inline-flex items-center gap-1 font-medium text-success"><span className="size-1.5 rounded-full bg-success" />Quality: {QUALITY[account.quality] ?? "Not rated yet"}</span>{account.dailyLimit ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs">Limit: {account.dailyLimit.toLocaleString("en-IN")} people / day</span> : null}</span> : "Connected";
-
-  return (
-    <div className="space-y-5">
-      <PageHeader title="WhatsApp" subtitle={subtitle}
-        tabs={<nav className="page-tabs" aria-label="WhatsApp">{tabs.map(([t, l, n]) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => navigate({ search: { tab: t } })}>{l}{n >= 0 && <span className="page-tab-count">{n}</span>}</button>)}</nav>}>
-        {connected ? <>
-          <Button variant="outline" asChild><Link to="/campaigns" search={{ type: "whatsapp" }}>All broadcasts</Link></Button>
-          <Button asChild><Link to="/whatsapp/templates/$templateId" params={{ templateId: "new" }}><Plus />New template</Link></Button>
-        </> : <Button asChild><Link to="/whatsapp/connect">Connect WhatsApp</Link></Button>}
-      </PageHeader>
-
-      {!isLoading && !connected && <section className="mx-auto max-w-xl rounded-xl border bg-card p-8 text-center">
-        <span className="mx-auto grid size-12 place-items-center rounded-xl bg-success-soft text-success"><MessageCircle className="size-6" /></span>
-        <h2 className="mt-4 text-lg font-bold">Connect your WhatsApp Business number</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Send approved WhatsApp templates to people who agreed to hear from you, through Meta's official WhatsApp Business API.</p>
-        <Button asChild className="mt-5"><Link to="/whatsapp/connect">Connect WhatsApp</Link></Button>
-      </section>}
-
-      {connected && tab === "templates" && <Templates templates={templates} error={tplError as Error | null} onUse={t => go({ to: "/whatsapp/broadcast/$broadcastId", params: { broadcastId: "new" }, search: { template: `${t.name}|${t.language}` } })} />}
-      {connected && tab === "automation" && <WhatsappAutoReplies />}
-      {connected && tab === "optins" && <WhatsappOptinTools phone={account.number ?? ""} />}
-      {tab === "optins" && <div className="overflow-x-auto rounded-xl border bg-card">
-        <p className="border-b px-5 py-3 text-sm text-muted-foreground"><b className="text-foreground">{(optins?.count ?? 0).toLocaleString("en-IN")}</b> contacts agreed to get WhatsApp messages and have a mobile number. Only they can receive broadcasts.</p>
-        <table className="w-full min-w-[640px] text-left text-sm"><thead className="border-b bg-muted/40 text-xs text-muted-foreground"><tr>{["Contact", "Mobile", "How they opted in", "When"].map(h => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr></thead>
-          <tbody className="divide-y">{(optins?.rows ?? []).map(c => <tr key={c.id}><td className="px-5 py-2.5"><Link to="/prospects/$id" params={{ id: c.id }} className="font-medium hover:underline">{fullName(c)}</Link></td><td className="px-5">{c.mobile}</td><td className="px-5 text-muted-foreground">{c.consent_source || "—"}</td><td className="px-5 text-muted-foreground">{c.consent_at ? shortWhen(c.consent_at) : "—"}</td></tr>)}</tbody></table>
-      </div>}
-    </div>
-  );
-}
-
-function Templates({ templates, error, onUse }: { templates: { name: string; language: string; status: string; category: string; body: string; rejectedReason: string }[]; error: Error | null; onUse: (t: { name: string; language: string }) => void }) {
-  const [chip, setChip] = useState<"all" | "APPROVED" | "PENDING" | "REJECTED">("all");
-  const [q, setQ] = useState("");
-  const inGroup = (t: { status: string }, c: typeof chip) => c === "all" || (c === "PENDING" ? ["PENDING", "IN_APPEAL"].includes(t.status) : t.status === c);
-  const shown = templates.filter(t => inGroup(t, chip) && `${t.name} ${t.body}`.toLowerCase().includes(q.toLowerCase()));
   return <>
-    <div className="flex flex-wrap items-center gap-2">
-      {([["all", "All"], ["APPROVED", "Approved"], ["PENDING", "In review"], ["REJECTED", "Rejected"]] as const).map(([v, l]) => <FilterChip key={v} active={chip === v} onClick={() => setChip(v)} count={templates.filter(t => inGroup(t, v)).length}>{l}</FilterChip>)}
-      <div className="relative ml-auto w-full sm:w-64"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search templates" className="h-9 bg-card pl-9" /></div>
-    </div>
-    {error && <p role="alert" className="rounded-lg bg-coral-soft px-4 py-3 text-sm text-destructive">{error.message}</p>}
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <table className="w-full min-w-[780px] text-left"><thead className="border-b bg-muted/40 text-xs text-muted-foreground"><tr>{["Template", "Category", "Language", "Status", ""].map(h => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr></thead>
-        <tbody className="divide-y">{shown.map(t => { const s = STATUS[t.status] ?? { label: t.status.toLowerCase(), tone: "neutral" as const }; return (
-          <tr key={`${t.name}|${t.language}`}>
-            <td className="max-w-[420px] px-5 py-3"><div className="flex items-start gap-3"><span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-success-soft text-success"><MessageCircle className="size-3.5" /></span><div className="min-w-0"><p className="truncate font-mono text-sm font-semibold">{t.name}</p><p className="truncate text-xs text-muted-foreground">{t.body}</p></div></div></td>
-            <td className="px-5"><span className={t.category === "MARKETING" ? "rounded-md bg-accent px-2 py-0.5 text-xs font-semibold text-primary" : "rounded-md bg-[#EFF6FF] px-2 py-0.5 text-xs font-semibold text-[#1D4ED8]"}>{CATEGORY_LABEL[t.category] ?? t.category}</span></td>
-            <td className="px-5 text-sm">{languageName(t.language)}</td>
-            <td className="px-5"><StatusPill tone={s.tone}>{s.label}</StatusPill>{t.status === "REJECTED" && t.rejectedReason && <p className="mt-1 max-w-[220px] text-xs text-destructive">{t.rejectedReason.replace(/_/g, " ").toLowerCase()}. Edit and resubmit.</p>}</td>
-            <td className="px-3 text-right"><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`Actions for ${t.name}`}><MoreHorizontal /></Button></DropdownMenuTrigger><DropdownMenuContent align="end">
-              {t.status === "APPROVED" && <DropdownMenuItem onSelect={() => onUse(t)}>Use in a broadcast</DropdownMenuItem>}
-              <DropdownMenuItem asChild><Link to="/whatsapp/templates/$templateId" params={{ templateId: "new" }} search={{ from: `${t.name}|${t.language}` }}>{t.status === "REJECTED" ? "Edit and resubmit" : "Copy as a new template"}</Link></DropdownMenuItem>
-            </DropdownMenuContent></DropdownMenu></td>
-          </tr>); })}
-          {!shown.length && !error && <tr><td colSpan={5} className="py-14 text-center text-sm text-muted-foreground">{templates.length ? "No templates match." : "No templates yet. Create one and submit it to Meta for review."}</td></tr>}
-        </tbody></table>
-    </div>
+    <WhatsappOptinTools phone={phone} />
+    <SettingsSection title="Opted-in contacts" description={`${(optins?.count ?? 0).toLocaleString("en-IN")} people can receive broadcasts and templates.`} flush>
+      <div className="divide-y">{(optins?.rows ?? []).map(c => <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-sm">
+        <Link to="/prospects/$id" params={{ id: c.id }} className="min-w-40 flex-1 font-medium hover:underline">{fullName(c)}</Link>
+        <span className="text-muted-foreground">{c.mobile}</span><span className="text-muted-foreground">{c.consent_source || "—"}</span><span className="w-24 text-right text-muted-foreground">{c.consent_at ? shortWhen(c.consent_at) : ""}</span>
+      </div>)}{!optins?.rows.length && <p className="px-5 py-6 text-sm text-muted-foreground">No opted-in contacts yet.</p>}</div>
+    </SettingsSection>
   </>;
 }
