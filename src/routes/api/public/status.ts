@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 // For an external uptime monitor (UptimeRobot, Better Stack...): 200 when every scheduled job is running normally,
 // 503 when one is failing repeatedly or has stopped. Names and timestamps only — never error text.
-export const Route = createFileRoute('/api/public/health')({
+export const Route = createFileRoute('/api/public/status')({
   server: {
     handlers: {
       GET: async () => {

@@ -2,7 +2,7 @@
  * Health of scheduled jobs. Every job run goes through trackJob(), which records success/failure in job_health
  * (record_job_run RPC). Platform administrators get an in-app alert when a job fails 3 times in a row or stops
  * completing (watchdog), and a "recovered" note when it works again. Alerts repeat at most every 6 hours per job.
- * /api/public/health reads the same table for an external uptime monitor; the sidebar's sending status reads
+ * /api/public/status reads the same table for an external uptime monitor; the sidebar's sending status reads
  * sending_health().
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
