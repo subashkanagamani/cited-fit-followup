@@ -1,6 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Building2, CreditCard, FileText, Handshake, Link2, Send, ShieldCheck, UserRound, Users, Zap, FolderKanban, type LucideIcon } from 'lucide-react';
+import { Bell, Building2, CreditCard, FileText, Handshake, Link2, MessageSquare, Send, ShieldCheck, UserRound, Users, Zap, FolderKanban, type LucideIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { listAgencyData } from '@/lib/agency.functions';
 
@@ -9,6 +9,7 @@ const GROUPS: { label: string; items: Item[] }[] = [
   { label: 'Workspace', items: [
     { key: 'channels', label: 'Channels', icon: Send, paths: ['/settings', '/linkedin', '/email-accounts', '/connections'], tab: 'accounts' },
     { key: 'workspace', label: 'Workspace', icon: Building2, paths: ['/settings'], tab: 'workspace' },
+    { key: 'website-chat', label: 'Website chat', icon: MessageSquare, paths: ['/website-chat'] },
     { key: 'team', label: 'Team', icon: Users, paths: ['/team'] },
     { key: 'templates', label: 'Templates & fields', icon: FileText, paths: ['/settings', '/custom-fields'], tab: 'templates' },
   ] },
@@ -53,6 +54,7 @@ export function SettingsNav() {
       case 'billing': return <Link to="/settings" search={{ tab: 'billing' }} {...props}>{body}</Link>;
       case 'profile': return <Link to="/settings" search={{ tab: 'profile' }} {...props}>{body}</Link>;
       case 'team': return <Link to="/team" {...props}>{body}</Link>;
+      case 'website-chat': return <Link to="/website-chat" {...props}>{body}</Link>;
       case 'automations': return <Link to="/automations" {...props}>{body}</Link>;
       case 'integrations': return <Link to="/integrations" {...props}>{body}</Link>;
       case 'notifications': return <Link to="/notifications" {...props}>{body}</Link>;

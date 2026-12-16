@@ -1,7 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { authenticateCronRequest } from '@/integrations/supabase/cron-auth';
 
-// Every minute: imports the next chunks of queued Google Sheets, then LinkedIn connection lists (both re-sync daily).
+// Every minute: imports the next chunks of queued Google Sheets, then LinkedIn connection lists (both re-sync daily),
+// then website-chat knowledge (website crawls, weekly re-sync).
 export const Route = createFileRoute('/api/public/jobs/people-sync')({
   server: {
     handlers: {
@@ -11,7 +12,9 @@ export const Route = createFileRoute('/api/public/jobs/people-sync')({
         const { runPeopleSync, runConnectionSync } = await import('@/lib/people-db.server');
         const sheets = await runPeopleSync();
         const connections = await runConnectionSync().catch(e => ({ error: (e as Error).message }));
-        return Response.json({ sheets, connections });
+        const { runChatSync } = await import('@/lib/chat-bot.server');
+        const chat = await runChatSync().catch(e => ({ error: (e as Error).message }));
+        return Response.json({ sheets, connections, chat });
       },
     },
   },

@@ -5,7 +5,7 @@
  */
 export const SECTIONS = [
   { key: 'home', label: 'Home', to: '/home', extra: ['/dashboard', '/recommendations'], tabs: [] },
-  { key: 'inbox', label: 'Inbox', to: '/inbox', extra: [], tabs: [] },
+  { key: 'inbox', label: 'Inbox', to: '/inbox', extra: ['/chats'], tabs: [] },
   { key: 'campaigns', label: 'Campaigns', to: '/campaigns', extra: ['/campaign-details', '/sequences', '/email', '/whatsapp', '/ai-outreach', '/campaign-review'], tabs: [] },
   { key: 'prospects', label: 'Prospects', to: '/prospects', extra: ['/contacts', '/segments', '/lead-finder', '/find-people'], tabs: [
     { to: '/prospects', label: 'People' },
@@ -16,7 +16,7 @@ export const SECTIONS = [
   { key: 'pipeline', label: 'Pipeline', to: '/pipeline', extra: ['/deals', '/lead-pipeline'], tabs: [] },
   { key: 'tasks', label: 'Tasks', to: '/tasks', extra: [], tabs: [] },
   { key: 'reports', label: 'Reports', to: '/reports', extra: ['/analytics', '/report-builder', '/agency-reports'], tabs: [] },
-  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/linkedin', '/email-accounts', '/connections', '/team', '/custom-fields', '/automations', '/integrations', '/notifications', '/cost-controls', '/agency', '/projects', '/platform-admin', '/agency-integrations'], tabs: [] },
+  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/linkedin', '/website-chat', '/email-accounts', '/connections', '/team', '/custom-fields', '/automations', '/integrations', '/notifications', '/cost-controls', '/agency', '/projects', '/platform-admin', '/agency-integrations'], tabs: [] },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];
