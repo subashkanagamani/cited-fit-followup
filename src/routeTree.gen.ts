@@ -66,6 +66,7 @@ import { Route as AuthenticatedProspectsIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedProspectsIdRouteImport } from './routes/_authenticated/prospects.$id'
 import { Route as AuthenticatedWhatsappIndexRouteImport } from './routes/_authenticated/whatsapp.index'
 import { Route as AuthenticatedWhatsappConnectRouteImport } from './routes/_authenticated/whatsapp.connect'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as AuthenticatedEmailCampaignIdIndexRouteImport } from './routes/_authenticated/email.$campaignId.index'
 import { Route as AuthenticatedEmailCampaignIdDesignRouteImport } from './routes/_authenticated/email.$campaignId.design'
 import { Route as AuthenticatedEmailCampaignIdPreviewRouteImport } from './routes/_authenticated/email.$campaignId.preview'
@@ -397,6 +398,11 @@ const AuthenticatedWhatsappConnectRoute =
     path: '/whatsapp/connect',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedEmailCampaignIdIndexRoute =
   AuthenticatedEmailCampaignIdIndexRouteImport.update({
     id: '/email/$campaignId/',
@@ -587,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/email/templates': typeof AuthenticatedEmailTemplatesRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/contacts/': typeof AuthenticatedContactsIndexRoute
   '/email/': typeof AuthenticatedEmailIndexRoute
   '/prospects/': typeof AuthenticatedProspectsIndexRoute
@@ -669,6 +676,7 @@ export interface FileRoutesByTo {
   '/email/templates': typeof AuthenticatedEmailTemplatesRoute
   '/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/contacts': typeof AuthenticatedContactsIndexRoute
   '/email': typeof AuthenticatedEmailIndexRoute
   '/prospects': typeof AuthenticatedProspectsIndexRoute
@@ -753,6 +761,7 @@ export interface FileRoutesById {
   '/_authenticated/email/templates': typeof AuthenticatedEmailTemplatesRoute
   '/_authenticated/prospects/$id': typeof AuthenticatedProspectsIdRoute
   '/_authenticated/whatsapp/connect': typeof AuthenticatedWhatsappConnectRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/_authenticated/contacts/': typeof AuthenticatedContactsIndexRoute
   '/_authenticated/email/': typeof AuthenticatedEmailIndexRoute
   '/_authenticated/prospects/': typeof AuthenticatedProspectsIndexRoute
@@ -837,6 +846,7 @@ export interface FileRouteTypes {
     | '/email/templates'
     | '/prospects/$id'
     | '/whatsapp/connect'
+    | '/api/public/health'
     | '/contacts/'
     | '/email/'
     | '/prospects/'
@@ -919,6 +929,7 @@ export interface FileRouteTypes {
     | '/email/templates'
     | '/prospects/$id'
     | '/whatsapp/connect'
+    | '/api/public/health'
     | '/contacts'
     | '/email'
     | '/prospects'
@@ -1002,6 +1013,7 @@ export interface FileRouteTypes {
     | '/_authenticated/email/templates'
     | '/_authenticated/prospects/$id'
     | '/_authenticated/whatsapp/connect'
+    | '/api/public/health'
     | '/_authenticated/contacts/'
     | '/_authenticated/email/'
     | '/_authenticated/prospects/'
@@ -1042,6 +1054,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   AgencyInviteTokenRoute: typeof AgencyInviteTokenRoute
   InviteTokenRoute: typeof InviteTokenRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiOauthMailReturnRoute: typeof ApiOauthMailReturnRoute
   ApiPublicChatOpRoute: typeof ApiPublicChatOpRoute
   ApiPublicEmailEventsRoute: typeof ApiPublicEmailEventsRoute
@@ -1462,6 +1475,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWhatsappConnectRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/email/$campaignId/': {
       id: '/_authenticated/email/$campaignId/'
       path: '/email/$campaignId'
@@ -1770,6 +1790,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   AgencyInviteTokenRoute: AgencyInviteTokenRoute,
   InviteTokenRoute: InviteTokenRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiOauthMailReturnRoute: ApiOauthMailReturnRoute,
   ApiPublicChatOpRoute: ApiPublicChatOpRoute,
   ApiPublicEmailEventsRoute: ApiPublicEmailEventsRoute,

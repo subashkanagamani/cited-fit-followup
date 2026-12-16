@@ -1778,6 +1778,49 @@ export type Database = {
           },
         ]
       }
+      job_health: {
+        Row: {
+          alerted_at: string | null
+          consecutive_failures: number
+          expected_every_minutes: number
+          last_duration_ms: number | null
+          last_error: string | null
+          last_error_at: string | null
+          last_ok_at: string | null
+          last_result: Json | null
+          last_started_at: string | null
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerted_at?: string | null
+          consecutive_failures?: number
+          expected_every_minutes?: number
+          last_duration_ms?: number | null
+          last_error?: string | null
+          last_error_at?: string | null
+          last_ok_at?: string | null
+          last_result?: Json | null
+          last_started_at?: string | null
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          alerted_at?: string | null
+          consecutive_failures?: number
+          expected_every_minutes?: number
+          last_duration_ms?: number | null
+          last_error?: string | null
+          last_error_at?: string | null
+          last_ok_at?: string | null
+          last_result?: Json | null
+          last_started_at?: string | null
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       lead_finder_results: {
         Row: {
           added_contact_id: string | null
@@ -2710,6 +2753,7 @@ export type Database = {
           profile_viewed_at: string | null
           provider_chat_id: string | null
           provider_result_id: string | null
+          ready_at: string | null
           sender_account_id: string | null
           status: string
           step_order: number
@@ -2739,6 +2783,7 @@ export type Database = {
           profile_viewed_at?: string | null
           provider_chat_id?: string | null
           provider_result_id?: string | null
+          ready_at?: string | null
           sender_account_id?: string | null
           status?: string
           step_order: number
@@ -2767,6 +2812,7 @@ export type Database = {
           profile_viewed_at?: string | null
           provider_chat_id?: string | null
           provider_result_id?: string | null
+          ready_at?: string | null
           sender_account_id?: string | null
           status?: string
           step_order?: number
@@ -5494,6 +5540,7 @@ export type Database = {
           profile_viewed_at: string | null
           provider_chat_id: string | null
           provider_result_id: string | null
+          ready_at: string | null
           sender_account_id: string | null
           status: string
           step_order: number
@@ -5559,6 +5606,10 @@ export type Database = {
         Returns: number
       }
       linkedin_slug: { Args: { u: string }; Returns: string }
+      linkedin_task_ready_refresh: {
+        Args: { _campaigns: string[]; _contacts: string[] }
+        Returns: undefined
+      }
       list_agency_staff: {
         Args: { _agency: string }
         Returns: {
@@ -5629,6 +5680,35 @@ export type Database = {
       recalculate_outreach_scores: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      record_job_run: {
+        Args: {
+          _duration_ms: number
+          _error: string
+          _every?: number
+          _name: string
+          _ok: boolean
+          _result: Json
+        }
+        Returns: {
+          alerted_at: string | null
+          consecutive_failures: number
+          expected_every_minutes: number
+          last_duration_ms: number | null
+          last_error: string | null
+          last_error_at: string | null
+          last_ok_at: string | null
+          last_result: Json | null
+          last_started_at: string | null
+          name: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "job_health"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       refresh_email_engagement: {
         Args: { _campaign: string }
@@ -5757,6 +5837,7 @@ export type Database = {
         }
         Returns: Json
       }
+      sending_health: { Args: Record<PropertyKey, never>; Returns: Json }
       set_agency_client_state: {
         Args: { _archived: boolean; _paused: boolean; _workspace: string }
         Returns: undefined
