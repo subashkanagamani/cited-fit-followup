@@ -63,7 +63,7 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
     setBusy(true);
     try {
       await save({ data: {
-        enabled: f.enabled, bot_name: f.bot_name, company_name: f.company_name || null, greeting: f.greeting, suggestions: f.suggestions.filter(s => s.trim()), color: f.color, position: f.position as 'right' | 'left',
+        enabled: f.enabled, bot_name: f.bot_name, company_name: f.company_name || null, greeting: f.greeting, suggestions: f.suggestions.filter(s => s.trim()), color: f.color, accent_color: f.accent_color || null, position: f.position as 'right' | 'left',
         tone: f.tone as 'friendly', instructions: f.instructions, capture_mode: f.capture_mode, lead_fields: f.lead_fields as ('name' | 'email')[], qualify: f.qualify.filter(q => q.question.trim()),
         booking_url: f.booking_url ?? '', booking_rule: f.booking_rule, handoff_enabled: f.handoff_enabled, handoff_hours: hours, offline_message: f.offline_message,
         allowed_domains: f.allowed_domains.filter(d => d.trim()), show_branding: f.show_branding, monthly_ai_cap: f.monthly_ai_cap,
@@ -84,6 +84,7 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
             <Label className="space-y-1.5">Assistant name<Input value={f.bot_name} maxLength={40} onChange={e => set('bot_name', e.target.value)} /></Label>
             <Label className="space-y-1.5">Company name<Input value={f.company_name ?? ''} maxLength={120} onChange={e => set('company_name', e.target.value)} /></Label>
             <Label className="space-y-1.5">Brand colour<div className="flex gap-2"><input type="color" aria-label="Brand colour" value={f.color} onChange={e => set('color', e.target.value)} className="h-9 w-12 cursor-pointer rounded border" /><Input value={f.color} onChange={e => set('color', e.target.value)} /></div></Label>
+            <Label className="space-y-1.5">Accent colour <span className="font-normal text-muted-foreground">(chat, send and booking buttons)</span><div className="flex gap-2"><input type="color" aria-label="Accent colour" value={f.accent_color || f.color} onChange={e => set('accent_color', e.target.value)} className="h-9 w-12 cursor-pointer rounded border" /><Input value={f.accent_color ?? ''} placeholder="Same as brand colour" onChange={e => set('accent_color', e.target.value || null)} /></div></Label>
             <Label className="space-y-1.5">Position<select className={sel} value={f.position} onChange={e => set('position', e.target.value)}><option value="right">Bottom right</option><option value="left">Bottom left</option></select></Label>
           </div>
           <Label className="block space-y-1.5">Greeting<Textarea rows={2} maxLength={400} value={f.greeting} onChange={e => set('greeting', e.target.value)} /></Label>
@@ -138,12 +139,13 @@ function Preview({ f }: { f: W }) {
         <div className="overflow-hidden rounded-2xl border bg-background shadow-lg">
           <div className="flex items-center gap-2.5 px-4 py-3 text-white" style={{ background: f.color }}>
             <div className="grid size-9 place-items-center rounded-full bg-white/20 font-bold">{(f.bot_name || 'A').charAt(0).toUpperCase()}</div>
-            <div><p className="text-sm font-semibold">{f.bot_name}{f.company_name ? ` · ${f.company_name}` : ''}</p><p className="text-xs opacity-90">AI assistant{f.handoff_enabled ? ' · team online' : ''}</p></div>
+            <div><p className="text-sm font-semibold">{f.bot_name}{f.company_name && !f.bot_name.toLowerCase().includes(f.company_name.toLowerCase()) ? ` · ${f.company_name}` : ''}</p><p className="text-xs opacity-90">AI assistant{f.handoff_enabled ? ' · team online' : ''}</p></div>
           </div>
           <div className="space-y-2 bg-muted/40 p-3">
             <div className="max-w-[85%] rounded-2xl rounded-bl-sm border bg-background px-3 py-2 text-sm">{f.greeting}</div>
             <div className="flex flex-wrap gap-1.5">{f.suggestions.filter(s => s.trim()).map(s => <span key={s} className="rounded-full border bg-background px-2.5 py-1 text-xs" style={{ borderColor: f.color, color: f.color }}>{s}</span>)}</div>
             <div className="ml-auto max-w-[85%] rounded-2xl rounded-br-sm px-3 py-2 text-sm text-white" style={{ background: f.color }}>How much does it cost?</div>
+            {f.booking_url && <span className="inline-block rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: f.accent_color || f.color }}>Book a meeting</span>}
           </div>
           <div className="border-t p-2.5 text-xs text-muted-foreground">Type your message…</div>
         </div>

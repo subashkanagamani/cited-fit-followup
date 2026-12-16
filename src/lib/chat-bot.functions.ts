@@ -36,7 +36,7 @@ export const getChatWidget = createServerFn({ method: 'GET' }).middleware([requi
 const qualifySchema = z.array(z.object({ key: z.string().regex(/^[a-z0-9_]{1,40}$/), question: z.string().trim().min(1).max(200) })).max(6);
 export const saveChatWidget = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({
   enabled: z.boolean(), bot_name: z.string().trim().min(1).max(40), company_name: z.string().trim().max(120).nullable(), greeting: z.string().trim().min(1).max(400),
-  suggestions: z.array(z.string().trim().min(1).max(80)).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), position: z.enum(['right', 'left']),
+  suggestions: z.array(z.string().trim().min(1).max(80)).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), accent_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(), position: z.enum(['right', 'left']),
   tone: z.enum(['friendly', 'professional', 'concise', 'enthusiastic']), instructions: z.string().max(3000), capture_mode: z.enum(['before_chat', 'when_interested', 'never']),
   lead_fields: z.array(z.enum(['name', 'email', 'phone', 'company', 'job_title'])).min(1).max(5), qualify: qualifySchema,
   booking_url: z.union([z.string().url().max(500), z.literal('')]), booking_rule: z.enum(['qualified', 'interested', 'off']),

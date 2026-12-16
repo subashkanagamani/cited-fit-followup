@@ -39,7 +39,7 @@ const SCRIPT = String.raw`(function () {
     host.style.cssText = 'position:fixed;z-index:2147483000;bottom:20px;' + (cfg.position === 'left' ? 'left' : 'right') + ':20px;';
     document.body.appendChild(host);
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
-    var C = cfg.color;
+    var C = cfg.color, A = cfg.accent || cfg.color;
     // Match the host site: use its body font and its own icon as the assistant's avatar.
     var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
     try { var bf = getComputedStyle(document.body).fontFamily; if (bf && !/[<>{};]/.test(bf)) FONT = bf + ',' + FONT; } catch (e) {}
@@ -47,7 +47,7 @@ const SCRIPT = String.raw`(function () {
     try { var li = document.querySelector('link[rel="apple-touch-icon"]') || document.querySelector('link[rel~="icon"][type="image/png"]') || document.querySelector('link[rel~="icon"]'); if (li && li.href && /^https?:/.test(li.href)) ICON = li.href; } catch (e) {}
     root.innerHTML = '<style>' +
       ':host{all:initial}*{box-sizing:border-box;font-family:' + FONT + '}' +
-      '.l{width:58px;height:58px;border-radius:50%;border:0;background:' + C + ';color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;position:relative;transition:transform .15s}.l:hover{transform:scale(1.05)}' +
+      '.l{width:58px;height:58px;border-radius:50%;border:0;background:' + A + ';color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;position:relative;transition:transform .15s}.l:hover{transform:scale(1.05)}' +
       '.bd{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 5px}' +
       '.p{position:absolute;bottom:72px;' + (cfg.position === 'left' ? 'left' : 'right') + ':0;width:380px;height:min(620px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 16px 48px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;border:1px solid #e6e8ef}' +
       '.p.o{display:flex}.h{background:' + C + ';color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}.av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex-shrink:0}.av img{width:100%;height:100%;object-fit:cover;background:#fff}' +
@@ -60,16 +60,16 @@ const SCRIPT = String.raw`(function () {
       '.sy{align-self:center;font-size:12px;color:#6b7280;text-align:center;padding:2px 10px}' +
       '.src{align-self:flex-start;font-size:12px;color:#6b7280;margin:-2px 0 0 4px}.src a{color:#4b5563}' +
       '.ch{display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start}.cp{border:1px solid ' + C + ';color:' + C + ';background:#fff;border-radius:16px;padding:6px 11px;font-size:13px;cursor:pointer}.cp:hover{background:' + C + ';color:#fff}' +
-      '.bk{align-self:flex-start;background:' + C + ';color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;text-decoration:none;font-weight:600}' +
+      '.bk{align-self:flex-start;background:' + A + ';color:#fff;border-radius:10px;padding:9px 14px;font-size:14px;text-decoration:none;font-weight:600}' +
       '.f{align-self:stretch;background:#fff;border:1px solid #e6e8ef;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}.f p{margin:0;font-size:13px;color:#4b5563}' +
-      '.f input{border:1px solid #d7dae3;border-radius:9px;padding:9px 10px;font-size:14px;width:100%;outline:none}.f input:focus{border-color:' + C + '}.f button{background:' + C + ';color:#fff;border:0;border-radius:9px;padding:9px;font-size:14px;font-weight:600;cursor:pointer}' +
+      '.f input{border:1px solid #d7dae3;border-radius:9px;padding:9px 10px;font-size:14px;width:100%;outline:none}.f input:focus{border-color:' + C + '}.f button{background:' + A + ';color:#fff;border:0;border-radius:9px;padding:9px;font-size:14px;font-weight:600;cursor:pointer}' +
       '.ty{align-self:flex-start;background:#fff;border:1px solid #e6e8ef;border-radius:14px;padding:10px 14px;display:flex;gap:4px}.ty i{width:6px;height:6px;border-radius:50%;background:#9ca3af;animation:t 1s infinite}.ty i:nth-child(2){animation-delay:.15s}.ty i:nth-child(3){animation-delay:.3s}@keyframes t{0%,60%,100%{opacity:.3}30%{opacity:1}}' +
       '.c{display:flex;gap:8px;padding:10px;border-top:1px solid #eef0f4;background:#fff}.c textarea{flex:1;resize:none;border:1px solid #d7dae3;border-radius:12px;padding:9px 11px;font-size:14px;max-height:110px;outline:none;font-family:inherit}.c textarea:focus{border-color:' + C + '}' +
-      '.s{width:40px;border:0;border-radius:12px;background:' + C + ';color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}.s:disabled{opacity:.5;cursor:default}' +
+      '.s{width:40px;border:0;border-radius:12px;background:' + A + ';color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}.s:disabled{opacity:.5;cursor:default}' +
       '.e{color:#b91c1c;font-size:12px;padding:0 12px 6px;display:none}.ft{text-align:center;font-size:11px;color:#9ca3af;padding:0 0 8px;background:#fff}.ft a{color:#9ca3af;text-decoration:none}' +
       '@media (max-width:480px){.p{position:fixed;inset:0;width:100%;height:100%;border-radius:0;bottom:0}}' +
       '</style>' +
-      '<div class="p" role="dialog" aria-label="Chat"><div class="h"><div class="av">' + (ICON ? '<img alt="" src="' + esc(ICON) + '">' : esc((cfg.botName || 'A').charAt(0).toUpperCase())) + '</div><div class="ht"><div class="hn">' + esc(cfg.botName) + (cfg.company ? ' · ' + esc(cfg.company) : '') + '</div><div class="hs"><span class="dt"></span><span class="sb"></span></div></div>' +
+      '<div class="p" role="dialog" aria-label="Chat"><div class="h"><div class="av">' + (ICON ? '<img alt="" src="' + esc(ICON) + '">' : esc((cfg.botName || 'A').charAt(0).toUpperCase())) + '</div><div class="ht"><div class="hn">' + esc(cfg.botName) + (cfg.company && cfg.botName.toLowerCase().indexOf(cfg.company.toLowerCase()) < 0 ? ' · ' + esc(cfg.company) : '') + '</div><div class="hs"><span class="dt"></span><span class="sb"></span></div></div>' +
       (cfg.handoff ? '<button class="ib hu" type="button">Talk to a person</button>' : '') + '<button class="ib x" type="button" aria-label="Close chat">✕</button></div>' +
       '<div class="m" aria-live="polite"></div><div class="e"></div><div class="c"><textarea rows="1" placeholder="Type your message…" aria-label="Message"></textarea><button class="s" type="button" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></div>' +
       (cfg.branding ? '<div class="ft"><a href="https://outreach.revcapturer.in" target="_blank" rel="noopener">Powered by RevoLogic</a></div>' : '') + '</div>' +
