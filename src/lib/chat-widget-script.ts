@@ -40,12 +40,17 @@ const SCRIPT = String.raw`(function () {
     document.body.appendChild(host);
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
     var C = cfg.color;
+    // Match the host site: use its body font and its own icon as the assistant's avatar.
+    var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+    try { var bf = getComputedStyle(document.body).fontFamily; if (bf && !/[<>{};]/.test(bf)) FONT = bf + ',' + FONT; } catch (e) {}
+    var ICON = '';
+    try { var li = document.querySelector('link[rel="apple-touch-icon"]') || document.querySelector('link[rel~="icon"][type="image/png"]') || document.querySelector('link[rel~="icon"]'); if (li && li.href && /^https?:/.test(li.href)) ICON = li.href; } catch (e) {}
     root.innerHTML = '<style>' +
-      ':host{all:initial}*{box-sizing:border-box;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}' +
+      ':host{all:initial}*{box-sizing:border-box;font-family:' + FONT + '}' +
       '.l{width:58px;height:58px;border-radius:50%;border:0;background:' + C + ';color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;position:relative;transition:transform .15s}.l:hover{transform:scale(1.05)}' +
       '.bd{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;padding:0 5px}' +
       '.p{position:absolute;bottom:72px;' + (cfg.position === 'left' ? 'left' : 'right') + ':0;width:380px;height:min(620px,calc(100vh - 110px));background:#fff;border-radius:18px;box-shadow:0 16px 48px rgba(15,23,42,.22);display:none;flex-direction:column;overflow:hidden;border:1px solid #e6e8ef}' +
-      '.p.o{display:flex}.h{background:' + C + ';color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}.av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:700}' +
+      '.p.o{display:flex}.h{background:' + C + ';color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}.av{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden;flex-shrink:0}.av img{width:100%;height:100%;object-fit:cover;background:#fff}' +
       '.ht{flex:1;min-width:0}.hn{font-weight:650;font-size:15px}.hs{font-size:12px;opacity:.9;display:flex;align-items:center;gap:5px}.dt{width:7px;height:7px;border-radius:50%;background:#4ade80}' +
       '.ib{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:8px;height:30px;padding:0 9px;cursor:pointer;font-size:12px}.ib:hover{background:rgba(255,255,255,.28)}' +
       '.m{flex:1;overflow-y:auto;padding:14px;background:#f7f8fb;display:flex;flex-direction:column;gap:8px}' +
@@ -64,7 +69,7 @@ const SCRIPT = String.raw`(function () {
       '.e{color:#b91c1c;font-size:12px;padding:0 12px 6px;display:none}.ft{text-align:center;font-size:11px;color:#9ca3af;padding:0 0 8px;background:#fff}.ft a{color:#9ca3af;text-decoration:none}' +
       '@media (max-width:480px){.p{position:fixed;inset:0;width:100%;height:100%;border-radius:0;bottom:0}}' +
       '</style>' +
-      '<div class="p" role="dialog" aria-label="Chat"><div class="h"><div class="av">' + esc((cfg.botName || 'A').charAt(0).toUpperCase()) + '</div><div class="ht"><div class="hn">' + esc(cfg.botName) + (cfg.company ? ' · ' + esc(cfg.company) : '') + '</div><div class="hs"><span class="dt"></span><span class="sb"></span></div></div>' +
+      '<div class="p" role="dialog" aria-label="Chat"><div class="h"><div class="av">' + (ICON ? '<img alt="" src="' + esc(ICON) + '">' : esc((cfg.botName || 'A').charAt(0).toUpperCase())) + '</div><div class="ht"><div class="hn">' + esc(cfg.botName) + (cfg.company ? ' · ' + esc(cfg.company) : '') + '</div><div class="hs"><span class="dt"></span><span class="sb"></span></div></div>' +
       (cfg.handoff ? '<button class="ib hu" type="button">Talk to a person</button>' : '') + '<button class="ib x" type="button" aria-label="Close chat">✕</button></div>' +
       '<div class="m" aria-live="polite"></div><div class="e"></div><div class="c"><textarea rows="1" placeholder="Type your message…" aria-label="Message"></textarea><button class="s" type="button" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button></div>' +
       (cfg.branding ? '<div class="ft"><a href="https://outreach.revcapturer.in" target="_blank" rel="noopener">Powered by RevoLogic</a></div>' : '') + '</div>' +
