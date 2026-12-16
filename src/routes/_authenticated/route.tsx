@@ -1,3 +1,4 @@
+import { useWebsiteChatCounts } from '@/components/crm/WebsiteChatInbox';
 import { AppLogo } from "@/components/crm/AppLogo";
 import { usePlatformSettings } from '@/lib/plan-catalog';
 import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -62,7 +63,9 @@ function SidebarNav({ onNavigate, ready }: { onNavigate?: () => void; ready: boo
   const { user } = useSession();
   const { data: workspace } = useWorkspace();
   useInboxSync(ready);
-  const waiting = useUnreadReplies(ready).data.length;
+  const chats = useWebsiteChatCounts();
+  // Unread campaign replies plus website chats waiting for (or unread by) the team.
+  const waiting = useUnreadReplies(ready).data.length + (chats.data ? Math.max(chats.data.waiting, chats.data.unread) : 0);
   const name = String(user?.user_metadata?.['full_name'] || user?.email?.split('@')[0] || 'You');
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -99,7 +102,7 @@ function AppLayout() {
   }, [needsOnboarding, path, navigate]);
   const section = sectionFor(path);
   const inSettings = section?.key === 'settings';
-  const title = inSettings ? `Settings / ${settingsLabel(path, tab)}` : section?.label ?? 'RevoLogic';
+  const title = inSettings ? `Settings / ${settingsLabel(path, tab)}` : section?.label ?? (path === '/notifications' ? 'Notifications' : 'RevoLogic');
   const onboarding = path === '/onboarding';
   // Full-screen editors (email design, preview, WhatsApp template builder) bring their own top bar.
   const focus = /^\/email\/[^/]+\/(design|preview)$/.test(path) || /^\/whatsapp\/(connect|templates\/[^/]+|broadcast\/[^/]+)$/.test(path);

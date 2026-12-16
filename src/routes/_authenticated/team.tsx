@@ -5,10 +5,9 @@ import { toast } from "sonner";
 import { Copy, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyRole, useSession } from "@/hooks/useAuth";
-import { PageHeader } from "@/components/crm/PageHeader";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SettingsPage, SettingsSection } from "@/components/crm/SettingsLayout";
+import { initials } from "@/lib/dates";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -27,6 +26,7 @@ function TeamPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"member" | "admin">("member");
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const { data } = useQuery({
     queryKey: ["team"],
@@ -64,70 +64,65 @@ function TeamPage() {
     refresh();
   };
 
+  const who = (m: { user_id: string; profile?: { full_name?: string | null; email?: string | null } | null }) => {
+    const mine = m.user_id === user?.id;
+    const name = m.profile?.full_name || (mine ? String(user?.user_metadata?.['full_name'] ?? '') : '') || '';
+    const mail = m.profile?.email || (mine ? user?.email ?? '' : '');
+    return { name: name || mail || 'Teammate', mail: name ? mail : '', mine };
+  };
   return (
-    <div className="space-y-6">
-      <PageHeader title="Team" description="Everyone here shares this workspace. New sign-ups get their own workspace unless they join through your invite." />
+    <SettingsPage title="Team" description="Everyone here shares this workspace.">
+      <SettingsSection title="Members" description={`${data?.members.length ?? 0} ${(data?.members.length ?? 0) === 1 ? 'person' : 'people'}`} flush>
+        <div className="divide-y">
+          {(data?.members ?? []).map((m) => { const w = who(m); return (
+            <div key={m.user_id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-primary">{initials(w.name)}</span>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{w.name}{w.mine && <span className="font-normal text-muted-foreground"> (you)</span>}</p>{w.mail && <p className="truncate text-sm text-muted-foreground">{w.mail}</p>}</div>
+              {myRole === "owner" && m.role !== "owner" ? (
+                <Select value={m.role} onValueChange={(v) => run(supabase.rpc("set_workspace_member_role", { _user: m.user_id, _role: v }), "Role updated")}>
+                  <SelectTrigger className="h-8 w-28" aria-label={`Role of ${w.name}`}><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="admin">Admin</SelectItem><SelectItem value="member">Member</SelectItem></SelectContent>
+                </Select>
+              ) : <span className="w-28 text-sm capitalize text-muted-foreground">{m.role}</span>}
+              <span className="w-9">{manager && m.role !== "owner" && m.user_id !== user?.id && (myRole === "owner" || m.role === "member") && (
+                removing === m.user_id
+                  ? null
+                  : <Button size="icon" variant="ghost" className="size-8" aria-label={`Remove ${w.name}`} onClick={() => setRemoving(m.user_id)}><Trash2 className="size-4" /></Button>
+              )}</span>
+              {removing === m.user_id && <div className="flex w-full items-center justify-end gap-2 text-sm"><span className="text-muted-foreground">Remove {w.name} from this workspace?</span><Button size="sm" variant="destructive" onClick={() => { setRemoving(null); run(supabase.rpc("remove_workspace_member", { _user: m.user_id }), "Teammate removed"); }}>Remove</Button><Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>Cancel</Button></div>}
+            </div>
+          ); })}
+        </div>
+      </SettingsSection>
 
       {manager && (
-        <form onSubmit={invite} className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-soft">
-          <div className="min-w-56 flex-1"><label className="text-sm font-medium">Invite by email</label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" /></div>
-          <Select value={role} onValueChange={(v) => setRole(v as "member" | "admin")}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="member">Member</SelectItem>{myRole === "owner" && <SelectItem value="admin">Admin</SelectItem>}</SelectContent>
-          </Select>
-          <Button type="submit" disabled={busy}><UserPlus className="size-4" />Create invite</Button>
-        </form>
+        <SettingsSection title="Invite a teammate" description="They join this workspace when they open the invite link.">
+          <form onSubmit={invite} className="flex flex-wrap items-center gap-2 py-4">
+            <Input className="min-w-56 flex-1" aria-label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teammate@company.com" />
+            <Select value={role} onValueChange={(v) => setRole(v as "member" | "admin")}>
+              <SelectTrigger className="w-32" aria-label="Role"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="member">Member</SelectItem>{myRole === "owner" && <SelectItem value="admin">Admin</SelectItem>}</SelectContent>
+            </Select>
+            <Button type="submit" disabled={busy}><UserPlus className="size-4" />Invite</Button>
+          </form>
+        </SettingsSection>
       )}
-
-      <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
-        <Table>
-          <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Email</TableHead><TableHead>Role</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
-          <TableBody>
-            {(data?.members ?? []).map((m) => (
-              <TableRow key={m.user_id}>
-                <TableCell className="font-medium">{m.profile?.full_name ?? "—"}</TableCell>
-                <TableCell>{m.profile?.email}</TableCell>
-                <TableCell>
-                  {myRole === "owner" && m.role !== "owner" ? (
-                    <Select value={m.role} onValueChange={(v) => run(supabase.rpc("set_workspace_member_role", { _user: m.user_id, _role: v }), "Role updated")}>
-                      <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="admin">Admin</SelectItem><SelectItem value="member">Member</SelectItem></SelectContent>
-                    </Select>
-                  ) : <Badge variant="secondary" className="capitalize">{m.role}</Badge>}
-                </TableCell>
-                <TableCell>
-                  {manager && m.role !== "owner" && m.user_id !== user?.id && (myRole === "owner" || m.role === "member") && (
-                    <Button size="icon" variant="ghost" aria-label="Remove teammate" onClick={() => { if (confirm("Remove this teammate from the workspace?")) run(supabase.rpc("remove_workspace_member", { _user: m.user_id }), "Teammate removed"); }}><Trash2 className="size-4" /></Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
 
       {manager && (data?.invites.length ?? 0) > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-sm font-semibold">Pending invites</h2>
-          <div className="overflow-x-auto rounded-xl border bg-card shadow-soft">
-            <Table>
-              <TableBody>
-                {data!.invites.map((i) => (
-                  <TableRow key={i.id}>
-                    <TableCell>{i.email}</TableCell>
-                    <TableCell><Badge variant="outline" className="capitalize">{i.role}</Badge></TableCell>
-                    <TableCell className="text-muted-foreground">Expires {new Date(i.expires_at).toLocaleDateString()}</TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(inviteLink(i.token)); toast.success("Invite link copied"); }}><Copy className="size-4" />Copy link</Button>
-                      <Button size="sm" variant="ghost" onClick={() => run(supabase.rpc("revoke_workspace_invite", { _id: i.id }), "Invite cancelled")}>Cancel</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <SettingsSection title="Pending invites" flush>
+          <div className="divide-y">
+            {data!.invites.map((i) => (
+              <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{i.email}</span>
+                <span className="capitalize text-muted-foreground">{i.role}</span>
+                <span className="text-muted-foreground">Expires {new Date(i.expires_at).toLocaleDateString()}</span>
+                <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(inviteLink(i.token)); toast.success("Invite link copied"); }}><Copy className="size-4" />Copy link</Button>
+                <Button size="sm" variant="ghost" onClick={() => run(supabase.rpc("revoke_workspace_invite", { _id: i.id }), "Invite cancelled")}>Cancel</Button>
+              </div>
+            ))}
           </div>
-        </div>
+        </SettingsSection>
       )}
-    </div>
+    </SettingsPage>
   );
 }

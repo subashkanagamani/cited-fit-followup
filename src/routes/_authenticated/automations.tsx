@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AutomationConditions } from '@/components/crm/AutomationConditions';
 import { EntityPage } from "@/components/crm/EntityPage";
+import { SettingsPage } from "@/components/crm/SettingsLayout";
 import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute("/_authenticated/automations")({
@@ -9,5 +10,7 @@ export const Route = createFileRoute("/_authenticated/automations")({
 });
 
 function AutomationsPage() {
-  return <EntityPage table="automations" rowActions={row => <AutomationConditions row={row} />} description="When something happens, do something automatically. Switch an automation to Active to start it." />;
+  return <SettingsPage wide title="Automations" description="When something happens to a prospect or deal, act automatically.">
+    <EntityPage table="automations" embedded compact rowActions={row => <AutomationConditions row={row} />} />
+  </SettingsPage>;
 }

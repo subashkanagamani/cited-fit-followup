@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -35,7 +35,7 @@ const dayLabel = (v: string) => { const d = new Date(v); return Number.isNaN(d.g
 const clock = (v: string) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 
 /** One inbox for every channel and every sending account. Opens on "Needs reply". */
-export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefined; onSelect: (key: string | undefined) => void }) {
+export function Inbox({ selectedKey, onSelect, switcher }: { selectedKey: string | undefined; onSelect: (key: string | undefined) => void; switcher?: ReactNode }) {
   const qc = useQueryClient();
   const cached = useQuery(cachedInbox);
   const fresh = useQuery(freshInbox);
@@ -79,6 +79,7 @@ export function Inbox({ selectedKey, onSelect }: { selectedKey: string | undefin
               <Button size="icon" variant="ghost" className="size-8" aria-label="Refresh inbox" title={fresh.isFetching ? 'Checking for new messages…' : 'Refresh inbox'} disabled={fresh.isFetching} onClick={refresh}><RefreshCw className={cn('size-4', fresh.isFetching && 'animate-spin')} /></Button>
             </div>
           </div>
+          {switcher}
           <div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Search conversations" className="h-10 border-0 bg-muted pl-9" placeholder="Search conversations" value={search} onChange={e => setSearch(e.target.value)} /></div>
           <div className="flex gap-2">
             <Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Lead status" className="h-9 flex-1 bg-card text-sm"><SelectValue /></SelectTrigger><SelectContent>{STATUS_OPTIONS.map(([v, l]) => <SelectItem key={v} value={v}>{l}{v !== 'any' ? ` (${rows.filter(r => statusOf(r) === v).length})` : ''}</SelectItem>)}</SelectContent></Select>

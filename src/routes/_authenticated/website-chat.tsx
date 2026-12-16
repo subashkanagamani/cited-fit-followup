@@ -4,13 +4,12 @@ import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useState } from 'react';
 import { Copy, ExternalLink, FileText, Globe, Link2, MessageSquare, MessageSquareText, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
-import { PageHeader } from '@/components/crm/PageHeader';
+import { SettingsPage } from '@/components/crm/SettingsLayout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { addChatSource, chatSourceAction, getChatWidget, listChatSources, saveChatWidget } from '@/lib/chat-bot.functions';
@@ -29,26 +28,21 @@ const sel = 'h-9 w-full rounded-md border border-input bg-background px-2 text-s
 
 function WebsiteChat() {
   const get = useServerFn(getChatWidget);
+  const [tab, setTab] = useState<'setup' | 'knowledge' | 'install'>('setup');
   const { data, isPending, error } = useQuery({ queryKey: ['chat-widget'], queryFn: () => get() });
   if (isPending) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
   if (error || !data) return <p className="p-6 text-sm text-destructive">{(error as Error)?.message ?? 'Could not load'}</p>;
   return (
-    <div className="space-y-5">
-      <PageHeader title="Website chat" subtitle="An AI assistant for your website: answers from your content, qualifies visitors, captures leads, books meetings and hands off to your team.">
-        <Button variant="outline" asChild><Link to="/chats"><MessageSquareText />Live chats</Link></Button>
-      </PageHeader>
-      <Tabs defaultValue="setup">
-        <TabsList><TabsTrigger value="setup">Setup</TabsTrigger><TabsTrigger value="knowledge">Knowledge</TabsTrigger><TabsTrigger value="install">Install &amp; test</TabsTrigger></TabsList>
-        <TabsContent value="setup" className="pt-4"><Setup w={data.widget} aiUsed={data.aiUsed} /></TabsContent>
-        <TabsContent value="knowledge" className="pt-4"><Knowledge /></TabsContent>
-        <TabsContent value="install" className="pt-4"><Install w={data.widget} /></TabsContent>
-      </Tabs>
-    </div>
+    <SettingsPage wide title="Website chat" description="An AI assistant on your website that answers questions, captures leads and hands off to your team."
+      actions={<Button variant="outline" asChild><Link to="/inbox" search={{ view: "chats" }}><MessageSquareText />Open chats</Link></Button>}
+      tabs={<nav aria-label="Website chat settings" className="page-tabs">{([['setup', 'Setup'], ['knowledge', 'Knowledge'], ['install', 'Install']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{l}</button>)}</nav>}>
+      {tab === 'setup' ? <Setup w={data.widget} aiUsed={data.aiUsed} /> : tab === 'knowledge' ? <Knowledge /> : <Install w={data.widget} />}
+    </SettingsPage>
   );
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return <section className="space-y-3 rounded-xl border bg-card p-5"><div><h2 className="font-semibold">{title}</h2>{hint && <p className="text-sm text-muted-foreground">{hint}</p>}</div>{children}</section>;
+  return <section className="settings-section"><div className="settings-section-head"><div className="min-w-0 flex-1"><h2>{title}</h2>{hint && <p>{hint}</p>}</div></div><div className="space-y-3 p-5">{children}</div></section>;
 }
 
 function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
@@ -92,11 +86,11 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
             {[0, 1, 2, 3].map(i => <Input key={i} value={f.suggestions[i] ?? ''} maxLength={80} placeholder={i === 0 ? 'e.g. How much does it cost?' : ''} onChange={e => { const s = [...f.suggestions]; s[i] = e.target.value; set('suggestions', s); }} />)}
           </div>
         </Section>
-        <Section title="How it talks" hint="It only answers from your Knowledge. When it doesn't know, it says so and offers your team.">
+        <Section title="How it talks" hint="It answers only from your Knowledge and offers your team when it doesn't know.">
           <Label className="block space-y-1.5">Tone<select className={sel} value={f.tone} onChange={e => set('tone', e.target.value)}><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="concise">Short and direct</option><option value="enthusiastic">Enthusiastic</option></select></Label>
           <Label className="block space-y-1.5">Extra instructions<Textarea rows={4} maxLength={3000} value={f.instructions} placeholder="e.g. Always mention our free 14-day trial. Don't discuss competitors. Prices are in INR." onChange={e => set('instructions', e.target.value)} /></Label>
         </Section>
-        <Section title="Qualify and capture leads" hint="Leads with an email or phone are added to Prospects with the chat, their answers and the page they were on.">
+        <Section title="Qualify and capture leads" hint="Visitors who share an email or phone become prospects.">
           <Label className="block space-y-1.5">Ask for contact details<select className={sel} value={f.capture_mode} onChange={e => set('capture_mode', e.target.value as W['capture_mode'])}><option value="when_interested">When the visitor shows interest (recommended)</option><option value="before_chat">Before the chat starts</option><option value="never">Never ask (still saved if they share them)</option></select></Label>
           <div className="flex flex-wrap gap-4">{FIELDS.map(([k, l]) => <label key={k} className="flex items-center gap-2 text-sm"><Checkbox checked={f.lead_fields.includes(k)} onCheckedChange={v => set('lead_fields', v === true ? [...f.lead_fields, k] : f.lead_fields.filter(x => x !== k))} />{l}</label>)}</div>
           <div className="space-y-2"><p className="text-sm font-medium">Qualifying questions <span className="font-normal text-muted-foreground">(asked naturally, one at a time, once the visitor is interested)</span></p>
@@ -104,11 +98,11 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
             {f.qualify.length < 6 && <Button variant="outline" size="sm" onClick={() => set('qualify', [...f.qualify, { key: `q${Date.now().toString(36).slice(-5)}`, question: '' }])}><Plus />Add question</Button>}
           </div>
         </Section>
-        <Section title="Book meetings" hint="Visitors get a 'Book a meeting' button inside the chat.">
+        <Section title="Book meetings" hint="Adds a Book a meeting button to the chat.">
           <Label className="block space-y-1.5">Booking link (Calendly, Google Calendar, Cal.com, HubSpot…)<Input value={f.booking_url ?? ''} placeholder="https://calendly.com/your-team/demo" onChange={e => set('booking_url', e.target.value)} /></Label>
           <Label className="block space-y-1.5">Offer it<select className={sel} value={f.booking_rule} onChange={e => set('booking_rule', e.target.value as W['booking_rule'])}><option value="qualified">Only to qualified visitors</option><option value="interested">To anyone who shows interest</option><option value="off">Never</option></select></Label>
         </Section>
-        <Section title="Hand off to your team" hint="Visitors can ask for a person; the assistant also hands off when it can't help. Your team answers in Inbox → Website chats.">
+        <Section title="Hand off to your team" hint="Visitors can ask for a person. Your team replies from Inbox → Website chat.">
           <label className="flex items-center gap-2 text-sm"><Switch checked={f.handoff_enabled} onCheckedChange={v => set('handoff_enabled', v)} />Allow live handoff during team hours</label>
           {f.handoff_enabled && <div className="grid gap-3 sm:grid-cols-3">
             <Label className="space-y-1.5">Time zone<Input value={hours.tz} onChange={e => set('handoff_hours', { ...hours, tz: e.target.value })} /></Label>
@@ -184,7 +178,7 @@ function Knowledge() {
   const KIND: Record<string, [string, typeof Globe]> = { website: ['Website', Globe], page: ['Page', Link2], text: ['Text', FileText], qa: ['Q&A', MessageSquare], file: ['Document', Upload] };
   return (
     <div className="space-y-4">
-      <Section title="Add knowledge" hint="The assistant answers only from what you add here, and shows the pages it used.">
+      <Section title="Add knowledge" hint="The assistant answers only from what you add here.">
         <div className="flex flex-wrap gap-1.5">{(['website', 'page', 'qa', 'text', 'file'] as const).map(k => <Button key={k} size="sm" variant={kind === k ? 'default' : 'outline'} onClick={() => setKind(k)}>{k === 'website' ? 'Whole website' : k === 'page' ? 'Single page' : k === 'qa' ? 'Q&A' : k === 'text' ? 'Text' : 'Document'}</Button>)}</div>
         {kind === 'website' && <div className="space-y-3">
           <Label className="block space-y-1.5">Website address<Input value={url} placeholder="https://example.com" onChange={e => setUrl(e.target.value)} /></Label>
@@ -202,7 +196,7 @@ function Knowledge() {
         {kind === 'file' && <div className="space-y-2"><Label className="inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted"><Upload className="size-4" />{busy ? 'Reading…' : 'Choose a PDF, Word, TXT or Markdown file'}<input type="file" className="sr-only" accept=".pdf,.docx,.txt,.md" disabled={busy} onChange={e => { void onFile(e.target.files?.[0]); e.target.value = ''; }} /></Label><p className="text-xs text-muted-foreground">The file is read in your browser; only its text is stored.</p></div>}
       </Section>
       <Section title={`Knowledge (${sources.length})`} hint={`${totals.pages.toLocaleString('en-IN')} pages and documents · ${totals.chunks.toLocaleString('en-IN')} searchable passages`}>
-        {!sources.length ? <p className="text-sm text-muted-foreground">Nothing yet. Start with your website — most assistants are ready in a few minutes.</p> : (
+        {!sources.length ? <p className="text-sm text-muted-foreground">Nothing added yet. Start with your website.</p> : (
           <div className="divide-y">{sources.map(s => { const [label, Icon] = KIND[s.kind] ?? ['', Globe]; return (
             <div key={s.id} className="flex flex-wrap items-center gap-3 py-3">
               <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -222,14 +216,14 @@ function Install({ w }: { w: W }) {
   const demo = `${PUBLIC_APP_URL}/api/public/chat/demo?key=${w.public_key}`;
   return (
     <div className="space-y-4">
-      <Section title="1. Add this code to your website" hint="Paste it just before </body> on every page (or in your site builder's custom code / footer scripts area). WordPress, Webflow, Shopify, Wix and Framer all have a place for it.">
+      <Section title="Add the code to your website" hint="Paste it before </body> on every page, or in your site builder's footer scripts.">
         <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs"><code>{snippet}</code></pre>
         <Button variant="outline" onClick={() => { void navigator.clipboard.writeText(snippet); toast.success('Code copied'); }}><Copy />Copy code</Button>
       </Section>
-      <Section title="2. Turn it on" hint={w.enabled ? 'Your chatbot is on.' : 'Your chatbot is off — switch it on in Setup when you are happy with the answers.'}>
+      <Section title="Turn it on" hint={w.enabled ? 'Your chatbot is on.' : 'Your chatbot is off — switch it on in Setup when you are happy with the answers.'}>
         <Badge variant={w.enabled ? 'secondary' : 'outline'}>{w.enabled ? 'On' : 'Off'}</Badge>
       </Section>
-      <Section title="Test it" hint="Open a preview page with your chatbot installed. It works even while the chatbot is off. Test chats appear in Live chats like real ones.">
+      <Section title="Test it" hint="Opens a preview page with your chatbot. Works while it's off; test chats appear in the Inbox.">
         <Button asChild><a href={demo} target="_blank" rel="noreferrer"><ExternalLink />Open preview page</a></Button>
       </Section>
     </div>

@@ -29,8 +29,10 @@ export function alertCause(message: string) {
 export function groupAlerts(events: AlertEvent[]): AlertGroup[] {
   const groups = new Map<string, AlertGroup>();
   for (const e of events) {
-    const cause = e.kind === 'hot_lead' ? e.message : alertCause(e.message);
-    const key = e.kind === 'hot_lead' ? e.id : `${e.kind}|${cause}|${e.created_at.slice(0, 10)}`;
+    // Only blocked-outreach alerts are grouped by cause; leads, chats and system alerts are individual events.
+    const single = e.kind !== 'blocked_campaign';
+    const cause = single ? e.message : alertCause(e.message);
+    const key = single ? e.id : `${e.kind}|${cause}|${e.created_at.slice(0, 10)}`;
     const g = groups.get(key);
     if (g) { g.count++; g.ids.push(e.id); if (!e.read) g.unread++; if (e.created_at > g.latest) g.latest = e.created_at; }
     else groups.set(key, { key, kind: e.kind, title: e.title, message: cause, count: 1, latest: e.created_at, ids: [e.id], unread: e.read ? 0 : 1 });

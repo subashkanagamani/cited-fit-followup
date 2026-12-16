@@ -44,12 +44,14 @@ function Cell({ f, row, maps }: { f: FieldDef; row: Row; maps: Record<string, Ma
   }
 }
 
-export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate, embedded }: {
+export function EntityPage({ table, description, rowActions, onRowClick, importable, extraFields, filter, headerExtra, onCreate, embedded, compact }: {
   table: TableName; description?: string; rowActions?: (r: Row) => ReactNode; onRowClick?: (r: Row) => void;
   importable?: boolean; extraFields?: FieldDef[]; filter?: (r: Row) => boolean; headerExtra?: ReactNode;
   onCreate?: (() => void) | undefined;
   /** Inside another page's header and tabs: show the actions only, no second title. */
   embedded?: boolean;
+  /** Short settings lists: no saved views or record count. */
+  compact?: boolean;
 }) {
   const cfg = ENTITIES[table];
   // Companies and Lists are tabs of Prospects: same title and tab counts as People and Imports.
@@ -134,10 +136,10 @@ export function EntityPage({ table, description, rowActions, onRowClick, importa
       <div className="flex flex-wrap items-center justify-between gap-3"><div className="relative w-full max-w-sm">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input className="pl-9" placeholder={`Search ${cfg.title.toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
-      </div><span className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-success" />{rows.length} records</span></div>
+      </div>{!compact && <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-success" />{rows.length} records</span>}</div>
 
       {table === 'contacts' && <ProspectFilters value={prospectFilters} onChange={setProspectFilters} rows={data} lists={contactLists} />}
-      <SavedConfigurations kind="view" entity={table} config={{q,view,filters:prospectFilters}} onApply={value=>{if(!value||typeof value!=='object'||Array.isArray(value))return;setQ(typeof value['q']==='string'?value['q']:'');setView('table');const f=value['filters'];if(f&&typeof f==='object'&&!Array.isArray(f))setProspectFilters(Object.fromEntries(Object.entries(emptyProspectFilters).map(([key,defaultValue])=>[key,typeof f[key]==='string'?f[key]:defaultValue])) as typeof emptyProspectFilters);setSelected(new Set());}} />
+      {!compact && <SavedConfigurations kind="view" entity={table} config={{q,view,filters:prospectFilters}} onApply={value=>{if(!value||typeof value!=='object'||Array.isArray(value))return;setQ(typeof value['q']==='string'?value['q']:'');setView('table');const f=value['filters'];if(f&&typeof f==='object'&&!Array.isArray(f))setProspectFilters(Object.fromEntries(Object.entries(emptyProspectFilters).map(([key,defaultValue])=>[key,typeof f[key]==='string'?f[key]:defaultValue])) as typeof emptyProspectFilters);setSelected(new Set());}} />}
 
       {selIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2.5">

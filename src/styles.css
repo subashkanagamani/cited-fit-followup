@@ -264,6 +264,26 @@
 .settings-link:hover { background: var(--accent); color: var(--foreground); }
 .settings-link[aria-current="page"] { background: var(--accent); color: var(--primary); font-weight: 600; }
 .settings-content .page-heading h1 { font-size: 1.5rem; }
+.settings-page { max-width: 56rem; }
+.settings-page.is-wide { max-width: none; }
+.settings-page-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1rem; margin-bottom: 1.5rem; }
+.settings-page-head h1 { font-size: 1.5rem; font-weight: 600; line-height: 1.25; }
+.settings-page-head p { margin-top: 0.25rem; font-size: 0.875rem; color: var(--muted-foreground); }
+.settings-page > .page-tabs { margin-bottom: 1.5rem; }
+.settings-section { border: 1px solid var(--border); border-radius: 0.75rem; background: var(--card); }
+.settings-section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); }
+.settings-section-head h2 { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+.settings-section-head p { margin-top: 0.125rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+.settings-section-body { padding: 0.25rem 1.25rem; }
+.settings-section-body > * + *, .settings-section-body > form > * + *, .settings-section-body > div > .settings-row + .settings-row { border-top: 1px solid var(--border); }
+.settings-section-head:last-child { border-bottom: 0; }
+.settings-section > form > .settings-section-body { padding: 0.25rem 1.25rem; }
+.settings-section-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.75rem 1.25rem; border-top: 1px solid var(--border); background: color-mix(in oklab, var(--muted) 50%, transparent); border-radius: 0 0 0.75rem 0.75rem; }
+.settings-row { display: grid; gap: 0.5rem; padding: 1rem 0; }
+@media (min-width: 768px) { .settings-row { grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; } }
+.settings-row-label { display: block; font-size: 0.875rem; font-weight: 500; }
+.settings-row-hint { margin-top: 0.125rem; font-size: 0.8125rem; color: var(--muted-foreground); }
+
 @media (min-width: 1024px) {
   .settings-shell { grid-template-columns: 250px minmax(0, 1fr); gap: 2.5rem; }
   .settings-nav { position: sticky; top: 5.75rem; display: block; align-self: start; overflow: visible; }
@@ -272,6 +292,12 @@
 }
 
 /* Inbox fills the screen below the top bar. */
+.inbox-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem; border-radius: 0.625rem; background: var(--muted); padding: 0.25rem; }
+.inbox-switch > button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; border-radius: 0.45rem; padding: 0.4rem 0.5rem; font-size: 0.875rem; font-weight: 500; color: var(--muted-foreground); transition: background-color 0.15s, color 0.15s; }
+.inbox-switch > button:hover { color: var(--foreground); }
+.inbox-switch > button[aria-selected="true"] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 10%, transparent); }
+.inbox-switch-count { display: grid; min-width: 1.25rem; place-items: center; border-radius: 999px; background: var(--primary); padding: 0 0.35rem; font-size: 0.6875rem; font-weight: 600; line-height: 1.25rem; color: var(--primary-foreground); }
+.inbox-switch-count.is-urgent { background: var(--destructive); color: var(--destructive-foreground, #fff); }
 .inbox-shell { display: grid; height: calc(100dvh - 4rem); grid-template-columns: minmax(0, 1fr); background: var(--card); }
 .inbox-shell > * { min-height: 0; min-width: 0; }
 @media (min-width: 900px) { .inbox-shell { grid-template-columns: 340px minmax(0, 1fr); } }

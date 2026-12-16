@@ -16,7 +16,7 @@ export const SECTIONS = [
   { key: 'pipeline', label: 'Pipeline', to: '/pipeline', extra: ['/deals', '/lead-pipeline'], tabs: [] },
   { key: 'tasks', label: 'Tasks', to: '/tasks', extra: [], tabs: [] },
   { key: 'reports', label: 'Reports', to: '/reports', extra: ['/analytics', '/report-builder', '/agency-reports'], tabs: [] },
-  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/linkedin', '/website-chat', '/email-accounts', '/connections', '/team', '/custom-fields', '/automations', '/integrations', '/notifications', '/cost-controls', '/agency', '/projects', '/platform-admin', '/agency-integrations'], tabs: [] },
+  { key: 'settings', label: 'Settings', to: '/settings', extra: ['/linkedin', '/website-chat', '/email-accounts', '/connections', '/team', '/custom-fields', '/automations', '/integrations', '/cost-controls', '/agency', '/projects', '/platform-admin', '/agency-integrations'], tabs: [] },
 ] as const;
 
 export type Section = (typeof SECTIONS)[number];

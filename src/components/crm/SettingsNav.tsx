@@ -1,13 +1,13 @@
 import { Link, useRouterState } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, Building2, CreditCard, FileText, Handshake, Link2, MessageSquare, Send, ShieldCheck, UserRound, Users, Zap, FolderKanban, type LucideIcon } from 'lucide-react';
+import { Building2, CreditCard, FileText, Handshake, MessageSquare, Send, ShieldCheck, UserRound, Users, Zap, FolderKanban, type LucideIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { listAgencyData } from '@/lib/agency.functions';
 
 type Item = { key: string; label: string; icon: LucideIcon; paths: string[]; tab?: string };
 const GROUPS: { label: string; items: Item[] }[] = [
   { label: 'Workspace', items: [
-    { key: 'channels', label: 'Channels', icon: Send, paths: ['/settings', '/linkedin', '/email-accounts', '/connections'], tab: 'accounts' },
+    { key: 'channels', label: 'Channels', icon: Send, paths: ['/settings', '/linkedin', '/email-accounts', '/connections', '/integrations', '/agency-integrations'], tab: 'accounts' },
     { key: 'workspace', label: 'Workspace', icon: Building2, paths: ['/settings'], tab: 'workspace' },
     { key: 'website-chat', label: 'Website chat', icon: MessageSquare, paths: ['/website-chat'] },
     { key: 'team', label: 'Team', icon: Users, paths: ['/team'] },
@@ -15,8 +15,6 @@ const GROUPS: { label: string; items: Item[] }[] = [
   ] },
   { label: 'Automation', items: [
     { key: 'automations', label: 'Automations', icon: Zap, paths: ['/automations'] },
-    { key: 'integrations', label: 'Integrations', icon: Link2, paths: ['/integrations', '/agency-integrations'] },
-    { key: 'notifications', label: 'Notifications', icon: Bell, paths: ['/notifications'] },
   ] },
   { label: 'Account', items: [
     { key: 'billing', label: 'Billing & usage', icon: CreditCard, paths: ['/settings', '/cost-controls'], tab: 'billing' },
@@ -56,8 +54,6 @@ export function SettingsNav() {
       case 'team': return <Link to="/team" {...props}>{body}</Link>;
       case 'website-chat': return <Link to="/website-chat" {...props}>{body}</Link>;
       case 'automations': return <Link to="/automations" {...props}>{body}</Link>;
-      case 'integrations': return <Link to="/integrations" {...props}>{body}</Link>;
-      case 'notifications': return <Link to="/notifications" {...props}>{body}</Link>;
       case 'agency': return <Link to="/agency" {...props}>{body}</Link>;
       default: return <Link to="/projects" {...props}>{body}</Link>;
     }
