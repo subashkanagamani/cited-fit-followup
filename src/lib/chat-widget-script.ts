@@ -39,6 +39,7 @@ const SCRIPT = String.raw`(function () {
     host.style.cssText = 'position:fixed;z-index:2147483000;bottom:20px;' + (cfg.position === 'left' ? 'left' : 'right') + ':20px;';
     document.body.appendChild(host);
     root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) { host.addEventListener(t, function (e) { e.stopPropagation(); }); });
     var C = cfg.color, A = cfg.accent || cfg.color;
     // Match the host site: use its body font and its own icon as the assistant's avatar.
     var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
