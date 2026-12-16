@@ -107,3 +107,47 @@ export const saveWhatsappProfile = createServerFn({ method: 'POST' })
     if (!res.ok) throw new Error(`WhatsApp didn't accept the profile: ${(await res.text()).slice(0, 200)}`);
     return { ok: true };
   });
+
+/** Connection health, like Gallabox's webhook check: token works, our app receives this account's events, last event seen. */
+export const whatsappHealth = createServerFn({ method: 'GET' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const c = ctx(context);
+    const ws = await workspace(c);
+    const p = await import('./providers.server');
+    const wa = await p.loadIntegration<{ access_token: string }>('whatsapp', ws);
+    if (!wa?.secret.access_token) return null;
+    const token = wa.secret.access_token, waba = wa.config['business_account_id'] ?? '';
+    let tokenOk = true, tokenError = '';
+    try { await p.waCheck(token, wa.config['phone_number_id'] ?? ''); } catch (e) { tokenOk = false; tokenError = (e as Error).message.slice(0, 200); }
+    let subscribed: boolean | null = null;
+    if (tokenOk && waba) {
+      const r = await fetch(`https://graph.facebook.com/v21.0/${waba}/subscribed_apps`, { headers: { Authorization: `Bearer ${token}` } });
+      if (r.ok) { const j = await r.json() as { data?: unknown[] }; subscribed = (j.data ?? []).length > 0; }
+    }
+    const { data: last } = await c.supabase.from('whatsapp_messages').select('created_at').eq('workspace_id', ws).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle();
+    return { tokenOk, tokenError, subscribed, lastEventAt: (last?.created_at as string | undefined) ?? null, connectedVia: wa.config['connected_via'] === 'embedded_signup' ? 'facebook' : 'manual', coexistence: wa.config['coexistence'] === 'true', connectedAt: wa.config['connected_at'] ?? null };
+  });
+
+/** Resync: subscribe RevoLogic to the account's events again and refresh the number's name. */
+export const whatsappResync = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const c = ctx(context);
+    const { data: manager } = await c.supabase.rpc('is_manager', { _user_id: c.userId });
+    if (!manager) throw new Error('Only an owner or admin can resync WhatsApp.');
+    const ws = await workspace(c);
+    const wa = await connection(ws);
+    const { loadIntegration } = await import('./providers.server');
+    const row = await loadIntegration('whatsapp', ws);
+    const waba = row?.config['business_account_id'];
+    if (waba) {
+      const r = await fetch(`https://graph.facebook.com/v21.0/${waba}/subscribed_apps`, { method: 'POST', headers: { Authorization: `Bearer ${wa.token}` } });
+      if (!r.ok) throw new Error(`Meta refused the resync: ${(await r.text()).slice(0, 200)}`);
+    }
+    const info = await wa.p.waCheck(wa.token, wa.phone);
+    const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+    const { data: existing } = await db.from('integrations').select('config').eq('provider', 'whatsapp').eq('workspace_id', ws).maybeSingle();
+    await db.from('integrations').update({ config: { ...((existing?.config ?? {}) as Record<string, unknown>), display_phone: info.display_phone_number, verified_name: info.verified_name } as never }).eq('provider', 'whatsapp').eq('workspace_id', ws);
+    return { ok: true, number: info.display_phone_number };
+  });

@@ -8,7 +8,8 @@ type WaMessage = {
   location?: { latitude?: number; longitude?: number; name?: string; address?: string };
   contacts?: { name?: { formatted_name?: string } }[]; reaction?: { emoji?: string };
 };
-type WaBody = { entry?: { changes?: { value?: {
+type WaBody = { entry?: { changes?: { field?: string; value?: {
+  message_echoes?: (WaMessage & { to: string })[];
   metadata?: { phone_number_id?: string };
   contacts?: { wa_id?: string; profile?: { name?: string } }[];
   statuses?: { id: string; status: string; errors?: { title?: string; message?: string; error_data?: { details?: string } }[] }[];
@@ -65,6 +66,15 @@ export const Route = createFileRoute('/api/public/whatsapp/webhook')({ server: {
       if (error) throw error;
       if (r) touched.set(r.campaign_id, ws);
       await db.from('whatsapp_messages').update({ status: s.status, ...(reason ? { error: reason } : {}) } as never).eq('workspace_id', ws).eq('provider_message_id', s.id);
+    }
+
+    // Co-existence: what the team sends from the WhatsApp Business phone app, so the Inbox shows the whole chat.
+    for (const m of ch.value?.message_echoes ?? []) {
+      const { data: found } = await db.rpc('whatsapp_find_contact' as never, { _workspace: ws, _digits: m.to } as never) as { data: string | null };
+      const d = describe(m);
+      const at = m.timestamp ? new Date(Number(m.timestamp) * 1000) : new Date();
+      const { error: echoError } = await db.from('whatsapp_messages').insert({ workspace_id: ws, phone_number_id: phone, address: m.to, contact_id: found ?? null, direction: 'outbound', body: d.body.slice(0, 4096), kind: d.kind, media: d.media, provider_message_id: m.id, status: 'sent', created_at: Number.isNaN(at.getTime()) ? new Date().toISOString() : at.toISOString() } as never);
+      if (echoError && echoError.code !== '23505') throw echoError;
     }
 
     for (const m of ch.value?.messages ?? []) {

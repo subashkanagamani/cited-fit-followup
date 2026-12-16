@@ -171,7 +171,7 @@ export const whatsappSignupConfig = createServerFn({ method: "GET" })
 /** Finishes Embedded Signup: exchanges the code, subscribes the app to the account, registers the number, saves it. */
 export const completeWhatsappSignup = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((v: unknown) => z.object({ code: z.string().min(10).max(2000), phoneNumberId: z.string().regex(/^\d{5,30}$/), wabaId: z.string().regex(/^\d{5,30}$/) }).parse(v))
+  .inputValidator((v: unknown) => z.object({ code: z.string().min(10).max(2000), phoneNumberId: z.string().regex(/^\d{5,30}$/), wabaId: z.string().regex(/^\d{5,30}$/), coexistence: z.boolean().default(false) }).parse(v))
   .handler(async ({ data, context }) => {
     const { data: manager } = await reader(context).rpc("is_manager", { _user_id: userOf(context) });
     if (!manager) throw new Error("Only an owner or admin can connect WhatsApp.");
@@ -191,17 +191,39 @@ export const completeWhatsappSignup = createServerFn({ method: "POST" })
     // Receive this account's messages and delivery updates on RevoLogic's webhook.
     await graph(`/${data.wabaId}/subscribed_apps`, { method: "POST", headers: auth });
     // Register the number for the Cloud API (a fresh 6-digit PIN becomes its two-step verification PIN).
+    // Co-existence numbers stay on the WhatsApp Business app and are not registered again; instead Meta is asked to
+    // share the app's contacts and recent chat history (it arrives through the webhook).
     const pin = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900000));
-    try { await graph(`/${data.phoneNumberId}/register`, { method: "POST", headers: auth, body: JSON.stringify({ messaging_product: "whatsapp", pin }) }); }
-    catch (e) { if (!/already registered|registered/i.test((e as Error).message)) throw new Error(`Couldn't register the number with WhatsApp: ${(e as Error).message}`); }
+    if (data.coexistence) {
+      for (const sync_type of ["smb_app_state_sync", "history"]) {
+        try { await graph(`/${data.phoneNumberId}/smb_app_data`, { method: "POST", headers: auth, body: JSON.stringify({ messaging_product: "whatsapp", sync_type }) }); }
+        catch (e) { console.error(`WhatsApp co-existence ${sync_type} sync`, (e as Error).message); }
+      }
+    } else {
+      try { await graph(`/${data.phoneNumberId}/register`, { method: "POST", headers: auth, body: JSON.stringify({ messaging_product: "whatsapp", pin }) }); }
+      catch (e) { if (!/already registered|registered/i.test((e as Error).message)) throw new Error(`Couldn't register the number with WhatsApp: ${(e as Error).message}`); }
+    }
     const phone = await waCheck(access, data.phoneNumberId);
     const ws = await workspace(context);
     const db = await admin();
     const { seal, randomToken } = await import("./secure-box.server");
     const { data: existing } = await db.from("integrations").select("config").eq("provider", "whatsapp").eq("workspace_id", ws).maybeSingle();
     const old = (existing?.config ?? {}) as Record<string, string>;
-    const config = { ...old, phone_number_id: data.phoneNumberId, business_account_id: data.wabaId, display_phone: phone.display_phone_number, verified_name: phone.verified_name, verify_token: process.env["META_WEBHOOK_VERIFY_TOKEN"] ?? old["verify_token"] ?? randomToken(16), connected_via: "embedded_signup" };
+    const config = { ...old, phone_number_id: data.phoneNumberId, business_account_id: data.wabaId, display_phone: phone.display_phone_number, verified_name: phone.verified_name, verify_token: process.env["META_WEBHOOK_VERIFY_TOKEN"] ?? old["verify_token"] ?? randomToken(16), connected_via: "embedded_signup", coexistence: data.coexistence ? "true" : "", connected_at: new Date().toISOString() };
     const { error } = await db.from("integrations").upsert({ provider: "whatsapp", workspace_id: ws, config: config as never, secret_ciphertext: await seal({ access_token: access, app_secret: m.secret, pin }), updated_by: userOf(context), updated_at: new Date().toISOString() }, { onConflict: "provider,workspace_id" });
     if (error) throw new Error(error.message);
     return { number: phone.display_phone_number, name: phone.verified_name };
+  });
+
+/** For platform administrators: what one-click connect still needs on RevoLogic's side. */
+export const whatsappPlatformSetup = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: admin } = await reader(context).rpc("is_platform_admin", {});
+    if (!admin) return null;
+    const { PUBLIC_APP_URL } = await import("./public-url");
+    return {
+      appId: !!process.env["META_APP_ID"], configId: !!process.env["META_ES_CONFIG_ID"], appSecret: !!process.env["META_APP_SECRET"], verifyToken: !!process.env["META_WEBHOOK_VERIFY_TOKEN"],
+      webhookUrl: `${PUBLIC_APP_URL}/api/public/whatsapp/webhook`, domain: new URL(PUBLIC_APP_URL).host,
+    };
   });

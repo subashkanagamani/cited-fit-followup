@@ -19,7 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useIntegrations } from '@/components/campaigns/CampaignUi';
 import { CATEGORY_LABEL, fillVars, languageName, type WaButton } from '@/components/campaigns/WhatsappUi';
 import { saveWhatsappAutomation } from '@/lib/whatsapp-broadcast.functions';
-import { saveWhatsappProfile, whatsappProfile, VERTICALS } from '@/lib/whatsapp-inbox.functions';
+import { saveWhatsappProfile, whatsappHealth, whatsappProfile, whatsappResync, VERTICALS } from '@/lib/whatsapp-inbox.functions';
 import { DEFAULT_AUTOMATION, parseAutomation, type WhatsappAutomation } from '@/lib/whatsapp-automation';
 import { TEMPLATE_LIBRARY } from '@/lib/whatsapp-library';
 import { shortWhen } from '@/lib/dates';
@@ -66,6 +66,7 @@ export function WhatsappOverview({ account }: { account: { number?: string; name
   const q = QUALITY[account.quality ?? ''];
   return <>
     {account.error && <p role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-5 py-3 text-sm text-destructive"><AlertCircle className="mt-0.5 size-4 shrink-0" />{account.error}</p>}
+    <ConnectionHealth />
     <SettingsSection title="Number" description="As Meta reports it.">
       <SettingsRow label="Phone number"><p className="pt-2 text-sm font-medium">{account.number || '—'}</p></SettingsRow>
       <SettingsRow label="Display name" hint="Shown to people you message."><p className="pt-2 text-sm">{account.name || '—'}</p></SettingsRow>
@@ -82,6 +83,27 @@ export function WhatsappOverview({ account }: { account: { number?: string; name
       <div className="divide-y">{stats.recentFailed.map(f => <div key={f.id} className="px-5 py-3 text-sm"><div className="flex items-center justify-between gap-3"><Link to="/inbox" search={{ c: `wa:${f.address}` }} className="font-medium hover:underline">+{f.address}</Link><span className="text-xs text-muted-foreground">{shortWhen(f.created_at)}</span></div><p className="truncate text-muted-foreground">{f.body}</p><p className="mt-0.5 text-xs text-destructive">{f.error || 'No reason given'}</p></div>)}</div>
     </SettingsSection>}
   </>;
+}
+
+function ConnectionHealth() {
+  const qc = useQueryClient();
+  const load = useServerFn(whatsappHealth);
+  const resync = useServerFn(whatsappResync);
+  const { data: h, isLoading, refetch } = useQuery({ queryKey: ['wa-health'], queryFn: () => load(), staleTime: 60000 });
+  const [busy, setBusy] = useState(false);
+  const healthy = !!h && h.tokenOk && h.subscribed !== false;
+  return <SettingsSection title="Connection" description={isLoading ? 'Checking…' : healthy ? 'Messages and delivery updates are reaching RevoLogic.' : 'Something needs attention.'}
+    actions={<>
+      <Button variant="outline" size="sm" disabled={busy} onClick={async () => { setBusy(true); try { await resync(); toast.success('Resynced'); await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ['wa-account'] })]); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } }}>{busy && <Loader2 className="animate-spin" />}Resync</Button>
+      <Button variant="ghost" size="sm" asChild><Link to="/whatsapp/connect">Reconnect</Link></Button>
+    </>}>
+    {h && <>
+      <div className="flex items-center justify-between py-3 text-sm"><span>Connected</span><span className="text-muted-foreground">{h.connectedVia === 'facebook' ? 'Through Meta' : 'With your own Meta app'}{h.coexistence ? ' · also on the WhatsApp Business app' : ''}</span></div>
+      <div className="flex items-center justify-between py-3 text-sm"><span>Access</span>{h.tokenOk ? <StatusText ok>Working</StatusText> : <StatusText tone="warn">{h.tokenError || 'Expired — reconnect'}</StatusText>}</div>
+      <div className="flex items-center justify-between py-3 text-sm"><span>Message tracking</span>{h.subscribed === null ? <StatusText tone="off">Couldn’t check</StatusText> : h.subscribed ? <StatusText ok>On</StatusText> : <StatusText tone="warn">Off — press Resync</StatusText>}</div>
+      <div className="flex items-center justify-between py-3 text-sm"><span>Last message received</span><span className="text-muted-foreground">{h.lastEventAt ? shortWhen(h.lastEventAt) : 'None yet'}</span></div>
+    </>}
+  </SettingsSection>;
 }
 
 // ---------- Templates ----------
