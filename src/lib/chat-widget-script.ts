@@ -164,7 +164,7 @@ const SCRIPT = String.raw`(function () {
       if (r.token) { state = { cid: r.cid, token: r.token, after: 0 }; }
       (r.messages || []).forEach(function (m) {
         if (m.id > (state.after || 0)) state.after = m.id;
-        if (m.role === 'visitor' && (payload.event === 'message' || payload.event === 'lead')) { rendered[m.id] = 1; if (payload.event === 'lead') addBubble(m); return; }
+        if (m.role === 'visitor' && payload.event === 'message') { rendered[m.id] = 1; return; }
         addBubble(m);
       });
       store.set(SKEY, state); setStatus(r.status || status);

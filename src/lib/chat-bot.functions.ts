@@ -129,3 +129,11 @@ export const chatMarkRead = createServerFn({ method: 'POST' }).middleware([requi
   await d.from('chat_conversations').update({ team_unread: 0 }).eq('id', data.cid).eq('workspace_id', ws);
   return { ok: true };
 });
+
+/** Deletes a conversation and its messages (e.g. on a visitor's request). The CRM contact, if any, is kept. */
+export const chatDelete = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ cid: z.string().uuid() }).parse(v)).handler(async ({ data, context }) => {
+  const { ws, d } = await workspace(context);
+  const { error } = await d.from('chat_conversations').delete().eq('id', data.cid).eq('workspace_id', ws);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+});

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
-import { Bot, CheckCircle2, ExternalLink, Send, Settings2, UserRound } from 'lucide-react';
+import { Bot, CheckCircle2, ExternalLink, Send, Settings2, Trash2, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { PageHeader } from '@/components/crm/PageHeader';
@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
-import { chatAgentReply, chatMarkRead, chatSetStatus } from '@/lib/chat-bot.functions';
+import { chatAgentReply, chatDelete, chatMarkRead, chatSetStatus } from '@/lib/chat-bot.functions';
 import { pageHead } from '@/lib/page-head';
 
 export const Route = createFileRoute('/_authenticated/chats')({
@@ -60,15 +60,16 @@ function Chats() {
             ))}
           </div>
         </aside>
-        {current ? <Thread key={current.id} conv={current} /> : <div className="grid place-items-center p-10 text-sm text-muted-foreground">Choose a conversation</div>}
+        {current ? <Thread key={current.id} conv={current} onDeleted={() => navigate({ search: {}, replace: true })} /> : <div className="grid place-items-center p-10 text-sm text-muted-foreground">Choose a conversation</div>}
       </div>
     </div>
   );
 }
 
-function Thread({ conv }: { conv: Conv }) {
+function Thread({ conv, onDeleted }: { conv: Conv; onDeleted: () => void }) {
   const qc = useQueryClient();
-  const reply = useServerFn(chatAgentReply), setStatus = useServerFn(chatSetStatus), read = useServerFn(chatMarkRead);
+  const reply = useServerFn(chatAgentReply), setStatus = useServerFn(chatSetStatus), read = useServerFn(chatMarkRead), remove = useServerFn(chatDelete);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -89,6 +90,12 @@ function Thread({ conv }: { conv: Conv }) {
     try { await reply({ data: { cid: conv.id, text: text.trim() } }); setText(''); await refresh(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   const status = async (s: 'bot' | 'human' | 'closed') => { try { await setStatus({ data: { cid: conv.id, status: s } }); await refresh(); } catch (e) { toast.error((e as Error).message); } };
+  const { data: questions = [] } = useQuery({ queryKey: ['chat-widget-questions'], staleTime: 300000, queryFn: async () => {
+    const { data } = await (supabase as unknown as { from: (t: string) => any }).from('chat_widgets').select('qualify').limit(1).maybeSingle(); // eslint-disable-line @typescript-eslint/no-explicit-any
+    return ((data?.qualify ?? []) as { key: string; question: string }[]);
+  } });
+  const LABEL: Record<string, string> = { name: 'Name', email: 'Email', phone: 'Phone', company: 'Company', job_title: 'Job title' };
+  const label = (k: string) => k.startsWith('q_') ? questions.find(q => `q_${q.key}` === k)?.question ?? 'Answer' : LABEL[k] ?? k;
   const lead = Object.entries(conv.lead).filter(([k, v]) => v && !k.startsWith('_'));
   return (
     <div className="grid min-h-0 xl:grid-cols-[1fr_280px]">
@@ -99,6 +106,8 @@ function Thread({ conv }: { conv: Conv }) {
           {conv.status !== 'human' && conv.status !== 'closed' && <Button size="sm" variant="outline" onClick={() => void status('human')}><UserRound />Take over</Button>}
           {conv.status === 'human' && <Button size="sm" variant="outline" onClick={() => void status('bot')}><Bot />Hand back to assistant</Button>}
           {conv.status !== 'closed' && <Button size="sm" variant="ghost" onClick={() => void status('closed')}><CheckCircle2 />Close</Button>}
+          {confirmDelete ? <><span className="text-xs text-muted-foreground">Delete this chat for good?</span><Button size="sm" variant="destructive" onClick={async () => { try { await remove({ data: { cid: conv.id } }); onDeleted(); await qc.invalidateQueries({ queryKey: ['chat-conversations'] }); toast.success('Chat deleted'); } catch (e) { toast.error((e as Error).message); } }}>Delete</Button><Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>Cancel</Button></>
+            : <Button size="icon" variant="ghost" aria-label="Delete chat" onClick={() => setConfirmDelete(true)}><Trash2 className="size-4" /></Button>}
         </div>
         <div className="max-h-[60vh] flex-1 space-y-2 overflow-y-auto bg-muted/30 p-4">
           {msgs.map(m => m.role === 'system' ? <p key={m.id} className="text-center text-xs text-muted-foreground">{m.content}</p> : (
@@ -119,7 +128,7 @@ function Thread({ conv }: { conv: Conv }) {
       </div>
       <aside className="space-y-4 border-t p-4 text-sm xl:border-l xl:border-t-0">
         <div><p className="mb-1 font-medium">Visitor</p>
-          {lead.length ? <dl className="space-y-1">{lead.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k.startsWith('q_') ? 'Answer' : k.replace('_', ' ')}</dt><dd className="break-words">{String(v)}</dd></div>)}</dl> : <p className="text-muted-foreground">No details shared yet.</p>}
+          {lead.length ? <dl className="space-y-1">{lead.map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{label(k)}</dt><dd className="break-words">{String(v)}</dd></div>)}</dl> : <p className="text-muted-foreground">No details shared yet.</p>}
           {conv.contact_id && <Link to="/prospects/$id" params={{ id: conv.contact_id }} className="mt-2 inline-flex items-center gap-1 text-primary hover:underline">Open prospect <ExternalLink className="size-3" /></Link>}
         </div>
         <div className="space-y-1"><p className="font-medium">Visit</p>
