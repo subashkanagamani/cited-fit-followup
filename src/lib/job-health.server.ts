@@ -20,8 +20,8 @@ export const JOB_EVERY: Record<string, number> = {
   'people-sync': 1,
   'connection-sync': 1,
   'chat-sync': 1,
-  'linkedin-acceptances': 60,
-  'workspace-reports': 1440,
+  'linkedin-acceptances': 10,
+  'workspace-reports': 60,
 };
 export const staleAfterMinutes = (every: number) => Math.max(15, every * 3);
 
