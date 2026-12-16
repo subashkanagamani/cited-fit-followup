@@ -443,7 +443,20 @@ export async function runDueLinkedinTasks(max = 5, onlyCampaign?: string) {
     // Accounts that acted least recently go first, so no account waits behind the others.
     const accounts = [...queues.entries()].filter(([id]) => due(id)).sort(([a], [b]) => (lastAt.get(a) ?? 0) - (lastAt.get(b) ?? 0)).map(([, list]) => list);
     const runStarted = Date.now();
-    for (let i = 0; i < accounts.length && processed < max && Date.now() - runStarted < 20000; i += 4) await Promise.all(accounts.slice(i, i + 4).map(runAccount));
+    // An account that had its turn but could not act (daily/weekly limit reached, spacing, every task deferred) steps back
+    // 10 minutes, so at scale such accounts cannot hold the least-recent-first slots of a run while others wait.
+    const runAccountFair = async (tasks: typeof rows) => {
+      const id = tasks[0]?.sender_account_id;
+      const since = new Date().toISOString();
+      await runAccount(tasks);
+      // Not when the run's overall cap stopped it: then it may simply not have had its turn.
+      if (!id || processed >= max) return;
+      const { count } = await db.from("outreach_action_events").select("id", { count: "exact", head: true }).eq("account_id", id).gte("created_at", since);
+      if (count) return;
+      const later = new Date(Date.now() + 10 * 60000).toISOString();
+      await db.from("unipile_accounts").update({ next_action_at: later }).eq("id", id).or(`next_action_at.is.null,next_action_at.lt.${later}`);
+    };
+    for (let i = 0; i < accounts.length && processed < max && Date.now() - runStarted < 20000; i += 4) await Promise.all(accounts.slice(i, i + 4).map(runAccountFair));
     return { processed };
   } finally { await db.from("linkedin_runner_leases").delete().eq("name", "runner").eq("token", token); }
 }

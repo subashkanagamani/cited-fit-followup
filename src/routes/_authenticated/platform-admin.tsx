@@ -123,6 +123,7 @@ function Health({ part }: { part: 'health' | 'enquiries' | 'audit' }) {
   if (!data) return <p className="pt-4">Loading…</p>;
   if (part === 'health') return (
     <div className="space-y-6 pt-4">
+      <Section title="Scheduled jobs">{data.jobs.length ? data.jobs.map((j) => <Row key={j.name} a={`${j.ok ? '●' : '▲'} ${j.label}`} b={`${j.ok ? 'Running' : 'Needs attention'} · last success ${j.last_ok_at ? fmt(j.last_ok_at) : 'never'}${j.failures ? ` · ${j.failures} failures in a row` : ''}${j.duration_ms != null ? ` · ${Math.round(j.duration_ms / 100) / 10}s` : ''}`} err={j.error} />) : <p className="text-sm text-muted-foreground">No job runs recorded yet.</p>}</Section>
       <Section title="Accounts reporting errors">{data.accounts.map((a) => <Row key={a.id} a={`${a.kind} · ${a.label} · ${a.workspace}`} b={a.paused ? 'paused' : ''} err={a.error} />)}</Section>
       <div><h3 className="mb-2 text-sm font-semibold">Failed sends, last 7 days</h3>{issues.pageRows.length ? <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>{['When', 'Source', 'Workspace', 'Error'].map((h) => <th className="p-2" key={h}>{h}</th>)}</tr></thead><tbody>{issues.pageRows.map((i) => <tr key={i.id} className="border-b"><td className="p-2 whitespace-nowrap">{fmt(i.at)}</td><td className="p-2">{i.source}</td><td className="p-2">{i.workspace}</td><td className="p-2 text-destructive">{i.error}</td></tr>)}</tbody></table></div><ListPagination {...issues} /></> : <p className="text-sm text-muted-foreground">No failures.</p>}</div>
     </div>

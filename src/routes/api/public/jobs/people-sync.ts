@@ -10,11 +10,14 @@ export const Route = createFileRoute('/api/public/jobs/people-sync')({
         const failure = await authenticateCronRequest(request);
         if (failure) return failure;
         const { runPeopleSync, runConnectionSync } = await import('@/lib/people-db.server');
-        const sheets = await runPeopleSync();
-        const connections = await runConnectionSync().catch(e => ({ error: (e as Error).message }));
+        const { trackJobSoft, checkStaleJobs } = await import('@/lib/job-health.server');
+        const sheets = await trackJobSoft('people-sync', () => runPeopleSync());
+        const connections = await trackJobSoft('connection-sync', () => runConnectionSync());
         const { runChatSync } = await import('@/lib/chat-bot.server');
-        const chat = await runChatSync().catch(e => ({ error: (e as Error).message }));
-        return Response.json({ sheets, connections, chat });
+        const chat = await trackJobSoft('chat-sync', () => runChatSync());
+        // Second watchdog, on a different schedule than the LinkedIn runner, so a stopped runner is still reported.
+        const stale = await checkStaleJobs().catch(e => ({ error: (e as Error).message }));
+        return Response.json({ sheets, connections, chat, stale });
       },
     },
   },

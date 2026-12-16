@@ -129,7 +129,7 @@ export const setPlatformUserAccess = createServerFn({ method: 'POST' }).middlewa
 export const getPlatformHealth = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = await adminDb(context as Ctx);
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
-  const [failed, accounts, mailboxes, recipients, auditLog, inquiries, ws] = await Promise.all([
+  const [failed, accounts, mailboxes, recipients, auditLog, inquiries, ws, jobs] = await Promise.all([
     db.from('outreach_action_events').select('id,kind,error,created_at,workspace_id').eq('status', 'failed').gte('created_at', since).order('created_at', { ascending: false }).limit(100),
     db.from('unipile_accounts').select('id,name,status,paused,last_error,workspace_id').not('last_error', 'is', null),
     db.from('mailboxes').select('id,email,status,last_error,workspace_id').not('last_error', 'is', null),
@@ -137,6 +137,7 @@ export const getPlatformHealth = createServerFn({ method: 'GET' }).middleware([r
     db.from('platform_audit_log').select('*').order('created_at', { ascending: false }).limit(200),
     db.from('contact_inquiries').select('*').order('created_at', { ascending: false }).limit(200),
     db.from('saas_workspaces').select('id,name'),
+    db.from('job_health').select('*').order('name'),
   ]);
   const name = (id: string | null) => ws.data?.find((w) => w.id === id)?.name ?? '—';
   const actorIds = [...new Set((auditLog.data ?? []).map((a) => a.actor_id))];
@@ -152,6 +153,13 @@ export const getPlatformHealth = createServerFn({ method: 'GET' }).middleware([r
     ],
     audit: (auditLog.data ?? []).map((a) => ({ ...a, actor: actors?.find((x) => x.id === a.actor_id)?.email ?? a.actor_id })),
     inquiries: inquiries.data ?? [],
+    jobs: await (async () => {
+      const { staleAfterMinutes, JOB_EVERY, label } = await import('./job-health.server');
+      return (jobs.data ?? []).map((j) => {
+        const fresh = !!j.last_ok_at && Date.now() - Date.parse(j.last_ok_at) < staleAfterMinutes(j.expected_every_minutes || JOB_EVERY[j.name] || 1) * 60000;
+        return { name: j.name, label: label(j.name), ok: fresh && j.consecutive_failures < 3, last_ok_at: j.last_ok_at, failures: j.consecutive_failures, error: j.consecutive_failures ? j.last_error : null, duration_ms: j.last_duration_ms };
+      });
+    })(),
   };
 });
 

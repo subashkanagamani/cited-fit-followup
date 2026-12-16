@@ -15,7 +15,10 @@ export const Route = createFileRoute("/api/public/hooks/linkedin-runner")({
         const u = await import("@/lib/unipile.server");
         // Every LinkedIn account that is due gets one action per run (each account keeps its own spacing),
         // up to 25 accounts per minute. Acceptance sync and email sequences run on their own schedules.
-        const result = await u.runDueLinkedinTasks(25);
+        const { trackJob, checkStaleJobs } = await import("@/lib/job-health.server");
+        // Recorded in job_health: repeated failures or a stopped runner alert platform admins (see job-health.server.ts).
+        const result = await trackJob("linkedin-runner", () => u.runDueLinkedinTasks(25));
+        await checkStaleJobs().catch((e) => console.error("Stale job check failed", e instanceof Error ? e.message : e));
         return Response.json(result);
       },
     },

@@ -45,11 +45,14 @@ const ICONS = { home: Home, inbox: Inbox, campaigns: Send, prospects: Users, pip
 function SendingStatus({ enabled }: { enabled: boolean }) {
   const { data: accounts = [], isSuccess } = useQuery({ queryKey: ['unipile-accounts'], queryFn: () => listUnipileAccounts(), enabled, staleTime: 60000 });
   const { data: queued = 0 } = useQuery({ queryKey: ['queued-today'], enabled, staleTime: 60000, queryFn: async () => { const end = new Date(); end.setHours(23, 59, 59, 999); const { count, error } = await supabase.from('linkedin_tasks').select('id', { count: 'exact', head: true }).eq('status', 'pending').lte('due_at', end.toISOString()); if (error) throw error; return count ?? 0; } });
+  // Whether the platform's LinkedIn sender is actually running (job_health via sending_health()); without this the card
+  // said "Sending healthy" for hours while nothing was sent (16 Dec 2026).
+  const { data: health } = useQuery({ queryKey: ['sending-health'], enabled, staleTime: 60000, refetchInterval: 120000, queryFn: async () => { const { data, error } = await supabase.rpc('sending_health'); if (error) throw error; return data as { runner_ok?: boolean } | null; } });
   // Say nothing until the accounts have loaded, so the card never flashes a false "No sending account".
   if (!enabled || !isSuccess) return null;
   const now = new Date().toISOString();
   const trouble = accounts.filter(a => a.status !== 'ok' || a.paused || (a.invites_paused_until && a.invites_paused_until > now)).length;
-  const state = !accounts.length ? { dot: 'bg-muted-foreground', title: 'No sending account', line: 'Connect LinkedIn to start sending' } : trouble ? { dot: 'bg-warning', title: 'Sending needs attention', line: `${trouble} of ${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} paused or disconnected` } : { dot: 'bg-success', title: 'Sending healthy', line: `${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} · ${queued} ${queued === 1 ? 'step' : 'steps'} waiting to send` };
+  const state = !accounts.length ? { dot: 'bg-muted-foreground', title: 'No sending account', line: 'Connect LinkedIn to start sending' } : health && health.runner_ok === false ? { dot: 'bg-destructive', title: 'Sending delayed', line: `We're on it — ${queued} queued ${queued === 1 ? 'step goes' : 'steps go'} out once sending resumes` } : trouble ? { dot: 'bg-warning', title: 'Sending needs attention', line: `${trouble} of ${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} paused or disconnected` } : { dot: 'bg-success', title: 'Sending healthy', line: `${accounts.length} LinkedIn ${accounts.length === 1 ? 'account' : 'accounts'} · ${queued} ${queued === 1 ? 'step' : 'steps'} waiting to send` };
   return <Link to="/settings" search={{ tab: 'accounts' }} className="mx-3 mb-3 block rounded-lg bg-muted/70 p-3 transition-colors hover:bg-accent"><p className="flex items-center gap-2 text-xs font-semibold text-foreground"><span className={`size-2 shrink-0 rounded-full ${state.dot}`} />{state.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{state.line}</p></Link>;
 }
 

@@ -8,7 +8,8 @@ export const Route = createFileRoute('/api/public/jobs/linkedin-acceptances')({
         const failure = await authenticateCronRequest(request);
         if (failure) return failure;
         const { syncLinkedinAcceptances } = await import('@/lib/unipile.server');
-        return Response.json({ synced: await syncLinkedinAcceptances() });
+        const { trackJob } = await import('@/lib/job-health.server');
+        return Response.json({ synced: await trackJob('linkedin-acceptances', () => syncLinkedinAcceptances()) });
       },
     },
   },

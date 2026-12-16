@@ -52,7 +52,7 @@ export const listWorkspaceNotifications = createServerFn({ method: 'GET' }).midd
   for (const r of [events, receipts, preferences]) if (r.error) throw new Error(r.error.message);
   const prefs = preferences.data ?? { hot_lead: true, blocked_campaign: true, daily_digest: true };
   const read = new Set(receipts.data?.map(r => r.notification_id));
-  return { events: (events.data ?? []).filter(e => e.kind === 'hot_lead' ? prefs.hot_lead : prefs.blocked_campaign).map(e => ({ ...e, read: read.has(e.id) })), preferences: { hot_lead: prefs.hot_lead, blocked_campaign: prefs.blocked_campaign, daily_digest: prefs.daily_digest }, workspace, userId: context.userId };
+  return { events: (events.data ?? []).filter(e => (!e.target_user_id || e.target_user_id === context.userId) && (e.kind === 'system_alert' ? true : e.kind === 'hot_lead' ? prefs.hot_lead : prefs.blocked_campaign)).map(e => ({ ...e, read: read.has(e.id) })), preferences: { hot_lead: prefs.hot_lead, blocked_campaign: prefs.blocked_campaign, daily_digest: prefs.daily_digest }, workspace, userId: context.userId };
 });
 export const saveNotificationPreferences = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => notificationSettings.parse(v)).handler(async ({ data, context }) => {
   const { data: workspace, error: workspaceError } = await context.supabase.rpc('current_workspace_id');
