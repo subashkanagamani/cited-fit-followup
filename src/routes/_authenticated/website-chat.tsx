@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Copy, ExternalLink, FileText, Globe, Link2, MessageSquare, MessageSquareText, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { SettingsPage } from '@/components/crm/SettingsLayout';
@@ -57,7 +57,7 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
     setBusy(true);
     try {
       await save({ data: {
-        enabled: f.enabled, bot_name: f.bot_name, company_name: f.company_name || null, greeting: f.greeting, suggestions: f.suggestions.filter(s => s.trim()), color: f.color, accent_color: f.accent_color || null, position: f.position as 'right' | 'left',
+        enabled: f.enabled, bot_name: f.bot_name, company_name: f.company_name || null, greeting: f.greeting, suggestions: f.suggestions.filter(s => s.trim()), color: f.color, accent_color: f.accent_color || null, avatar_url: f.avatar_url || null, auto_open_seconds: f.auto_open_seconds ?? 5, position: f.position as 'right' | 'left',
         tone: f.tone as 'friendly', instructions: f.instructions, capture_mode: f.capture_mode, lead_fields: f.lead_fields as ('name' | 'email')[], qualify: f.qualify.filter(q => q.question.trim()),
         booking_url: f.booking_url ?? '', booking_rule: f.booking_rule, handoff_enabled: f.handoff_enabled, handoff_hours: hours, offline_message: f.offline_message,
         allowed_domains: f.allowed_domains.filter(d => d.trim()), show_branding: f.show_branding, monthly_ai_cap: f.monthly_ai_cap,
@@ -80,7 +80,9 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
             <Label className="space-y-1.5">Brand colour<div className="flex gap-2"><input type="color" aria-label="Brand colour" value={f.color} onChange={e => set('color', e.target.value)} className="h-9 w-12 cursor-pointer rounded border" /><Input value={f.color} onChange={e => set('color', e.target.value)} /></div></Label>
             <Label className="space-y-1.5">Accent colour <span className="font-normal text-muted-foreground">(chat, send and booking buttons)</span><div className="flex gap-2"><input type="color" aria-label="Accent colour" value={f.accent_color || f.color} onChange={e => set('accent_color', e.target.value)} className="h-9 w-12 cursor-pointer rounded border" /><Input value={f.accent_color ?? ''} placeholder="Same as brand colour" onChange={e => set('accent_color', e.target.value || null)} /></div></Label>
             <Label className="space-y-1.5">Position<select className={sel} value={f.position} onChange={e => set('position', e.target.value)}><option value="right">Bottom right</option><option value="left">Bottom left</option></select></Label>
+            <Label className="space-y-1.5">Open automatically<select className={sel} value={String(f.auto_open_seconds ?? 5)} onChange={e => set('auto_open_seconds', Number(e.target.value))}><option value="0">Off — visitors click the button</option>{[3, 5, 10, 20, 30].map(n => <option key={n} value={n}>After {n} seconds on the page</option>)}</select></Label>
           </div>
+          <AvatarPicker value={f.avatar_url ?? null} name={f.bot_name} color={f.color} onChange={v => set('avatar_url', v)} />
           <Label className="block space-y-1.5">Greeting<Textarea rows={2} maxLength={400} value={f.greeting} onChange={e => set('greeting', e.target.value)} /></Label>
           <div className="space-y-1.5"><p className="text-sm font-medium">Suggested questions <span className="font-normal text-muted-foreground">(shown as buttons before the first message)</span></p>
             {[0, 1, 2, 3].map(i => <Input key={i} value={f.suggestions[i] ?? ''} maxLength={80} placeholder={i === 0 ? 'e.g. How much does it cost?' : ''} onChange={e => { const s = [...f.suggestions]; s[i] = e.target.value; set('suggestions', s); }} />)}
@@ -125,6 +127,44 @@ function Setup({ w, aiUsed }: { w: W; aiUsed: number }) {
 }
 
 /** Static look-alike of the widget so changes are visible before saving. */
+/** The assistant's picture: uploaded, resized to 160×160 in the browser and saved with the settings. */
+function AvatarPicker({ value, name, color, onChange }: { value: string | null; name: string; color: string; onChange: (v: string | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const pick = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif|svg\+xml)$/.test(file.type)) { toast.error('Choose a PNG, JPG, WebP or SVG image.'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('Choose an image under 5 MB.'); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const size = 160, c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d')!;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+      const s = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      onChange(c.toDataURL('image/jpeg', 0.88));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast.error("Couldn't read that image."); };
+    img.src = url;
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full text-lg font-bold text-white" style={{ background: color }}>{value ? <img src={value} alt="Assistant picture" className="size-full bg-white object-cover" /> : (name || 'A').charAt(0).toUpperCase()}</div>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Assistant picture</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => input.current?.click()}>{value ? 'Change picture' : 'Upload picture'}</Button>
+          {value && <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>Remove</Button>}
+        </div>
+        <p className="text-xs text-muted-foreground">{value ? 'Shown in the chat header.' : 'Without one, the chat uses your website’s icon.'}</p>
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" className="hidden" onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+    </div>
+  );
+}
+
 function Preview({ f }: { f: W }) {
   return (
     <div className="hidden xl:block">
@@ -132,7 +172,7 @@ function Preview({ f }: { f: W }) {
         <p className="text-sm font-medium text-muted-foreground">Preview</p>
         <div className="overflow-hidden rounded-2xl border bg-background shadow-lg">
           <div className="flex items-center gap-2.5 px-4 py-3 text-white" style={{ background: f.color }}>
-            <div className="grid size-9 place-items-center rounded-full bg-white/20 font-bold">{(f.bot_name || 'A').charAt(0).toUpperCase()}</div>
+            <div className="grid size-9 place-items-center overflow-hidden rounded-full bg-white/20 font-bold">{f.avatar_url ? <img src={f.avatar_url} alt="" className="size-full bg-white object-cover" /> : (f.bot_name || 'A').charAt(0).toUpperCase()}</div>
             <div><p className="text-sm font-semibold">{f.bot_name}{f.company_name && !f.bot_name.toLowerCase().includes(f.company_name.toLowerCase()) ? ` · ${f.company_name}` : ''}</p><p className="text-xs opacity-90">AI assistant{f.handoff_enabled ? ' · team online' : ''}</p></div>
           </div>
           <div className="space-y-2 bg-muted/40 p-3">

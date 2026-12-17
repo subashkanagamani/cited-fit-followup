@@ -31,7 +31,7 @@ const SCRIPT = String.raw`(function () {
   }
   function utm() { var o = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { if (/^utm_/.test(k)) o[k] = v; }); } catch (e) {} return o; }
 
-  api('config?key=' + KEY + (PREVIEW ? '&preview=1' : '')).then(function (c) { cfg = c; build(); if (AUTO_OPEN) toggle(true); }).catch(function () {});
+  api('config?key=' + KEY + (PREVIEW ? '&preview=1' : '')).then(function (c) { cfg = c; build(); if (AUTO_OPEN) toggle(true); else startAutoOpen(); }).catch(function () {});
 
   var host, root, panel, list, input, sendBtn, launcher, badge, dot, sub, errBox;
   function build() {
@@ -44,8 +44,8 @@ const SCRIPT = String.raw`(function () {
     // Match the host site: use its body font and its own icon as the assistant's avatar.
     var FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
     try { var bf = getComputedStyle(document.body).fontFamily; if (bf && !/[<>{};]/.test(bf)) FONT = bf + ',' + FONT; } catch (e) {}
-    var ICON = '';
-    try { var li = document.querySelector('link[rel="apple-touch-icon"]') || document.querySelector('link[rel~="icon"][type="image/png"]') || document.querySelector('link[rel~="icon"]'); if (li && li.href && /^https?:/.test(li.href)) ICON = li.href; } catch (e) {}
+    var ICON = cfg.avatar && /^(https:\/\/|data:image\/)/.test(cfg.avatar) ? cfg.avatar : '';
+    if (!ICON) try { var li = document.querySelector('link[rel="apple-touch-icon"]') || document.querySelector('link[rel~="icon"][type="image/png"]') || document.querySelector('link[rel~="icon"]'); if (li && li.href && /^https?:/.test(li.href)) ICON = li.href; } catch (e) {}
     root.innerHTML = '<style>' +
       ':host{all:initial}*{box-sizing:border-box;font-family:' + FONT + '}' +
       '.l{width:58px;height:58px;border-radius:50%;border:0;background:' + A + ';color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;align-items:center;justify-content:center;position:relative;transition:transform .15s}.l:hover{transform:scale(1.05)}' +
@@ -69,6 +69,12 @@ const SCRIPT = String.raw`(function () {
       '.s{width:40px;border:0;border-radius:12px;background:' + A + ';color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}.s:disabled{opacity:.5;cursor:default}' +
       '.e{color:#b91c1c;font-size:12px;padding:0 12px 6px;display:none}.ft{text-align:center;font-size:11px;color:#9ca3af;padding:0 0 8px;background:#fff}.ft a{color:#9ca3af;text-decoration:none}' +
       '@media (max-width:480px){.p{position:fixed;inset:0;width:100%;height:100%;border-radius:0;bottom:0}}' +
+      '.tz{position:absolute;bottom:72px;' + (cfg.position === 'left' ? 'left' : 'right') + ':0;width:270px;max-width:calc(100vw - 40px);background:#fff;color:#1f2430;border-radius:16px;box-shadow:0 12px 36px rgba(15,23,42,.18);padding:12px 34px 12px 12px;font-size:14px;line-height:1.45;cursor:pointer;display:flex;gap:10px;align-items:flex-start;animation:rcin .35s ease}' +
+      '.tz .ta{width:32px;height:32px;border-radius:50%;flex-shrink:0;overflow:hidden;background:' + C + ';color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}.tz .ta img{width:100%;height:100%;object-fit:cover;background:#fff}' +
+      '.tz .tx{position:absolute;top:6px;right:6px;width:22px;height:22px;border:0;border-radius:50%;background:#f1f3f7;color:#6b7280;cursor:pointer;font-size:14px;line-height:22px;padding:0}' +
+      '.p.o{animation:rcin .25s ease}.l.bn{animation:rcbn .9s ease 2}' +
+      '@keyframes rcin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes rcbn{0%,100%{transform:none}30%{transform:translateY(-8px)}55%{transform:translateY(0)}75%{transform:translateY(-3px)}}' +
+      '@media (prefers-reduced-motion:reduce){.tz,.p.o,.l.bn{animation:none}}' +
       '</style>' +
       '<div class="p" role="dialog" aria-label="Chat"><div class="h"><div class="av">' + (ICON ? '<img alt="" src="' + esc(ICON) + '">' : esc((cfg.botName || 'A').charAt(0).toUpperCase())) + '</div><div class="ht"><div class="hn">' + esc(cfg.botName) + (cfg.company && cfg.botName.toLowerCase().indexOf(cfg.company.toLowerCase()) < 0 ? ' · ' + esc(cfg.company) : '') + '</div><div class="hs"><span class="dt"></span><span class="sb"></span></div></div>' +
       (cfg.handoff ? '<button class="ib hu" type="button">Talk to a person</button>' : '') + '<button class="ib x" type="button" aria-label="Close chat">✕</button></div>' +
@@ -95,14 +101,46 @@ const SCRIPT = String.raw`(function () {
     var hu = root.querySelector('.hu'); if (hu) hu.style.display = live ? 'none' : '';
   }
 
-  function toggle(v) {
+  function toggle(v, auto) {
     open = v; panel.classList.toggle('o', v);
+    hideTeaser(); seen();
     if (v) {
       unread = 0; badge.style.display = 'none';
       if (!state.cid && !list.childElementCount) intro();
-      setTimeout(function () { input.focus(); list.scrollTop = list.scrollHeight; }, 50);
+      // Opened by itself: don't move focus (no keyboard popping up, no page jump).
+      setTimeout(function () { if (!auto) input.focus(); list.scrollTop = list.scrollHeight; }, 50);
     }
     schedule();
+  }
+
+  // ---- Opens by itself once a visitor has spent cfg.autoOpen seconds looking at the page (once per visit). ----
+  var SEEN_KEY = 'revo_chat_seen_' + KEY, teaser = null;
+  function seen() { try { sessionStorage.setItem(SEEN_KEY, '1'); } catch (e) {} }
+  function wasSeen() { try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch (e) { return false; } }
+  function hideTeaser() { if (teaser) { teaser.remove(); teaser = null; } }
+  function showTeaser() {
+    hideTeaser();
+    teaser = document.createElement('div'); teaser.className = 'tz'; teaser.setAttribute('role', 'button'); teaser.setAttribute('aria-label', 'Open chat');
+    var av = cfg.avatar && /^(https:\/\/|data:image\/)/.test(cfg.avatar) ? '<img alt="" src="' + esc(cfg.avatar) + '">' : esc((cfg.botName || 'A').charAt(0).toUpperCase());
+    teaser.innerHTML = '<span class="ta">' + av + '</span><span>' + esc(cfg.greeting || 'Hi! How can we help?') + '</span><button class="tx" type="button" aria-label="Dismiss">×</button>';
+    teaser.querySelector('.tx').onclick = function (e) { e.stopPropagation(); hideTeaser(); seen(); };
+    teaser.onclick = function () { toggle(true); };
+    launcher.parentNode.insertBefore(teaser, launcher);
+    launcher.classList.add('bn'); setTimeout(function () { launcher.classList.remove('bn'); }, 2000);
+  }
+  function startAutoOpen() {
+    var secs = Number(cfg.autoOpen || 0);
+    if (!secs || PREVIEW || AUTO_OPEN || wasSeen() || state.cid) return;
+    // Count from when the page opened (the widget may load a few seconds later to keep the page fast).
+    var visible = document.visibilityState === 'visible' && window.performance ? Math.min(performance.now() / 1000, secs) : 0;
+    var t = setInterval(function () {
+      if (open || wasSeen()) { clearInterval(t); return; }
+      if (document.visibilityState === 'visible') visible += 0.5;
+      if (visible < secs) return;
+      clearInterval(t);
+      // Phones get a small greeting above the button instead of a full-screen chat taking over the page.
+      if (window.innerWidth <= 480) { showTeaser(); seen(); } else toggle(true, true);
+    }, 500);
   }
 
   function intro() {

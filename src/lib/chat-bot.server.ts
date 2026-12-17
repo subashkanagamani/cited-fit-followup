@@ -19,7 +19,7 @@ export async function db(): Promise<Loose> {
 
 export type Widget = {
   id: string; workspace_id: string; public_key: string; enabled: boolean; bot_name: string; company_name: string | null; greeting: string;
-  suggestions: string[]; color: string; accent_color?: string | null; position: string; tone: string; instructions: string; capture_mode: 'before_chat' | 'when_interested' | 'never';
+  suggestions: string[]; color: string; accent_color?: string | null; avatar_url?: string | null; auto_open_seconds?: number; position: string; tone: string; instructions: string; capture_mode: 'before_chat' | 'when_interested' | 'never';
   lead_fields: string[]; qualify: { key: string; question: string }[]; booking_url: string | null; booking_rule: 'qualified' | 'interested' | 'off';
   handoff_enabled: boolean; handoff_hours: { tz?: string; days?: number[]; start?: number; end?: number }; offline_message: string;
   allowed_domains: string[]; show_branding: boolean; monthly_ai_cap: number; created_by: string | null;

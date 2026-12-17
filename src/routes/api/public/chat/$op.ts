@@ -68,6 +68,8 @@ ${w ? `<script src="${PUBLIC_APP_URL}/api/public/chat/widget" data-key="${safeKe
           return json({
             botName: w.bot_name, company: w.company_name, greeting: w.greeting, suggestions: (w.suggestions ?? []).slice(0, 4), color: /^#[0-9a-f]{6}$/i.test(w.color) ? w.color : '#7c3aed',
             accent: /^#[0-9a-f]{6}$/i.test(w.accent_color ?? '') ? w.accent_color : null,
+            avatar: w.avatar_url ?? null,
+            autoOpen: w.auto_open_seconds ?? 5,
             position: w.position, captureMode: w.capture_mode, leadFields: (w.lead_fields ?? []).map(f => ({ key: f, label: LEAD_LABEL[f] ?? f })), branding: w.show_branding,
             online: handoffOpen(w), handoff: w.handoff_enabled,
           });
