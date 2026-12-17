@@ -169,6 +169,13 @@
       "when": 1797443921860,
       "tag": "0023_whatsapp_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797477580176,
+      "tag": "0024_chat_widget_avatar",
+      "breakpoints": true
     }
   ]
 }

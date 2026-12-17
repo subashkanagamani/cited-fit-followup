@@ -682,6 +682,8 @@ export type Database = {
         Row: {
           accent_color: string | null
           allowed_domains: string[]
+          auto_open_seconds: number
+          avatar_url: string | null
           booking_rule: string
           booking_url: string | null
           bot_name: string
@@ -712,6 +714,8 @@ export type Database = {
         Insert: {
           accent_color?: string | null
           allowed_domains?: string[]
+          auto_open_seconds?: number
+          avatar_url?: string | null
           booking_rule?: string
           booking_url?: string | null
           bot_name?: string
@@ -741,6 +745,8 @@ export type Database = {
         Update: {
           accent_color?: string | null
           allowed_domains?: string[]
+          auto_open_seconds?: number
+          avatar_url?: string | null
           booking_rule?: string
           booking_url?: string | null
           bot_name?: string
