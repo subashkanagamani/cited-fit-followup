@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FocusBar } from "@/components/campaigns/CampaignUi";
-import { BlockSettings, ColorField, Field, FONTS, PALETTE, PRESETS, SETTINGS, blockHtml, mk, renderEmail, uid, type Block, type BlockType, type Design } from "@/components/crm/EmailBuilder";
+import { BlockSettings, CanvasBlock, ColorField, Field, FONTS, PALETTE, PRESETS, RichTextToolbar, SETTINGS, blockRichHtml, isRichBlock, mk, renderEmail, rich, uid, type Block, type BlockType, type Design } from "@/components/crm/EmailBuilder";
+import { htmlToPlain } from "@/components/crm/RichTextEditor";
 import { useEmailCampaign, type EmailCampaign } from "@/lib/email-campaign";
 import { draftCampaignStep } from "@/lib/campaign-builder.functions";
 import { useSession } from "@/hooks/useAuth";
@@ -157,7 +158,7 @@ function Editor({ campaign, initial }: { campaign: EmailCampaign; initial: Desig
   // Saves a few seconds after the last change, so nothing is lost if the tab closes.
   useEffect(() => { const t = setTimeout(() => { void save(); }, 2500); return () => clearTimeout(t); }, [design]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } };
+    const onKey = (e: KeyboardEvent) => { const t = e.target as HTMLElement | null; if (t?.closest?.("[data-rte],input,textarea,select")) return; if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); } };
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   });
   const leave = async (to: "setup" | "preview") => { if (await save(false)) navigate(to === "preview" ? { to: "/email/$campaignId/preview", params: { campaignId: campaign.id } } : { to: "/email/$campaignId", params: { campaignId: campaign.id } }); };
@@ -200,13 +201,14 @@ function Editor({ campaign, initial }: { campaign: EmailCampaign; initial: Desig
         </aside>
 
         <main className="min-h-0 overflow-y-auto bg-[#EEF1F6] p-6" onClick={() => setSel(null)}>
+          {isRichBlock(selected) && <div className="sticky top-0 z-20 -mx-6 -mt-6 mb-5 border-b bg-card px-4 py-1.5 shadow-sm" onClick={e => e.stopPropagation()}><RichTextToolbar lists={selected!.type === "text"} /></div>}
           <div className="mx-auto transition-all" style={{ maxWidth: device === "mobile" ? 375 : Number(design.settings.width) + 32 }}>
             <div style={{ background: design.settings.content }} className="shadow-sm">
               {blocks.length === 0 && <div onDragOver={e => e.preventDefault()} onDrop={() => onDrop(0)} className="p-12 text-center text-sm text-muted-foreground">Drag a block here, or pick a layout under Rows.</div>}
               {blocks.map((b, i) => (
-                <div key={b.id} draggable onDragStart={() => setDrag({ from: i })} onDragOver={e => e.preventDefault()} onDrop={e => { e.stopPropagation(); onDrop(i); }} onClick={e => { e.stopPropagation(); setSel(b.id); }}
+                <div key={b.id} draggable={!(sel === b.id && isRichBlock(b))} onDragStart={() => setDrag({ from: i })} onDragOver={e => e.preventDefault()} onDrop={e => { e.stopPropagation(); onDrop(i); }} onClick={e => { e.stopPropagation(); setSel(b.id); }}
                   className={cn("group relative cursor-pointer", sel === b.id ? "outline outline-2 outline-primary" : "hover:outline hover:outline-1 hover:outline-primary/50")}>
-                  <table width="100%" cellPadding={0} cellSpacing={0}>{b.type === "html" ? <tbody><tr><td className="p-3"><div className="max-h-80 overflow-hidden" dangerouslySetInnerHTML={{ __html: (b.props.html || "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "") }} /></td></tr></tbody> : <tbody dangerouslySetInnerHTML={{ __html: blockHtml(b, settings) }} />}</table>
+                  {b.type === "html" ? <table width="100%" cellPadding={0} cellSpacing={0}><tbody><tr><td className="p-3"><div className="max-h-80 overflow-hidden" dangerouslySetInnerHTML={{ __html: (b.props.html || "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "") }} /></td></tr></tbody></table> : <CanvasBlock b={b} s={settings} editing={sel === b.id} onHtml={h => update(b.id, "html", h)} />}
                   <div className={cn("absolute right-2 top-2 z-10 hidden gap-0.5 rounded-lg bg-primary p-1 text-primary-foreground shadow", sel === b.id ? "flex" : "group-hover:flex")}>
                     <span className="grid size-6 cursor-grab place-items-center" title="Drag to move"><Move className="size-3.5" /></span>
                     <button type="button" className="grid size-6 place-items-center rounded hover:bg-white/15" aria-label="Duplicate" onClick={e => { e.stopPropagation(); const c: Block = { ...b, id: uid(), props: { ...b.props } }; const n = [...blocks]; n.splice(i + 1, 0, c); setDesign({ ...design, blocks: n }); setSel(c.id); }}><Copy className="size-3.5" /></button>
@@ -224,13 +226,15 @@ function Editor({ campaign, initial }: { campaign: EmailCampaign; initial: Desig
           {selected ? <div className="space-y-3">
             <div className="flex items-center justify-between"><p className="flex items-center gap-2 font-bold">{(() => { const Icon = paletteByType[selected.type]?.icon; return Icon ? <Icon className="size-4 text-primary" /> : null; })()}{LABEL[selected.type] ?? paletteByType[selected.type]?.label ?? selected.type}</p><Button size="sm" variant="ghost" onClick={() => setSel(null)}>Done</Button></div>
             <BlockSettings b={selected} set={(k, v) => update(selected.id, k, v)} />
-            <div className="rounded-lg bg-muted/60 p-3"><p className="text-sm font-semibold">Personalise</p><p className="mt-0.5 text-xs text-muted-foreground">Type {"{{first_name}}"}, {"{{last_name}}"} or {"{{job_title}}"} to insert a contact field. People without one see nothing there.</p></div>
+            {isRichBlock(selected)
+              ? <div className="rounded-lg bg-muted/60 p-3"><p className="text-sm font-semibold">Personalise</p><p className="mt-0.5 text-xs text-muted-foreground">Click <b>Personalise</b> in the toolbar above the email to insert a contact field such as first name or company. Add text to show when a contact has no value, e.g. "Hi there".</p></div>
+              : <div className="rounded-lg bg-muted/60 p-3"><p className="text-sm font-semibold">Personalise</p><p className="mt-0.5 text-xs text-muted-foreground">Type {"{{first_name}}"}, {"{{company}}"} or {"{{job_title}}"} to insert a contact field. Add a fallback like {"{{first_name|there}}"}.</p></div>}
           </div> : <div className="space-y-2 text-sm"><p className="font-bold">Nothing selected</p><p className="text-muted-foreground">Click any block in the email to edit it. Drag blocks to reorder, or drag new ones in from the left.</p><p className="text-muted-foreground">Colours, font and width are under <b>Settings</b> on the left.</p></div>}
         </aside>
       </div>
-      {ai && <AiDialog onClose={() => setAi(false)} current={selected && ["text", "heading"].includes(selected.type) ? selected.props.text ?? "" : ""} onUse={async (prompt) => {
-        const { text } = await draft({ data: { kind: "email", brief: { offer: prompt.slice(0, 600), tone: "Friendly, clear and short", goal: (campaign.subject || campaign.name).slice(0, 200) }, senderName: String(user?.user_metadata?.["full_name"] ?? "").slice(0, 80), day: 1, earlier: selected?.props.text ? [selected.props.text.slice(0, 4000)] : [] } });
-        if (selected && ["text", "heading"].includes(selected.type)) update(selected.id, "text", text);
+      {ai && <AiDialog onClose={() => setAi(false)} current={isRichBlock(selected) ? htmlToPlain(blockRichHtml(selected!.props)) : ""} onUse={async (prompt) => {
+        const { text } = await draft({ data: { kind: "email", brief: { offer: prompt.slice(0, 600), tone: "Friendly, clear and short", goal: (campaign.subject || campaign.name).slice(0, 200) }, senderName: String(user?.user_metadata?.["full_name"] ?? "").slice(0, 80), day: 1, earlier: isRichBlock(selected) ? [htmlToPlain(blockRichHtml(selected!.props)).slice(0, 4000)] : [] } });
+        if (selected && isRichBlock(selected)) update(selected.id, "html", rich(text));
         else { const b = mk("text", { text }); const next = [...blocks]; next.splice(sel ? blocks.findIndex(x => x.id === sel) + 1 : Math.max(0, blocks.findIndex(x => x.type === "footer")) || blocks.length, 0, b); setDesign({ ...design, blocks: next }); setSel(b.id); }
       }} />}
     </div>

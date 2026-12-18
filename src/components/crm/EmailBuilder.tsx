@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useRows, type Row } from "@/lib/crm-data";
+import { RichTextEditor, RichTextToolbar, chipify } from "@/components/crm/RichTextEditor";
 
 export type Align = "left" | "center" | "right";
 type K = "text" | "size" | "color" | "align" | "src" | "alt" | "href" | "width" | "bg" | "radius" | "thickness" | "height" | "left" | "right" | "linkedin" | "twitter" | "facebook" | "instagram" | "website" | "author" | "items" | "html" | "unsubscribe" | "content" | "font" | "accent" | "preheader" | "padding" | "price" | "button" | "utm" | "utm_campaign" | "reply_to";
@@ -70,13 +71,17 @@ export const PRESETS: { name: string; blocks: () => Block[] }[] = [
 ];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\[(.+?)\]\((https?:[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" style="color:inherit">$1</a>').replace(/\n/g, "<br>");
+export const rich = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>").replace(/\[(.+?)\]\((https?:[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" style="color:inherit">$1</a>').replace(/\n/g, "<br>");
+
+/** Text and title blocks keep formatted text in `html` (written by the on-canvas editor); older blocks only have `text`. */
+export const blockRichHtml = (p: P) => (p.html != null ? p.html : rich(p.text ?? ""));
+const styleLinks = (html: string, color: string) => html.replace(/<a href=/g, `<a style="color:${color};text-decoration:underline;" href=`);
 
 export function blockHtml(b: Block, s: P): string {
   const p = b.props, pad = `padding:8px ${s.padding}px;`, ff = `font-family:${s.font};`;
   switch (b.type) {
-    case "heading": return `<tr><td style="${pad}${ff}text-align:${p.align};"><h1 style="margin:0;font-size:${p.size}px;line-height:1.25;color:${p.color};${ff}">${rich(p.text!)}</h1></td></tr>`;
-    case "text": return `<tr><td style="${pad}${ff}font-size:${p.size}px;line-height:1.6;color:${p.color};text-align:${p.align};">${rich(p.text!)}</td></tr>`;
+    case "heading": return `<tr><td style="${pad}${ff}text-align:${p.align};"><h1 style="margin:0;font-size:${p.size}px;line-height:1.25;color:${p.color};${ff}">${styleLinks(blockRichHtml(p), p.color!)}</h1></td></tr>`;
+    case "text": return `<tr><td style="${pad}${ff}font-size:${p.size}px;line-height:1.6;color:${p.color};text-align:${p.align};">${styleLinks(blockRichHtml(p), s.accent || "#2563eb")}</td></tr>`;
     case "image": { const img = `<img src="${esc(p.src!)}" alt="${esc(p.alt!)}" width="${Math.round((+s.width! - 2 * +s.padding!) * +p.width! / 100)}" style="display:inline-block;max-width:100%;height:auto;border:0;width:${p.width}%;">`; return `<tr><td style="${pad}text-align:${p.align};">${p.href ? `<a href="${esc(p.href)}">${img}</a>` : img}</td></tr>`; }
     case "button": return `<tr><td style="${pad}text-align:${p.align};"><a href="${esc(p.href!)}" style="display:inline-block;background:${p.bg || s.accent};color:${p.color};${ff}font-size:15px;font-weight:bold;text-decoration:none;padding:12px 28px;border-radius:${p.radius}px;">${esc(p.text!)}</a></td></tr>`;
     case "divider": return `<tr><td style="${pad}"><hr style="border:0;border-top:${p.thickness}px solid ${p.color};margin:8px 0;"></td></tr>`;
@@ -94,6 +99,27 @@ export function blockHtml(b: Block, s: P): string {
   }
   return "";
 }
+
+export const isRichBlock = (b: Block | null | undefined) => !!b && (b.type === "text" || b.type === "heading");
+
+/**
+ * One block on the editing canvas. A selected Text/Title block is edited in place (Brevo-style); everything
+ * else shows the email HTML with contact fields drawn as chips.
+ */
+export function CanvasBlock({ b, s, editing, onHtml }: { b: Block; s: P; editing: boolean; onHtml: (html: string) => void }) {
+  const p = b.props;
+  if (editing && isRichBlock(b)) {
+    const heading = b.type === "heading";
+    return (
+      <div style={{ padding: `8px ${s.padding}px`, fontFamily: s.font, fontSize: `${p.size}px`, lineHeight: heading ? 1.25 : 1.6, color: p.color, textAlign: (p.align as Align) || "left", fontWeight: heading ? 700 : undefined }}>
+        <RichTextEditor html={blockRichHtml(p)} onChange={onHtml} autoFocus className={heading ? "" : "[&_a]:text-[var(--rte-link)]"} style={{ ["--rte-link" as string]: s.accent || "#2563eb", minHeight: "1.6em" }} />
+      </div>
+    );
+  }
+  if (b.type === "html") return null;
+  return <table width="100%" cellPadding={0} cellSpacing={0}><tbody dangerouslySetInnerHTML={{ __html: chipify(blockHtml(b, s)) }} /></table>;
+}
+export { RichTextToolbar };
 
 /** Adds Google Analytics campaign tags to web links when the campaign has tracking switched on. */
 function withUtm(html: string, s: P) {
@@ -131,8 +157,8 @@ export function BlockSettings({ b, set }: { b: Block; set: (k: string, v: string
   const input = (k: string, label: string, type = "text") => <Field label={label}><Input type={type} value={p[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></Field>;
   const hint = <p className="text-xs text-muted-foreground">Use **bold**, *italic*, [link](https://…) and merge tags like {"{{first_name}}"}.</p>;
   switch (b.type) {
-    case "heading": return <>{text("text", "Heading", 2)}{input("size", "Font size (px)", "number")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /><AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
-    case "text": return <>{text("text", "Text", 8)}{hint}{input("size", "Font size (px)", "number")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /><AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
+    case "heading": return <><p className="text-xs text-muted-foreground">Type the title straight into the email.</p>{input("size", "Font size (px)", "number")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /><AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
+    case "text": return <><p className="text-xs text-muted-foreground">Type straight into the email. Select words to format them or add a link; use <b>Personalise</b> in the toolbar for contact fields.</p>{input("size", "Font size (px)", "number")}<ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} /><AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
     case "image": return <>{input("src", "Image URL")}{input("alt", "Alt text")}{input("href", "Link (optional)")}{input("width", "Width (%)", "number")}<AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
     case "button": return <>{input("text", "Label")}{input("href", "Link")}<ColorField label="Background (empty = brand color)" value={p.bg!} onChange={(v) => set("bg", v)} /><ColorField label="Text color" value={p.color!} onChange={(v) => set("color", v)} />{input("radius", "Corner radius (px)", "number")}<AlignField value={p.align!} onChange={(v) => set("align", v)} /></>;
     case "divider": return <><ColorField label="Color" value={p.color!} onChange={(v) => set("color", v)} />{input("thickness", "Thickness (px)", "number")}</>;
@@ -291,13 +317,14 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
               <Tabs defaultValue="edit" className="flex min-h-0 flex-1 flex-col">
                 <TabsList className="mx-2 mt-2 self-start"><TabsTrigger value="edit">Edit</TabsTrigger><TabsTrigger value="preview">Preview</TabsTrigger><TabsTrigger value="code">HTML</TabsTrigger></TabsList>
                 <TabsContent value="edit" className="min-h-0 flex-1 overflow-y-auto p-4">
+                  {isRichBlock(selected) && <div className="sticky top-0 z-20 -mx-4 -mt-4 mb-3 border-b bg-card px-3 py-1.5 shadow-sm"><RichTextToolbar lists={selected!.type === "text"} /></div>}
                   <div className="mx-auto rounded-md p-4 transition-all" style={{ background: design.settings.bg, maxWidth: device === "mobile" ? 375 : Number(design.settings.width) + 32 }}>
                     <div className="rounded-md" style={{ background: design.settings.content }}>
                       {blocks.length === 0 && <div onDragOver={(e) => e.preventDefault()} onDrop={() => onDrop(0)} className="p-10 text-center text-sm text-muted-foreground">Drag a block here or pick a layout.</div>}
                       {blocks.map((b, i) => (
-                        <div key={b.id} draggable onDragStart={() => setDrag({ from: i })} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); onDrop(i); }}
+                        <div key={b.id} draggable={!(sel === b.id && isRichBlock(b))} onDragStart={() => setDrag({ from: i })} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); onDrop(i); }}
                           onClick={() => setSel(b.id)} className={cn("group relative cursor-pointer outline-offset-[-2px]", sel === b.id ? "outline outline-2 outline-primary" : "hover:outline hover:outline-1 hover:outline-primary/50")}>
-                          <table width="100%" cellPadding={0} cellSpacing={0}>{b.type === "html" ? <tbody><tr><td className="p-3"><pre className="whitespace-pre-wrap break-all text-xs text-muted-foreground">{b.props.html || "Custom HTML"}</pre></td></tr></tbody> : <tbody dangerouslySetInnerHTML={{ __html: blockHtml(b, { ...SETTINGS, ...design.settings, padding: device === "mobile" ? "16" : design.settings.padding! }) }} />}</table>
+                          {b.type === "html" ? <table width="100%" cellPadding={0} cellSpacing={0}><tbody><tr><td className="p-3"><pre className="whitespace-pre-wrap break-all text-xs text-muted-foreground">{b.props.html || "Custom HTML"}</pre></td></tr></tbody></table> : <CanvasBlock b={b} s={{ ...SETTINGS, ...design.settings, padding: device === "mobile" ? "16" : design.settings.padding! }} editing={sel === b.id} onHtml={(h) => update(b.id, "html", h)} />}
                           <div className={cn("absolute right-1 top-1 z-10 hidden gap-0.5 rounded-md border bg-popover p-0.5 shadow-sm group-hover:flex", sel === b.id && "flex")}>
                             <span className="flex items-center px-1 text-muted-foreground"><GripVertical className="size-3.5" /></span>
                             <Button size="icon" variant="ghost" className="size-6" onClick={(e) => { e.stopPropagation(); move(i, i - 1); }} aria-label="Move up"><ArrowUp className="size-3.5" /></Button>
@@ -325,7 +352,7 @@ export function EmailBuilder({ table, row, onClose }: { table: "email_campaigns"
               {selected ? (
                 <>
                   <div className="flex items-center justify-between"><p className="text-sm font-semibold capitalize">{selected.type} settings</p><Button size="sm" variant="ghost" onClick={() => setSel(null)}>Done</Button></div>
-                  {["text", "heading", "columns"].includes(selected.type) && tagBar((t) => update(selected.id, selected.type === "columns" ? "left" : "text", (selected.props[selected.type === "columns" ? "left" : "text"] ?? "") + t))}
+                  {selected.type === "columns" && tagBar((t) => update(selected.id, selected.type === "columns" ? "left" : "text", (selected.props[selected.type === "columns" ? "left" : "text"] ?? "") + t))}
                   <BlockSettings b={selected} set={(k, v) => update(selected.id, k, v)} />
                 </>
               ) : (

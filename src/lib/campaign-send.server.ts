@@ -1,3 +1,4 @@
+import { fillMergeTags } from "./merge-tags";
 // Sends the next small batch of an email or WhatsApp campaign. Used by the browser
 // ("Send now" repeats it) and by the scheduler for campaigns with a send time.
 // `reader` reads the campaign and audience: the signed-in user's client from the browser
@@ -6,8 +7,8 @@
 // workspace's contacts.
 
 const BATCH = 20;
-const fill = (s: string, c: Record<string, string | null>) =>
-  s.replace(/\{\{\s*(first_name|last_name|email|job_title)\s*\}\}/g, (_m, k: string) => c[k] ?? "");
+// Contact values in `c` arrive already escaped on the HTML path, so no extra escaping here.
+const fill = (s: string, c: Record<string, string | null>) => fillMergeTags(s, c);
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

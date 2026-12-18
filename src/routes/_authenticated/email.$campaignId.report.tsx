@@ -12,6 +12,7 @@ import { useEmailCampaign, pct, STATUS_LABEL, statusTone } from "@/lib/email-cam
 import { download, toCsv } from "@/lib/csv";
 import { pageHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
+import { fillMergeTags } from "@/lib/merge-tags";
 
 export const Route = createFileRoute("/_authenticated/email/$campaignId/report")({
   head: () => pageHead("Email campaign report", "Delivery, opens, clicks, unsubscribes and bounces for one email campaign."),
@@ -128,7 +129,7 @@ function Report() {
             <tbody className="divide-y">{(data?.recipients ?? []).slice(0, 500).map(r => <tr key={r.id}><td className="px-5 py-2.5">{r.address}</td><td className="px-5"><StatusPill tone={["bounced", "complained", "failed"].includes(r.status) ? "danger" : r.status === "needs_review" ? "warning" : ["delivered", "sent"].includes(r.status) ? "positive" : "neutral"}>{r.status.replace("_", " ")}</StatusPill></td><td className="px-5">{m.openedSet.has(r.id) ? "Yes" : "—"}</td><td className="px-5">{m.clickedSet.has(r.id) ? "Yes" : "—"}</td><td className="max-w-xs truncate px-5 text-xs text-muted-foreground">{r.error}</td></tr>)}</tbody></table>
           {(data?.recipients.length ?? 0) > 500 && <p className="border-t px-5 py-3 text-xs text-muted-foreground">Showing the first 500. Export to see all {data?.recipients.length.toLocaleString("en-IN")}.</p>}
         </Panel>}
-        {tab === "preview" && <Panel className="overflow-hidden"><iframe title="Email as sent" sandbox="" srcDoc={camp.body.replace(/\{\{\s*(first_name|last_name|email|job_title)\s*\}\}/g, "").replace(/\{\{\s*unsubscribe_url\s*\}\}/g, "#")} className="h-[75vh] w-full bg-white" /></Panel>}
+        {tab === "preview" && <Panel className="overflow-hidden"><iframe title="Email as sent" sandbox="" srcDoc={fillMergeTags(camp.body, {}).replace(/\{\{\s*unsubscribe_url\s*\}\}/g, "#")} className="h-[75vh] w-full bg-white" /></Panel>}
       </>}
     </div>
   );

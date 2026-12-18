@@ -14,6 +14,7 @@ import { fullName, useRows } from "@/lib/crm-data";
 import { initials } from "@/lib/dates";
 import { pageHead } from "@/lib/page-head";
 import { cn } from "@/lib/utils";
+import { fillMergeTags, MERGE_FIELDS } from "@/lib/merge-tags";
 
 export const Route = createFileRoute("/_authenticated/email/$campaignId/preview")({
   head: () => pageHead("Preview & test", "See the email as recipients will, send yourself a test and run the pre-send checks."),
@@ -36,8 +37,10 @@ function PreviewTest() {
   const contact = contacts.find(c => c.id === contactId);
   const [busy, setBusy] = useState(false);
 
-  const fields = { first_name: contact?.first_name ?? "there", last_name: contact?.last_name ?? "", email: contact?.email ?? "", job_title: contact?.job_title ?? "" } as Record<string, string>;
-  const fill = (s: string, html: boolean) => s.replace(/\{\{\s*(first_name|last_name|email|job_title)\s*\}\}/g, (_m, k: string) => html ? esc(fields[k] ?? "") : fields[k] ?? "");
+  const companyName = useRows("companies", "name", { enabled: !!contact?.company_id }).data?.find((co) => co.id === contact?.company_id)?.name as string | undefined;
+  // With no contact picked, show sample values so every field is visible.
+  const fields = !contact ? Object.fromEntries(MERGE_FIELDS.map(f => [f.key, f.sample])) as Record<string, string> : { first_name: contact?.first_name ?? "", last_name: contact?.last_name ?? "", email: contact?.email ?? "", job_title: contact?.job_title ?? "", city: contact?.city ?? "", company: companyName ?? "" } as Record<string, string>;
+  const fill = (s: string, html: boolean) => fillMergeTags(s, fields, html ? esc : undefined);
   const isHtml = !!camp && /^\s*<(!doctype|html)/i.test(camp.body);
   const html = !camp ? "" : (isHtml ? fill(camp.body, true) : `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;padding:24px;color:#374151">${esc(fill(camp.body, false)).replace(/\n/g, "<br>")}</div>`).replace(/\{\{\s*unsubscribe_url\s*\}\}/g, "#");
 

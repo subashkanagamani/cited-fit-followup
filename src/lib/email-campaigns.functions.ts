@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { fillMergeTags } from "./merge-tags";
 
 // Email campaign actions used by the campaign setup screens: scheduling, cancelling a
 // schedule and sending a test. Sending itself stays in sendCampaignBatch / the scheduler.
@@ -89,8 +90,7 @@ export const listTestRecipients = createServerFn({ method: "GET" })
     return teamEmails(ws as string);
   });
 
-const fill = (s: string, c: Record<string, string>) =>
-  s.replace(/\{\{\s*(first_name|last_name|email|job_title)\s*\}\}/g, (_m, k: string) => c[k] ?? "");
+const fill = (s: string, c: Record<string, string>) => fillMergeTags(s, c);
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export const sendEmailTest = createServerFn({ method: "POST" })
@@ -113,10 +113,12 @@ export const sendEmailTest = createServerFn({ method: "POST" })
     if (!key) throw new Error("Email sending isn't enabled on this platform yet.");
 
     // Personal fields come from the chosen contact (same workspace only) or a neutral sample.
-    let fields: Record<string, string> = { first_name: "there", last_name: "", email: "", job_title: "" };
+    let fields: Record<string, string> = { first_name: "there", last_name: "", email: "", job_title: "", city: "", company: "" };
     if (data.contactId) {
-      const { data: c } = await reader(context).from("contacts").select("first_name, last_name, email, job_title").eq("id", data.contactId).eq("workspace_id", camp.workspace_id).maybeSingle();
-      if (c) fields = { first_name: c.first_name ?? "", last_name: c.last_name ?? "", email: c.email ?? "", job_title: c.job_title ?? "" };
+      const { data: c } = await reader(context).from("contacts").select("first_name, last_name, email, job_title, city, company_id").eq("id", data.contactId).eq("workspace_id", camp.workspace_id).maybeSingle();
+      let company = "";
+      if (c?.company_id) { const { data: co } = await reader(context).from("companies").select("name").eq("id", c.company_id).eq("workspace_id", camp.workspace_id).maybeSingle(); company = co?.name ?? ""; }
+      if (c) fields = { first_name: c.first_name ?? "", last_name: c.last_name ?? "", email: c.email ?? "", job_title: c.job_title ?? "", city: c.city ?? "", company };
     }
     const isHtml = /^\s*<(!doctype|html)/i.test(camp.body);
     const safe = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, escHtml(v)]));
